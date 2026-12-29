@@ -15,6 +15,7 @@ import 'data/location_service.dart';
 import 'data/seen_alerts.dart';
 import 'data/supabase_config.dart';
 import 'data/supabase_family_repository.dart';
+import 'data/update_check.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -22,6 +23,7 @@ Future<void> main() async {
     final text = await rootBundle.loadString('assets/fonts/OFL.txt');
     yield LicenseEntryWithLineBreaks(const ['Alexandria'], text);
   });
+  UpdateCheck.enabled = true;
   final settings = await AppSettings.load();
   await Supabase.initialize(
     url: SupabaseConfig.url,

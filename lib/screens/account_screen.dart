@@ -1,9 +1,12 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../app.dart';
 import '../brand/bird.dart';
 import '../brand/looks.dart';
 import '../data/family_store.dart';
+import '../data/location_service.dart';
+import '../data/update_check.dart';
 import '../l10n/strings.dart';
 import '../theme.dart';
 import '../widgets/brand_header.dart';
@@ -78,6 +81,17 @@ class AccountScreen extends StatelessWidget {
       final code = await store.leaveFamily(keep: keep);
       if (code != null) settings.keepFamily(code, name);
     });
+  }
+
+  Future<void> _keepRunning(BuildContext context, FamilyStore store) async {
+    final s = S.of(context);
+    final go = await askFirst(
+      context,
+      title: s.keepRunning,
+      note: s.keepRunningNote,
+      yes: s.openSettings,
+    );
+    if (go) await store.location.openSettings(LocationAccess.blocked);
   }
 
   @override
@@ -181,6 +195,14 @@ class AccountScreen extends StatelessWidget {
                 padding: const EdgeInsets.symmetric(horizontal: 14),
                 child: Text(s.alertsAlways, style: text.bodySmall),
               ),
+              if (!kIsWeb) ...[
+                const SizedBox(height: 10),
+                OptionRow(
+                  icon: Icons.battery_saver_rounded,
+                  title: s.keepRunning,
+                  onTap: () => _keepRunning(context, store),
+                ),
+              ],
               _Title(s.appearance),
               _Choice<ThemeMode>(
                 options: [
@@ -209,7 +231,7 @@ class AccountScreen extends StatelessWidget {
                 onTap: () => showLicensePage(
                   context: context,
                   applicationName: s.appName,
-                  applicationVersion: '0.5.1',
+                  applicationVersion: appVersion,
                 ),
               ),
               OptionRow(

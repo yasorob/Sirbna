@@ -343,7 +343,7 @@ class _Status extends StatelessWidget {
                 palette.ink,
                 Icons.location_off_rounded,
                 () {
-                  store.shareMyLocation();
+                  store.fixLocation();
                 },
               )
             : !store.connected

@@ -16,6 +16,8 @@ class HelpScreen extends StatelessWidget {
         IconKey.call => Icons.headset_mic_rounded,
         IconKey.gps => Icons.gps_fixed_rounded,
         IconKey.admin => Icons.shield_outlined,
+        IconKey.battery => Icons.battery_saver_rounded,
+        IconKey.iphone => Icons.phone_iphone_rounded,
         IconKey.bell => Icons.notifications_active_rounded,
       };
 

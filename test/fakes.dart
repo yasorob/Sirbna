@@ -321,7 +321,16 @@ class FakeLocation implements LocationService {
   void emit(LatLng position) => _positions.add(position);
 
   @override
-  Future<LocationAccess> requestAccess() async => LocationAccess.granted;
+  Future<LocationAccess> requestAccess() async => access;
+
+  LocationAccess access = LocationAccess.granted;
+  final opened = <LocationAccess>[];
+
+  @override
+  Future<LocationAccess> currentAccess() async => access;
+
+  @override
+  Future<void> openSettings(LocationAccess access) async => opened.add(access);
 
   @override
   Stream<LatLng> watch() => _positions.stream;

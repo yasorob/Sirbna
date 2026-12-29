@@ -562,9 +562,22 @@ class S {
   String get copyInvite => _('انسخ الدعوة', 'Copy the invite');
   String get newCode => _('رمز جديد يلغي القديم', 'New code (cancels this one)');
   String inviteText(String family, String code) => _(
-        'انضموا لـ«$family» على سربنا.\n\nحمّلوا التطبيق للأندرويد: $downloadUrl\nأو افتحوه من المتصفح: $webUrl\n\nاختاروا «معي دعوة»، والرمز: $code',
-        'Join “$family” on Sirbna.\n\nGet the Android app: $downloadUrl\nOr open it in a browser: $webUrl\n\nChoose “I was invited” and enter: $code',
+        'انضموا لـ«$family» على سربنا.\n\nللأندرويد: $downloadUrl\n\nللآيفون، افتحوه من سفاري وأضيفوه للشاشة الرئيسية: $webUrl?code=$code\n\nاختاروا «معي دعوة»، والرمز: $code',
+        'Join “$family” on Sirbna.\n\nAndroid: $downloadUrl\n\niPhone, open in Safari and add to your Home Screen: $webUrl?code=$code\n\nChoose “I was invited” and enter: $code',
       );
+  String get updateOut => _(
+        'فيه نسخة جديدة. تنزل فوق الحالية، ولا تحذف شي.',
+        'A new version is out. It installs over this one, so nothing is lost.',
+      );
+  String get updateWeb => _('فيه نسخة جديدة من سربنا.', 'A new version of Sirbna is out.');
+  String get updateNow => _('حدّث', 'Update');
+  String get keepRunning => _('خلّ سربنا يشتغل بالخلفية', 'Keep Sirbna running');
+  String get keepRunningNote => _(
+        'بعض الجوالات، مثل سامسونج وشاومي وهواوي، توقّف التطبيقات عشان توفّر البطارية، فيوقف مكانك وتنبيهاتك.\n\nافتح الإعدادات، ثم «البطارية»، واختر «بدون قيود». واسمح بالموقع الدقيق والإشعارات. ولا تمسح سربنا من قائمة التطبيقات المفتوحة.',
+        "Some phones, such as Samsung, Xiaomi and Huawei, stop apps to save battery, and then your location and alerts stop too.\n\nOpen the settings, then “Battery”, and choose “Unrestricted”. Allow precise location and notifications. And don't swipe Sirbna away from your open apps.",
+      );
+  String get openSettings => _('افتح الإعدادات', 'Open settings');
+  String get callBack => _('اتصل', 'Call');
   static const downloadUrl =
       'https://github.com/yasorob/Sirbna/releases/download/preview/sirbna.apk';
   static const webUrl = 'https://yasorob.github.io/Sirbna/';
@@ -707,6 +720,19 @@ class S {
           ),
         ),
         (
+          IconKey.battery,
+          keepRunning,
+          keepRunningNote,
+        ),
+        (
+          IconKey.iphone,
+          _('سربنا على الآيفون', 'Sirbna on an iPhone'),
+          _(
+            'افتحه من سفاري، واضغط زر المشاركة، ثم «إضافة إلى الشاشة الرئيسية». الآيفون ما يسمح لصفحات الويب تشتغل بالخلفية، فمكانك يتحدّث والتنبيهات توصلك وأنت فاتح سربنا بس.',
+            "Open it in Safari, tap Share, then “Add to Home Screen”. An iPhone doesn't let web pages run in the background, so your location updates and alerts arrive only while Sirbna is open.",
+          ),
+        ),
+        (
           IconKey.bell,
           _('التنبيهات', 'Alerts'),
           _(
@@ -718,7 +744,7 @@ class S {
 }
 
 /// Which icon a help topic shows.
-enum IconKey { ask, sos, comeBack, admin, call, gps, bell }
+enum IconKey { ask, sos, comeBack, admin, battery, iphone, call, gps, bell }
 
 /// "14:05", the same in both languages.
 String clock(DateTime at) => '${at.hour.toString().padLeft(2, '0')}:'

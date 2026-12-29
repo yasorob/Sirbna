@@ -103,7 +103,7 @@ class SupabaseFamilyRepository implements FamilyRepository {
 
   @override
   Future<String?> leaveFamily({bool keep = false}) =>
-      _get('leave_family', {'keep': keep});
+      _get('leave_family', keep ? {'keep': true} : null);
 
   @override
   Future<void> removeMember(String memberId) async {

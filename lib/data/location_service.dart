@@ -12,6 +12,12 @@ enum LocationAccess { granted, denied, blocked, serviceOff }
 abstract class LocationService {
   Future<LocationAccess> requestAccess();
 
+  /// The same without asking the person anything.
+  Future<LocationAccess> currentAccess();
+
+  /// Opens the phone's settings where [access] can be changed.
+  Future<void> openSettings(LocationAccess access);
+
   Stream<LatLng> watch();
 
   /// Null when the phone doesn't say.
@@ -34,14 +40,34 @@ class DeviceLocationService implements LocationService {
     if (permission == LocationPermission.denied) {
       permission = await Geolocator.requestPermission();
     }
-    return switch (permission) {
+    return _read(permission);
+  }
+
+  @override
+  Future<LocationAccess> currentAccess() async =>
+      await Geolocator.isLocationServiceEnabled()
+          ? _read(await Geolocator.checkPermission())
+          : LocationAccess.serviceOff;
+
+  @override
+  Future<void> openSettings(LocationAccess access) async {
+    try {
+      await (access == LocationAccess.serviceOff
+          ? Geolocator.openLocationSettings()
+          : Geolocator.openAppSettings());
+    } on Object catch (e) {
+      debugPrint('No settings to open here: $e');
+    }
+  }
+
+  static LocationAccess _read(LocationPermission permission) =>
+      switch (permission) {
       LocationPermission.always ||
       LocationPermission.whileInUse =>
         LocationAccess.granted,
       LocationPermission.deniedForever => LocationAccess.blocked,
       _ => LocationAccess.denied,
     };
-  }
 
   /// Follows the phone closely, and passes on only the readings that
   /// [FixFilter] trusts.

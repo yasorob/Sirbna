@@ -45,7 +45,7 @@ class CallController extends ChangeNotifier {
   bool muted = false;
   bool speaker = false;
 
-  /// Calls that nobody here picked up.
+  /// Calls that nobody here picked up, also from while the app was closed.
   Stream<CallInfo> get missed => _missed.stream;
 
   bool get isBusy => phase != CallPhase.none && phase != CallPhase.over;
@@ -86,7 +86,7 @@ class CallController extends ChangeNotifier {
           _ringIn(call);
         case CallStatus.missed when call.isIncoming:
           _finished.add(call.id);
-          if (!first && !_missed.isClosed) _missed.add(call);
+          if (!_missed.isClosed) _missed.add(call);
         case CallStatus.ringing || CallStatus.active when first:
           // Left over from before the app was closed. It keeps others from
           // calling, so it ends here.

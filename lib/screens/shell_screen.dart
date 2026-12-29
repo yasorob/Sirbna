@@ -8,10 +8,12 @@ import '../data/app_settings.dart';
 import '../data/call_controller.dart';
 import '../data/family_store.dart';
 import '../data/models.dart';
+import '../data/update_check.dart';
 import '../l10n/strings.dart';
 import '../widgets/layout.dart';
 import '../widgets/run_or_explain.dart';
 import '../widgets/side_bar.dart';
+import '../widgets/update_bar.dart';
 import 'account_screen.dart';
 import 'arrival_sheet.dart';
 import 'call_screen.dart';
@@ -52,6 +54,7 @@ class ShellScreenState extends State<ShellScreen>
   bool _sosOpen = false;
   bool _sheetOpen = false;
   bool _callOpen = false;
+  final _updates = UpdateCheck();
 
   S get _s => S(_settings.isEnglish);
 
@@ -72,6 +75,7 @@ class ShellScreenState extends State<ShellScreen>
       await _store.start();
       await _store.shareMyLocation();
       await _alerts.start();
+      await _updates.check();
     });
   }
 
@@ -85,6 +89,7 @@ class ShellScreenState extends State<ShellScreen>
     _calls.removeListener(_onCall);
     unawaited(_calls.stop());
     unawaited(_alerts.stopRinging());
+    _updates.dispose();
     for (final s in _subscriptions) {
       unawaited(s.cancel());
     }
@@ -99,7 +104,9 @@ class ShellScreenState extends State<ShellScreen>
     if (!inFront) return;
     unawaited(_alerts.clear(AlertKind.chat));
     unawaited(_alerts.clear(AlertKind.place));
+    unawaited(_store.recheckLocation());
     unawaited(_store.refresh());
+    unawaited(_updates.check());
   }
 
   void _open(int tab) {
@@ -182,11 +189,24 @@ class ShellScreenState extends State<ShellScreen>
     _callOpen = false;
   }
 
-  void _onMissed(CallInfo call) {
+  Future<void> _onMissed(CallInfo call) async {
+    // When the app has just opened, the names may still be on their way.
+    for (var i = 0; i < 5 && mounted && _store.members.isEmpty; i++) {
+      await Future<void>.delayed(const Duration(seconds: 1));
+    }
+    if (!mounted) return;
     final name = _store.memberById(call.otherId)?.name;
-    if (name == null) return;
+    final told = _settings.toldMissed;
+    if (name == null || (told != null && !call.at.isAfter(told))) return;
+    _settings.toldMissed = call.at;
     if (_alerts.inFront) {
-      _show(_s.missedCall(name));
+      _show(
+        _s.missedCall(name),
+        action: SnackBarAction(
+          label: _s.callBack,
+          onPressed: () => unawaited(_calls.call(call.otherId)),
+        ),
+      );
     } else {
       unawaited(_alerts.show(AlertKind.call, _s.missedCall(name), _s.appName));
     }
@@ -327,15 +347,26 @@ class ShellScreenState extends State<ShellScreen>
         const AccountScreen(),
       ],
     );
-    return Scaffold(
-      body: wide
-          ? Row(
+    // The back button returns to the map before it leaves the app.
+    return PopScope(
+      canPop: _tab == 0,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _open(0);
+      },
+      child: Scaffold(
+      body: Row(
+        children: [
+          if (wide) SideBar(tabs: tabs, picked: _tab, onPick: _open),
+          Expanded(
+            child: Column(
               children: [
-                SideBar(tabs: tabs, picked: _tab, onPick: _open),
                 Expanded(child: pages),
+                UpdateBar(updates: _updates),
               ],
-            )
-          : pages,
+            ),
+          ),
+        ],
+      ),
       bottomNavigationBar: wide
           ? null
           : NavigationBar(
@@ -354,6 +385,7 @@ class ShellScreenState extends State<ShellScreen>
                   ),
               ],
             ),
+      ),
     );
   }
 }

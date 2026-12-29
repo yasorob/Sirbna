@@ -61,6 +61,11 @@ class AppSettings extends ChangeNotifier {
 
   void forgetKeptFamily() => _write('kept_family', '');
 
+  /// The newest missed call that was told, so that it is told once.
+  DateTime? get toldMissed => DateTime.tryParse(_read<String>('told_missed') ?? '');
+  set toldMissed(DateTime? value) =>
+      _write('told_missed', value?.toIso8601String() ?? '');
+
   bool get placeAlerts => _read<bool>('place_alerts') ?? true;
   set placeAlerts(bool value) => _write('place_alerts', value);
 

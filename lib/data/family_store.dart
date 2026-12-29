@@ -299,6 +299,7 @@ class FamilyStore extends ChangeNotifier {
     // on anything a weak connection missed.
     _timer = Timer.periodic(_heartbeat, (_) {
       unawaited(_sendLocation());
+      unawaited(recheckLocation());
       unawaited(refresh());
     });
     await _track(repository.start);
@@ -480,10 +481,37 @@ class FamilyStore extends ChangeNotifier {
           locationAccess = LocationAccess.serviceOff;
           _notify();
         },
+        onDone: () => _locationSubscription = null,
         cancelOnError: true,
       );
     }
     return access;
+  }
+
+  /// What tapping the line about a hidden location does. Once the phone has
+  /// stopped asking, only its settings help.
+  Future<void> fixLocation() async {
+    final access = locationAccess;
+    if (access == LocationAccess.blocked ||
+        access == LocationAccess.serviceOff) {
+      await location.openSettings(access!);
+    } else {
+      await shareMyLocation();
+    }
+  }
+
+  /// Picks up again after location was allowed or turned on elsewhere.
+  Future<void> recheckLocation() async {
+    if (!_started || _locationSubscription != null || locationAccess == null) {
+      return;
+    }
+    final access = await location.currentAccess();
+    if (access == LocationAccess.granted) {
+      await shareMyLocation();
+    } else if (access != locationAccess) {
+      locationAccess = access;
+      _notify();
+    }
   }
 
   /// While paused, the location doesn't leave the phone.

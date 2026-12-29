@@ -12,6 +12,7 @@ import 'package:sirbna/data/call_controller.dart';
 import 'package:sirbna/data/call_engine.dart';
 import 'package:sirbna/data/family_repository.dart';
 import 'package:sirbna/data/family_store.dart';
+import 'package:sirbna/data/location_service.dart';
 import 'package:sirbna/data/models.dart';
 import 'package:sirbna/l10n/strings.dart';
 import 'package:sirbna/screens/account_screen.dart';
@@ -32,6 +33,7 @@ void main() {
   const s = S(false);
   late FakeRepository repository;
   late FamilyStore store;
+  late FakeLocation location;
   late AppSettings settings;
   late FakeAlerts alerts;
   late FakeEngine engine;
@@ -42,7 +44,7 @@ void main() {
     repository = FakeRepository();
     store = FamilyStore(
       repository: repository,
-      location: FakeLocation(),
+      location: location = FakeLocation(),
       seenAlerts: MemorySeenAlerts(),
     );
     settings = AppSettings()
@@ -191,11 +193,11 @@ void main() {
     await tester.tap(find.text(s.comingBack));
     await tester.pump();
     expect(find.byType(TextField), findsOneWidget);
-    await tester.enterText(find.byType(TextField), '1234 abcd');
+    await tester.enterText(find.byType(TextField), '1234 abcd 5678 ef90');
     await tester.ensureVisible(find.text(s.returnToFlock));
     await tester.tap(find.text(s.returnToFlock));
     await settle(tester);
-    expect(repository.rejoinedWith, '1234 abcd');
+    expect(repository.rejoinedWith, '1234ABCD5678EF90');
     expect(find.byType(ShellScreen), findsOneWidget);
     await close(tester);
   });
@@ -583,6 +585,33 @@ void main() {
     await settle(tester);
     expect(repository.rejoinedWith, 'AAAABBBBCCCCDDDD');
     expect(settings.keptFamily, isNull);
+    await close(tester);
+  });
+
+  testWidgets('back returns to the map first', (tester) async {
+    await open(tester);
+    await addFamily(tester);
+    await tester.tap(find.text(s.history));
+    await settle(tester);
+    await tester.binding.handlePopRoute();
+    await settle(tester);
+    expect(find.text(s.whereAreYou), findsOneWidget);
+    await close(tester);
+  });
+
+  testWidgets('a blocked location leads to the settings, and back', (
+    tester,
+  ) async {
+    location.access = LocationAccess.blocked;
+    await open(tester);
+    await addFamily(tester);
+    await tester.tap(find.text(s.locationBlocked));
+    await settle(tester);
+    expect(location.opened, [LocationAccess.blocked]);
+    location.access = LocationAccess.granted;
+    await store.recheckLocation();
+    await settle(tester);
+    expect(find.text(s.locationBlocked), findsNothing);
     await close(tester);
   });
 }

@@ -1,9 +1,11 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../app.dart';
 import '../brand/flock_pattern.dart';
 import '../brand/sirbna_logo.dart';
+import '../data/codes.dart';
 import '../data/family_repository.dart';
 import '../l10n/strings.dart';
 import '../theme.dart';
@@ -29,6 +31,17 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
   String? _error;
 
   @override
+  void initState() {
+    super.initState();
+    // The link in an invitation brings its code along.
+    final invited = kIsWeb ? Uri.base.queryParameters['code'] : null;
+    if (invited != null) {
+      _way = _Way.join;
+      _code.text = readCode(invited);
+    }
+  }
+
+  @override
   void dispose() {
     _myName.dispose();
     _family.dispose();
@@ -43,7 +56,13 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
     final s = S.of(context);
     final myName = _myName.text.trim();
     final family = _family.text.trim();
-    final code = _code.text.trim();
+    final code = readCode(_code.text);
+    // Either code works in either field.
+    if (_way == _Way.join && code.length == returnCodeLength) {
+      _way = _Way.comeBack;
+    } else if (_way == _Way.comeBack && code.length == inviteCodeLength) {
+      _way = _Way.join;
+    }
     final missing = switch (_way) {
       _Way.create when myName.isEmpty || family.isEmpty => s.needNames,
       _Way.join when myName.isEmpty || code.isEmpty => s.needInvite,
@@ -266,7 +285,8 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
               textCapitalization: TextCapitalization.characters,
               autocorrect: false,
               enableSuggestions: false,
-              inputFormatters: limit,
+              // Room for a whole pasted invitation.
+              inputFormatters: [LengthLimitingTextInputFormatter(600)],
               onSubmitted: (_) => _go(),
               decoration: InputDecoration(
                 labelText:
