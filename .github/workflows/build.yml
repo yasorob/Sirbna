@@ -47,7 +47,7 @@ jobs:
         with:
           name: screens
           path: test/screens
-      - run: flutter build web --release --base-href "/${{ github.event.repository.name }}/"
+      - run: flutter build web --release --no-tree-shake-icons --base-href "/${{ github.event.repository.name }}/"
       - run: flutter build apk --release
       - name: Collect the results
         run: |

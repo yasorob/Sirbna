@@ -25,6 +25,7 @@ class MapScreen extends StatefulWidget {
 
 class _MapScreenState extends State<MapScreen> {
   final _map = MapController();
+  final _bottom = GlobalKey();
   bool _asking = false;
   bool _centered = false;
 
@@ -49,11 +50,11 @@ class _MapScreenState extends State<MapScreen> {
             position,
       ];
 
-  /// The bottom of the map lies under the family's sheet.
-  double get _covered => MediaQuery.sizeOf(context).height * 0.36;
+  /// How much of the map lies under the family's sheet and the buttons on it.
+  double get _covered => _bottom.currentContext?.size?.height ?? 0;
 
   void _moveTo(LatLng position, double zoom) =>
-      _map.move(position, zoom, offset: Offset(0, -_covered / 2 + 30));
+      _map.move(position, zoom, offset: Offset(0, -_covered / 2 + 40));
 
   void _showEveryone(FamilyStore store) {
     final spots = _spots(store);
@@ -69,7 +70,7 @@ class _MapScreenState extends State<MapScreen> {
     _map.fitCamera(
       CameraFit.coordinates(
         coordinates: spots,
-        padding: EdgeInsets.fromLTRB(70, 190, 70, _covered + 60),
+        padding: EdgeInsets.fromLTRB(75, 170, 75, _covered + 30),
         maxZoom: 17,
       ),
     );
@@ -140,6 +141,7 @@ class _MapScreenState extends State<MapScreen> {
         Align(
           alignment: Alignment.bottomCenter,
           child: Column(
+            key: _bottom,
             mainAxisSize: MainAxisSize.min,
             children: [
               Row(

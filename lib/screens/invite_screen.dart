@@ -87,7 +87,12 @@ class _InviteScreenState extends State<InviteScreen> {
           const SizedBox(height: 12),
           if (!expired)
             Text(
-              days < 1 ? 'ينتهي اليوم.' : 'باقي له $days يوم.',
+              switch (days) {
+                < 1 => 'ينتهي اليوم.',
+                1 => 'باقي له يوم واحد.',
+                2 => 'باقي له يومين.',
+                _ => 'باقي له $days أيام.',
+              },
               style: const TextStyle(color: SirbnaColors.slate),
             ),
           const SizedBox(height: 8),

@@ -10,6 +10,7 @@ class FlockPattern extends StatelessWidget {
     this.color = const Color(0xFF1F9C93),
     this.scale = 0.62,
     this.gold = false,
+    this.quiet,
     this.child,
   });
 
@@ -18,11 +19,14 @@ class FlockPattern extends StatelessWidget {
 
   /// Off where text lies on top, so that it stays easy to read.
   final bool gold;
+
+  /// The part of the area that is left empty, for a logo to breathe.
+  final Rect Function(Size size)? quiet;
   final Widget? child;
 
   @override
   Widget build(BuildContext context) => ClipRect(
-        child: CustomPaint(painter: _FlockPainter(color, scale, gold), child: child),
+        child: CustomPaint(painter: _FlockPainter(color, scale, gold, quiet), child: child),
       );
 }
 
@@ -36,17 +40,19 @@ Path _birdPath() => Path()
   ..close();
 
 class _FlockPainter extends CustomPainter {
-  _FlockPainter(this.color, this.scale, this.withGold);
+  _FlockPainter(this.color, this.scale, this.withGold, this.quiet);
 
   final Color color;
   final double scale;
   final bool withGold;
+  final Rect Function(Size size)? quiet;
 
   @override
   void paint(Canvas canvas, Size size) {
     final bird = _birdPath();
     final plain = Paint()..color = color;
     final gold = Paint()..color = SirbnaColors.gold;
+    final empty = quiet?.call(size);
     final across = 170 * scale;
     final down = 112 * scale;
     var row = 0;
@@ -54,6 +60,8 @@ class _FlockPainter extends CustomPainter {
       var column = 0;
       final start = -60 * scale + (row.isOdd ? across / 2 : 0);
       for (var x = start; x < size.width; x += across, column++) {
+        final box = Rect.fromLTWH(x, y, 100 * scale, 60 * scale);
+        if (empty != null && box.overlaps(empty)) continue;
         canvas
           ..save()
           ..translate(x, y)

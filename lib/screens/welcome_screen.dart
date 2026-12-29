@@ -63,6 +63,15 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
       body: FlockPattern(
         gold: true,
         scale: 0.8,
+        // The logo and the line under it.
+        quiet: (size) => Rect.fromCenter(
+          center: Offset(
+            size.width / 2,
+            MediaQuery.paddingOf(context).top + 160,
+          ),
+          width: 300,
+          height: 240,
+        ),
         child: SafeArea(
           child: LayoutBuilder(
             builder: (context, box) => SingleChildScrollView(
@@ -174,20 +183,14 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
   }
 }
 
-/// The logo on a plain teal disc, so that no bird crosses it.
 class _Hello extends StatelessWidget {
   const _Hello();
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      margin: const EdgeInsets.symmetric(vertical: 24),
-      padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 34),
-      decoration: BoxDecoration(
-        color: SirbnaColors.teal,
-        borderRadius: BorderRadius.circular(36),
-      ),
-      child: const Column(
+    return const Padding(
+      padding: EdgeInsets.symmetric(vertical: 58),
+      child: Column(
         children: [
           SirbnaLogo(
             width: 240,
