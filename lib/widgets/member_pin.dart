@@ -58,12 +58,12 @@ class MemberPin extends StatelessWidget {
             children: [
               SirbnaPin(height: 66, color: pinColor, solid: true),
               Positioned(
-                top: 7,
+                top: 9,
                 child: Text(
-                  member.initial,
+                  member.initials,
                   style: const TextStyle(
                     color: Colors.white,
-                    fontSize: 19,
+                    fontSize: 16,
                     fontWeight: FontWeight.w700,
                   ),
                 ),

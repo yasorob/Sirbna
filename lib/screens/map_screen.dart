@@ -82,6 +82,7 @@ class _MapScreenState extends State<MapScreen> {
                 child: Padding(
                   padding: const EdgeInsets.all(14),
                   child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Expanded(child: _Header(store: store)),
                       const SizedBox(width: 10),
@@ -113,7 +114,7 @@ class _MapScreenState extends State<MapScreen> {
             children: [
               ConstrainedBox(
                 constraints: BoxConstraints(
-                  maxHeight: MediaQuery.sizeOf(context).height * 0.27,
+                  maxHeight: MediaQuery.sizeOf(context).height * 0.31,
                 ),
                 child: ListView(
                   shrinkWrap: true,
@@ -196,6 +197,7 @@ class _Header extends StatelessWidget {
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
           child: Column(
+            mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
@@ -254,8 +256,8 @@ class _MemberRow extends StatelessWidget {
         backgroundColor: paused ? SirbnaColors.slate : color,
         foregroundColor: Colors.white,
         child: Text(
-          member.initial,
-          style: const TextStyle(fontWeight: FontWeight.w700),
+          member.initials,
+          style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
         ),
       ),
       title: Text(

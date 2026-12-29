@@ -26,7 +26,8 @@ class Member {
 
   bool isPausedAt(DateTime now) => pausedUntil?.isAfter(now) ?? false;
 
-  String get initial => name.isEmpty ? '؟' : name.substring(0, 1);
+  /// Two letters, because many Arabic family names start with the same one.
+  String get initials => name.length <= 2 ? name : name.substring(0, 2);
 
   Member moveTo(LatLng position, DateTime at, {int? battery}) => Member(
         id: id,
