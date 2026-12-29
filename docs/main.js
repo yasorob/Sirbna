@@ -27,8 +27,8 @@ function layout() {
   document.documentElement.style.setProperty('--s', s.toFixed(4));
   trail.replaceChildren(); segs = [];
   if (narrow) return;
-  const stops = [...$$('.phone'), $('.cage')].map(box), hero = box(emblem), home = box($('.home')), g = box(get);
-  const cage = stops[4]; { const k = cage.h / 400; cage.t += 110 * k; cage.b = cage.t + 275 * k; cage.x -= 5 * k; }
+  const stops = [...$$('.phone'), $('.me'), $('.cage')].map(box), hero = box(emblem), home = box($('.home')), g = box(get);
+  const cage = stops.at(-1); { const k = cage.h / 400; cage.t += 110 * k; cage.b = cage.t + 275 * k; cage.x -= 5 * k; }
   slot.style.transform = ''; startBox = box(slot);
   const c = cutter.getBoundingClientRect(), m = main.getBoundingClientRect();
   end = { x: c.left - m.left + c.width / 2, y: c.top - m.top + c.height / 2, w: c.width };
@@ -39,10 +39,8 @@ function layout() {
   };
   const gap = 14, T = '#7CC7C0', W = '#5FC3BB';
   add(hero.x, hero.b + gap, stops[0].x, stops[0].t - gap, T);
-  add(stops[0].x, stops[0].b + gap, stops[1].x, stops[1].t - gap, T);
-  add(stops[1].x, stops[1].b + gap, stops[2].x, stops[2].t - gap, W);
-  add(stops[2].x, stops[2].b + gap, stops[3].x, stops[3].t - gap, W);
-  add(stops[3].x, stops[3].b + gap, cage.x, cage.t - gap, T);
+  // from stop to stop, in a lighter line where it meets the night
+  for (let i = 1; i < stops.length; i++) add(stops[i - 1].x, stops[i - 1].b + gap, stops[i].x, stops[i].t - gap, i === 2 || i === 3 ? W : T);
   add(g.x, g.t + 4, end.x, box(mark).t - 22, T);
   at = null; fly();
 }
@@ -110,6 +108,33 @@ function lift() { if (!down) return; down = false; sos.classList.remove('holding
 sb.addEventListener('pointerdown', press); ['pointerup', 'pointercancel', 'blur', 'keyup'].forEach(x => sb.addEventListener(x, lift));
 sb.addEventListener('contextmenu', e => e.preventDefault());
 sb.addEventListener('keydown', e => { if (e.key !== ' ' && e.key !== 'Enter') return; e.preventDefault(); if (!e.repeat) press(e); });
+
+/* The chat fills up, and the button turns it into a call */
+const talk = $('#talk'), callBtn = $('#callbtn'), callState = $('#callstate');
+let ringing = 0, ticking = 0;
+seen($('.phone', talk), () => talk.classList.add('chatting'));
+callBtn.addEventListener('click', () => {
+  const on = talk.classList.toggle('calling');
+  clearTimeout(ringing); clearInterval(ticking);
+  callBtn.textContent = on ? callBtn.dataset.end : callBtn.dataset.call; callState.textContent = callState.dataset.ring; talk.classList.remove('live');
+  if (!on) return;
+  ringing = setTimeout(() => {
+    let t = 0; const show = () => { callState.textContent = `00:${String(t++ % 60).padStart(2, '0')}`; };
+    talk.classList.add('live'); show(); ticking = setInterval(show, 1000);
+  }, 2200);
+});
+
+/* Dress the pin */
+const me = $('.me'), myFace = $('#myface'), myBird = $('#mybird');
+const press1 = (group, b) => $$('button', group).forEach(x => x.setAttribute('aria-pressed', x === b));
+const pop = () => { me.classList.remove('pop'); void me.offsetWidth; me.classList.add('pop'); };
+$$('[data-face]').forEach(b => b.addEventListener('click', () => {
+  const bird = b.dataset.face === 'bird'; press1(b.parentNode, b);
+  myFace.toggleAttribute('hidden', bird); myBird.toggleAttribute('hidden', !bird);
+  if (!bird) myFace.setAttribute('href', '#f-' + b.dataset.face);
+  $('#myname').textContent = b.dataset.name; pop();
+}));
+$$('[data-ink]').forEach(b => b.addEventListener('click', () => { press1(b.parentNode, b); me.style.setProperty('--c', b.dataset.ink); pop(); }));
 
 /* Pause sharing: the bird leaves the pin */
 const priv = $('#privacy'), sw = $('#share'), st = $('.state');
