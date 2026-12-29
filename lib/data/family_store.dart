@@ -1,42 +1,43 @@
 import 'dart:async';
-import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 import 'package:latlong2/latlong.dart';
 
-import 'demo_family_repository.dart';
 import 'family_repository.dart';
-import 'local_storage.dart';
 import 'location_service.dart';
 import 'models.dart';
-import 'place_watcher.dart';
+
+enum StoreStatus { loading, offline, noFamily, ready }
 
 /// The app's state. Screens read from here and call its methods.
+///
+/// The methods a person triggers throw [FamilyException], and the screen shows
+/// it. Work in the background only changes [connected].
 class FamilyStore extends ChangeNotifier {
   FamilyStore({
     required this.repository,
-    required this.storage,
     required this.location,
     DateTime Function()? clock,
   }) : _now = clock ?? DateTime.now;
 
   static const historyDays = 30;
-  static const _familyKey = 'family_name';
-  static const _placesKey = 'places';
-  static const _eventsKey = 'events';
+  static const _heartbeat = Duration(minutes: 3);
+  static const _distance = Distance();
 
   final FamilyRepository repository;
-  final LocalStorage storage;
   final LocationService location;
   final DateTime Function() _now;
 
-  final _watcher = PlaceWatcher();
   final _alerts = StreamController<FamilyEvent>.broadcast();
   final _subscriptions = <StreamSubscription<Object?>>[];
   StreamSubscription<LatLng>? _locationSubscription;
+  Timer? _timer;
   bool _started = false;
+  bool _disposed = false;
+  Set<int>? _seenEvents;
 
-  String? familyName;
+  StoreStatus status = StoreStatus.loading;
+  Family? family;
   List<Member> members = const [];
   List<Place> places = const [];
 
@@ -44,7 +45,13 @@ class FamilyStore extends ChangeNotifier {
   List<FamilyEvent> events = const [];
   LocationAccess? locationAccess;
 
-  /// Arrivals and departures that should show a message right away.
+  /// Where this phone is. Kept here while paused, and not sent.
+  LatLng? myPosition;
+
+  /// Whether the last contact with the server worked.
+  bool connected = true;
+
+  /// Other people's arrivals and departures, to show right away.
   Stream<FamilyEvent> get alerts => _alerts.stream;
 
   DateTime get now => _now();
@@ -56,57 +63,144 @@ class FamilyStore extends ChangeNotifier {
     return null;
   }
 
-  Place? placeOf(Member member) => _watcher.placeOf(member.id, places);
+  Place? placeOf(Member member) {
+    final position = member.position;
+    if (position == null) return null;
+    for (final place in places) {
+      final meters = _distance.as(LengthUnit.Meter, position, place.center);
+      if (meters <= place.radius) return place;
+    }
+    return null;
+  }
+
+  // The family ----------------------------------------------------------------
 
   Future<void> load() async {
-    familyName = await storage.read(_familyKey);
-    places = _decode(await storage.read(_placesKey), Place.fromJson);
-    events = _recent(
-      _decode(await storage.read(_eventsKey), FamilyEvent.fromJson),
-    );
-    notifyListeners();
+    status = StoreStatus.loading;
+    _notify();
+    try {
+      _setFamily(await repository.currentFamily());
+    } on FamilyException {
+      status = StoreStatus.offline;
+      _notify();
+    }
   }
 
-  Future<void> createFamily(String name) async {
-    familyName = name;
-    if (places.isEmpty && repository.isDemo) {
-      places = const [
-        Place(id: 'home', name: 'البيت', center: DemoFamilyRepository.home),
-        Place(
-          id: 'school',
-          name: 'المدرسة',
-          center: DemoFamilyRepository.school,
-        ),
-      ];
-      await _savePlaces();
-    }
-    await storage.write(_familyKey, name);
-    notifyListeners();
+  Future<void> createFamily(String familyName, String myName) async =>
+      _setFamily(await repository.createFamily(familyName, myName));
+
+  Future<void> joinFamily(String code, String myName) async =>
+      _setFamily(await repository.joinFamily(code, myName));
+
+  Future<void> renewInvite() async =>
+      _setFamily(await repository.renewInvite());
+
+  /// Someone else may have changed the invite code.
+  Future<void> refreshFamily() async =>
+      _setFamily(await repository.currentFamily());
+
+  void _setFamily(Family? next) {
+    family = next;
+    status = next == null ? StoreStatus.noFamily : StoreStatus.ready;
+    _notify();
   }
+
+  Future<void> leaveFamily() async {
+    await repository.leaveFamily();
+    _stopFollowing();
+    members = const [];
+    places = const [];
+    events = const [];
+    myPosition = null;
+    _setFamily(null);
+    await repository.stop();
+  }
+
+  void _stopFollowing() {
+    _started = false;
+    _seenEvents = null;
+    _timer?.cancel();
+    for (final s in _subscriptions) {
+      unawaited(s.cancel());
+    }
+    _subscriptions.clear();
+    unawaited(_locationSubscription?.cancel());
+    _locationSubscription = null;
+  }
+
+  // Following the family ------------------------------------------------------
 
   Future<void> start() async {
     if (_started) return;
     _started = true;
-    _subscriptions.add(repository.watchMembers().listen(_onMembers));
-    await repository.start();
+    _subscriptions
+      ..add(repository.watchMembers().listen(_onMembers))
+      ..add(
+        repository.watchPlaces().listen((next) {
+          places = next;
+          _notify();
+        }),
+      )
+      ..add(repository.watchEvents().listen(_onEvents));
+    // Shows the family that a phone lying still is still on, and catches up
+    // on anything a weak connection missed.
+    _timer = Timer.periodic(_heartbeat, (_) {
+      unawaited(_sendLocation());
+      unawaited(refresh());
+    });
+    await _track(repository.start);
   }
+
+  Future<void> refresh() => _track(repository.refresh);
+
+  Future<void> _track(Future<void> Function() run) async {
+    try {
+      await run();
+      connected = true;
+    } on FamilyException catch (e) {
+      if (e.error == FamilyError.offline) connected = false;
+    }
+    _notify();
+  }
+
+  void _onMembers(List<Member> next) {
+    final first = me == null;
+    members = next;
+    _notify();
+    if (first && me != null) unawaited(_sendLocation());
+  }
+
+  void _onEvents(List<FamilyEvent> next) {
+    final seen = _seenEvents;
+    events = next;
+    _seenEvents = {for (final e in next) e.id};
+    _notify();
+    // The first list is history, not news.
+    if (seen == null) return;
+    for (final event in next.reversed) {
+      if (!seen.contains(event.id) && event.alert && !event.isMine) {
+        _alerts.add(event);
+      }
+    }
+  }
+
+  // This phone's location -----------------------------------------------------
 
   /// Asks for the location permission, then follows this phone.
   Future<LocationAccess> shareMyLocation() async {
     final access = await location.requestAccess();
     locationAccess = access;
-    notifyListeners();
-    if (access == LocationAccess.granted) {
+    _notify();
+    if (access == LocationAccess.granted && _started) {
       _locationSubscription ??= location.watch().listen(
         (position) {
-          // While paused, the location doesn't leave the phone.
-          if (me?.isPausedAt(_now()) ?? false) return;
-          unawaited(repository.updateMyLocation(position));
+          myPosition = position;
+          unawaited(_sendLocation());
         },
         onError: (Object _) {
           _locationSubscription = null;
           locationAccess = LocationAccess.serviceOff;
-          notifyListeners();
+          _notify();
         },
         cancelOnError: true,
       );
@@ -114,112 +208,33 @@ class FamilyStore extends ChangeNotifier {
     return access;
   }
 
-  void _onMembers(List<Member> next) {
-    members = next;
-    var changed = false;
-    for (final member in next) {
-      if (member.isPausedAt(_now())) {
-        _watcher.forget(member.id);
-        continue;
-      }
-      for (final change in _watcher.update(
-        member.id,
-        member.position,
-        places,
-      )) {
-        final event = FamilyEvent(
-          memberName: member.name,
-          placeName: change.place.name,
-          type: change.type,
-          at: _now(),
-        );
-        events = _recent([event, ...events]);
-        changed = true;
-        if (change.place.alerts) _alerts.add(event);
-      }
-    }
-    if (changed) {
-      unawaited(
-        storage.write(
-          _eventsKey,
-          jsonEncode([for (final e in events) e.toJson()]),
-        ),
-      );
-    }
-    notifyListeners();
+  /// While paused, the location doesn't leave the phone.
+  Future<void> _sendLocation() async {
+    final position = myPosition;
+    final self = me;
+    if (position == null || self == null || self.isPausedAt(_now())) return;
+    final battery = await location.batteryLevel();
+    await _track(() => repository.updateMyLocation(position, battery: battery));
   }
 
-  List<FamilyEvent> _recent(List<FamilyEvent> all) {
-    final oldest = _now().subtract(const Duration(days: historyDays));
-    return [
-      for (final e in all)
-        if (e.at.isAfter(oldest)) e,
-    ];
+  Future<void> setPausedUntil(DateTime? until) async {
+    await repository.setPausedUntil(until);
+    members = [for (final m in members) m.isMe ? m.withPause(until) : m];
+    _notify();
+    if (until == null) unawaited(_sendLocation());
   }
 
-  Future<void> addPlace(String name, LatLng center, double radius) async {
-    places = [
-      ...places,
-      Place(
-        id: _now().microsecondsSinceEpoch.toString(),
-        name: name,
-        center: center,
-        radius: radius,
-      ),
-    ];
-    // Records who is already there, so adding a place raises no alert.
-    for (final m in members) {
-      if (!m.isPausedAt(_now())) _watcher.update(m.id, m.position, places);
-    }
-    notifyListeners();
-    await _savePlaces();
-  }
+  /// Works while paused too: pressing the button shares this one location.
+  Future<void> sendSos() => repository.sendSos(myPosition ?? me?.position);
 
-  Future<void> setPlaceAlerts(Place place, bool on) async {
-    places = [
-      for (final p in places) p.id == place.id ? p.copyWith(alerts: on) : p,
-    ];
-    notifyListeners();
-    await _savePlaces();
-  }
-
-  Future<void> removePlace(Place place) async {
-    places = [
-      for (final p in places)
-        if (p.id != place.id) p,
-    ];
-    notifyListeners();
-    await _savePlaces();
-  }
-
-  Future<void> clearHistory() async {
-    events = const [];
-    notifyListeners();
-    await storage.write(_eventsKey, null);
-  }
-
-  Future<void> _savePlaces() => storage.write(
-        _placesKey,
-        jsonEncode([for (final p in places) p.toJson()]),
-      );
-
-  static List<T> _decode<T>(
-    String? raw,
-    T Function(Map<String, dynamic>) fromJson,
-  ) {
-    if (raw == null) return [];
-    return [
-      for (final item in jsonDecode(raw) as List<dynamic>)
-        fromJson(item as Map<String, dynamic>),
-    ];
+  void _notify() {
+    if (!_disposed) notifyListeners();
   }
 
   @override
   void dispose() {
-    for (final s in _subscriptions) {
-      unawaited(s.cancel());
-    }
-    unawaited(_locationSubscription?.cancel());
+    _disposed = true;
+    _stopFollowing();
     unawaited(_alerts.close());
     unawaited(repository.dispose());
     super.dispose();

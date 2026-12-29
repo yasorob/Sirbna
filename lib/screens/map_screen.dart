@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
-import 'package:latlong2/latlong.dart';
 
 import '../app.dart';
 import '../data/family_store.dart';
@@ -9,7 +8,9 @@ import '../data/models.dart';
 import '../theme.dart';
 import '../widgets/base_map.dart';
 import '../widgets/member_pin.dart';
+import '../widgets/run_or_explain.dart';
 import '../widgets/time_label.dart';
+import 'invite_screen.dart';
 import 'sos_screen.dart';
 
 class MapScreen extends StatefulWidget {
@@ -22,6 +23,7 @@ class MapScreen extends StatefulWidget {
 class _MapScreenState extends State<MapScreen> {
   final _map = MapController();
   bool _asked = false;
+  bool _centered = false;
 
   @override
   void dispose() {
@@ -31,7 +33,14 @@ class _MapScreenState extends State<MapScreen> {
 
   Future<void> _ask(FamilyStore store) async {
     setState(() => _asked = true);
-    await store.repository.askWhereEveryoneIs();
+    final sent = await runOrExplain(
+      context,
+      store.repository.askWhereEveryoneIs,
+    );
+    if (!sent) {
+      if (mounted) setState(() => _asked = false);
+      return;
+    }
     // A short wait between questions keeps the button from being spammed.
     await Future<void>.delayed(const Duration(seconds: 20));
     if (mounted) setState(() => _asked = false);
@@ -42,7 +51,25 @@ class _MapScreenState extends State<MapScreen> {
     final store = StoreScope.of(context);
     final members = store.members;
     if (members.isEmpty) {
-      return const Center(child: CircularProgressIndicator());
+      return Center(
+        child: store.connected
+            ? const CircularProgressIndicator()
+            : Padding(
+                padding: const EdgeInsets.all(32),
+                child: OutlinedButton(
+                  onPressed: store.refresh,
+                  child: const Text('ما في اتصال. جرّب مرة ثانية'),
+                ),
+              ),
+      );
+    }
+    final mine = store.myPosition ?? store.me?.position;
+    if (!_centered && mine != null) {
+      _centered = true;
+      // The map can only be moved once it is on the screen.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _map.move(mine, 15);
+      });
     }
     return Column(
       children: [
@@ -52,7 +79,7 @@ class _MapScreenState extends State<MapScreen> {
               FlutterMap(
                 mapController: _map,
                 options: MapOptions(
-                  initialCenter: (store.me ?? members.first).position,
+                  initialCenter: mine ?? defaultCenter,
                   initialZoom: 14,
                 ),
                 children: [
@@ -70,7 +97,7 @@ class _MapScreenState extends State<MapScreen> {
                         ),
                     ],
                   ),
-                  MarkerLayer(markers: _markers(store)),
+                  _MemberLayer(store: store),
                 ],
               ),
               const Positioned(
@@ -125,42 +152,70 @@ class _MapScreenState extends State<MapScreen> {
                         store: store,
                         member: m,
                         color: memberColor(i),
-                        onTap: () => _map.move(m.position, 16),
+                        onTap: switch (m.position) {
+                          final position? => () => _map.move(position, 16),
+                          null => null,
+                        },
                       ),
                   ],
                 ),
               ),
               const SizedBox(height: 10),
-              FilledButton(
-                onPressed: _asked ? null : () => _ask(store),
-                child: Text(_asked ? 'سألناهم' : 'وينكم؟'),
-              ),
+              if (members.length == 1)
+                FilledButton.icon(
+                  onPressed: () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => const InviteScreen(),
+                    ),
+                  ),
+                  icon: const Icon(Icons.person_add_alt),
+                  label: const Text('ادعُ العيلة'),
+                )
+              else
+                FilledButton(
+                  onPressed: _asked ? null : () => _ask(store),
+                  child: Text(_asked ? 'سألناهم' : 'وينكم؟'),
+                ),
             ],
           ),
         ),
       ],
     );
   }
+}
 
-  /// People at the same spot are spread out sideways so no one is hidden.
-  List<Marker> _markers(FamilyStore store) {
-    const distance = Distance();
-    final placed = <LatLng>[];
+/// The pins. People close together on the screen are spread out sideways, at
+/// any zoom, so no one is hidden.
+class _MemberLayer extends StatelessWidget {
+  const _MemberLayer({required this.store});
+
+  final FamilyStore store;
+
+  @override
+  Widget build(BuildContext context) {
+    final camera = MapCamera.of(context);
+    final placed = <Offset>[];
     final markers = <Marker>[];
     for (final (i, m) in store.members.indexed) {
+      final position = m.position;
+      if (position == null) continue;
+      final spot = camera.latLngToScreenOffset(position);
       final near = placed
-          .where((p) => distance.as(LengthUnit.Meter, p, m.position) < 40)
+          .where(
+            (p) =>
+                (p.dx - spot.dx).abs() < 48 && (p.dy - spot.dy).abs() < 60,
+          )
           .length;
-      placed.add(m.position);
+      placed.add(spot);
       final side = near.isOdd ? 1 : -1;
       markers.add(
         Marker(
-          point: m.position,
+          point: position,
           width: MemberPin.width,
           height: MemberPin.height,
           alignment: Alignment.topCenter,
           child: Transform.translate(
-            offset: Offset(((near + 1) ~/ 2) * side * 48, 0),
+            offset: Offset(((near + 1) ~/ 2) * side * 52, 0),
             child: MemberPin(
               member: m,
               color: memberColor(i),
@@ -170,7 +225,7 @@ class _MapScreenState extends State<MapScreen> {
         ),
       );
     }
-    return markers;
+    return MarkerLayer(markers: markers);
   }
 }
 
@@ -187,6 +242,13 @@ class _Header extends StatelessWidget {
       LocationAccess.serviceOff => 'شغّل خدمة الموقع في الجوال.',
       _ => null,
     };
+    final status = !store.connected
+        ? 'ما في اتصال. الأماكن ممكن تكون قديمة.'
+        : (store.me?.isPausedAt(store.now) ?? false)
+            ? 'مشاركتك متوقفة'
+            : store.myPosition == null
+                ? 'ندوّر على مكانك...'
+                : 'مكانك ظاهر للعيلة';
     return Material(
       color: Colors.white,
       borderRadius: BorderRadius.circular(18),
@@ -201,7 +263,7 @@ class _Header extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                store.familyName ?? '',
+                store.family?.name ?? '',
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: const TextStyle(
@@ -210,10 +272,7 @@ class _Header extends StatelessWidget {
                 ),
               ),
               Text(
-                problem ??
-                    (store.repository.isDemo
-                        ? 'نسخة تجريبية، عيلة خيالية'
-                        : 'المشاركة شغّالة'),
+                problem ?? status,
                 style: const TextStyle(
                   fontSize: 13,
                   color: SirbnaColors.slate,
@@ -238,17 +297,23 @@ class _MemberRow extends StatelessWidget {
   final FamilyStore store;
   final Member member;
   final Color color;
-  final VoidCallback onTap;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
     final paused = member.isPausedAt(store.now);
     final battery = member.battery;
     final low = battery != null && battery <= 20;
+    final place = store.placeOf(member)?.name;
+    final updatedAt = member.updatedAt;
+    final ago = updatedAt == null ? null : agoLabel(updatedAt, store.now);
     final where = paused
         ? 'المشاركة متوقفة'
-        : '${store.placeOf(member)?.name ?? 'بالطريق'}، '
-            '${agoLabel(member.updatedAt, store.now)}';
+        : ago == null
+            ? 'المكان لسا ما وصل'
+            : place == null
+                ? 'آخر تحديث: $ago'
+                : '$place، $ago';
     return ListTile(
       contentPadding: EdgeInsets.zero,
       onTap: onTap,
@@ -261,7 +326,7 @@ class _MemberRow extends StatelessWidget {
         ),
       ),
       title: Text(
-        member.name,
+        member.label,
         style: const TextStyle(fontWeight: FontWeight.w600),
       ),
       subtitle: Text(where),

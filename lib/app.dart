@@ -34,9 +34,45 @@ class _Root extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final store = StoreScope.of(context);
-    return store.familyName == null
-        ? const WelcomeScreen()
-        : const ShellScreen();
+    return switch (store.status) {
+      StoreStatus.loading =>
+        const Scaffold(body: Center(child: CircularProgressIndicator())),
+      StoreStatus.offline => _Offline(onRetry: store.load),
+      StoreStatus.noFamily => const WelcomeScreen(),
+      StoreStatus.ready => const ShellScreen(),
+    };
+  }
+}
+
+class _Offline extends StatelessWidget {
+  const _Offline({required this.onRetry});
+
+  final VoidCallback onRetry;
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      body: Center(
+        child: Padding(
+          padding: const EdgeInsets.all(32),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Text(
+                'ما قدرنا نوصل للسيرفر. تأكد من النت.',
+                textAlign: TextAlign.center,
+                style: TextStyle(fontSize: 18, height: 1.6),
+              ),
+              const SizedBox(height: 18),
+              FilledButton(
+                onPressed: onRetry,
+                child: const Text('جرّب مرة ثانية'),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 }
 

@@ -1,12 +1,15 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'app.dart';
-import 'data/demo_family_repository.dart';
 import 'data/family_store.dart';
-import 'data/local_storage.dart';
 import 'data/location_service.dart';
+import 'data/supabase_config.dart';
+import 'data/supabase_family_repository.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -14,12 +17,14 @@ Future<void> main() async {
     final text = await rootBundle.loadString('assets/fonts/OFL.txt');
     yield LicenseEntryWithLineBreaks(const ['Alexandria'], text);
   });
+  await Supabase.initialize(
+    url: SupabaseConfig.url,
+    publishableKey: SupabaseConfig.publishableKey,
+  );
   final store = FamilyStore(
-    // Swap this for the Supabase repository once the project exists.
-    repository: DemoFamilyRepository(),
-    storage: PrefsStorage(),
+    repository: SupabaseFamilyRepository(Supabase.instance.client),
     location: DeviceLocationService(),
   );
-  await store.load();
+  unawaited(store.load());
   runApp(SirbnaApp(store: store));
 }

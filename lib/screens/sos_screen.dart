@@ -31,14 +31,9 @@ class _SosScreenState extends State<SosScreen>
 
   Future<void> _send() async {
     final store = StoreScope.read(context);
-    final me = store.me;
-    if (me == null) {
-      setState(() => _state = _SosState.failed);
-      return;
-    }
     setState(() => _state = _SosState.sending);
     try {
-      await store.repository.sendSos(me.position);
+      await store.sendSos();
       if (mounted) setState(() => _state = _SosState.sent);
     } on Exception {
       if (mounted) setState(() => _state = _SosState.failed);
@@ -51,13 +46,10 @@ class _SosScreenState extends State<SosScreen>
 
   @override
   Widget build(BuildContext context) {
-    final isDemo = StoreScope.of(context).repository.isDemo;
     final message = switch (_state) {
       _SosState.ready => 'اضغط ثلاث ثواني',
       _SosState.sending => 'نرسل الحين...',
-      _SosState.sent => isDemo
-          ? 'هذي تجربة. ما وصل تنبيه لأي أحد.'
-          : 'أرسلنا مكانك لكل العيلة',
+      _SosState.sent => 'أرسلنا نداءك للعيلة. اتصل بأحد منهم كمان.',
       _SosState.failed => 'ما قدرنا نرسل. اتصل بأحد الحين.',
     };
     return Scaffold(
@@ -73,10 +65,9 @@ class _SosScreenState extends State<SosScreen>
           child: Column(
             mainAxisAlignment: MainAxisAlignment.spaceEvenly,
             children: [
-              if (isDemo)
-                const _Notice(
-                  'نسخة تجريبية: الزر ما ينبّه أحد. لا تعتمد عليه في حالة طوارئ.',
-                ),
+              const _Notice(
+                'نسخة تجريبية: النداء يوصل بس لمن التطبيق شغّال عنده. لا تعتمد عليه لحاله.',
+              ),
               Semantics(
                 button: true,
                 label: 'أرسل نداء نجدة للعيلة',

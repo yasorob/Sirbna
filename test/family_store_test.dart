@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:latlong2/latlong.dart';
+import 'package:sirbna/data/family_repository.dart';
 import 'package:sirbna/data/family_store.dart';
 import 'package:sirbna/data/models.dart';
 
@@ -11,97 +12,139 @@ void main() {
   var now = DateTime(2027, 1, 1, 14);
 
   late FakeRepository repository;
-  late MemoryStorage storage;
   late FakeLocation location;
   late FamilyStore store;
 
-  Member person(LatLng at, {bool isMe = false, DateTime? pausedUntil}) =>
-      Member(
-        id: isMe ? 'me' : 'sara',
-        name: isMe ? 'أنا' : 'سارة',
+  Member me({LatLng? at, DateTime? pausedUntil}) => Member(
+        id: 'me',
+        name: 'نورة',
         position: at,
-        updatedAt: now,
-        isMe: isMe,
+        updatedAt: at == null ? null : now,
+        isMe: true,
         pausedUntil: pausedUntil,
+      );
+
+  FamilyEvent event(int id, {bool isMine = false, bool alert = true}) =>
+      FamilyEvent(
+        id: id,
+        memberName: 'سارة',
+        placeName: 'البيت',
+        type: EventType.arrived,
+        at: now,
+        isMine: isMine,
+        alert: alert,
       );
 
   setUp(() async {
     now = DateTime(2027, 1, 1, 14);
     repository = FakeRepository();
-    storage = MemoryStorage();
     location = FakeLocation();
     store = FamilyStore(
       repository: repository,
-      storage: storage,
       location: location,
       clock: () => now,
     );
-    await store.load();
+    await store.createFamily('عيلتنا', 'نورة');
     await store.start();
-    await store.addPlace('البيت', home, 150);
+    await store.shareMyLocation();
   });
 
   tearDown(() => store.dispose());
 
-  test('an arrival is alerted, listed and saved', () async {
-    final alert = store.alerts.first;
-    repository.emit([person(away)]);
-    repository.emit([person(home)]);
-    expect((await alert).title, 'سارة: وصول إلى البيت');
-    expect(store.events, hasLength(1));
-
-    final reopened = FamilyStore(
-      repository: FakeRepository(),
-      storage: storage,
-      location: FakeLocation(),
-      clock: () => now,
-    );
-    await reopened.load();
-    expect(reopened.events.single.placeName, 'البيت');
-    expect(reopened.places.single.name, 'البيت');
-    reopened.dispose();
+  test('opens to the family, to the welcome, or says it is offline', () async {
+    await store.load();
+    expect(store.status, StoreStatus.ready);
+    repository.error = FamilyError.offline;
+    await store.load();
+    expect(store.status, StoreStatus.offline);
+    repository
+      ..error = null
+      ..family = null;
+    await store.load();
+    expect(store.status, StoreStatus.noFamily);
   });
 
-  test('a muted place is listed but not alerted', () async {
-    await store.setPlaceAlerts(store.places.single, false);
-    final alerts = <FamilyEvent>[];
-    store.alerts.listen(alerts.add);
-    repository.emit([person(away)]);
-    repository.emit([person(home)]);
+  test('only new arrivals of other people are alerted', () async {
+    final alerts = <int>[];
+    store.alerts.listen((e) => alerts.add(e.id));
+    repository.events.add([event(1)]);
     await pumpEventQueue();
     expect(alerts, isEmpty);
-    expect(store.events, hasLength(1));
+    repository.events.add([
+      event(4),
+      event(3, alert: false),
+      event(2, isMine: true),
+      event(1),
+    ]);
+    await pumpEventQueue();
+    expect(alerts, [4]);
+    expect(store.events, hasLength(4));
   });
 
-  test('history older than 30 days is dropped', () async {
-    repository.emit([person(away)]);
-    repository.emit([person(home)]);
+  test('knows which place someone is in', () async {
+    repository.places.add([
+      const Place(id: 'h', name: 'البيت', center: home),
+    ]);
     await pumpEventQueue();
-    now = now.add(const Duration(days: 31));
-    await store.load();
-    expect(store.events, isEmpty);
+    expect(store.placeOf(me(at: home))?.name, 'البيت');
+    expect(store.placeOf(me(at: away)), isNull);
+    expect(store.placeOf(me()), isNull);
   });
 
-  test('someone who paused raises no alerts', () async {
-    final until = now.add(const Duration(hours: 1));
-    repository.emit([person(away)]);
-    repository.emit([person(home, pausedUntil: until)]);
-    await pumpEventQueue();
-    expect(store.events, isEmpty);
-  });
-
-  test('my location is not sent while I am paused', () async {
-    final until = now.add(const Duration(hours: 1));
-    await store.shareMyLocation();
-    repository.emit([person(away, isMe: true, pausedUntil: until)]);
-    await pumpEventQueue();
+  test('a location found before the family loads is sent after', () async {
     location.emit(home);
     await pumpEventQueue();
     expect(repository.sent, isEmpty);
-
-    now = until.add(const Duration(minutes: 1));
-    location.emit(home);
+    repository.members.add([me()]);
     await pumpEventQueue();
     expect(repository.sent, [home]);
+  });
+
+  test('my location is not sent while I am paused', () async {
+    repository.members.add([me()]);
+    await pumpEventQueue();
+    await store.setPausedUntil(now.add(const Duration(hours: 1)));
+    location.emit(home);
+    await pumpEventQueue();
+    expect(repository.sent, isEmpty);
+    expect(store.me?.position, isNull);
+
+    await store.setPausedUntil(null);
+    await pumpEventQueue();
+    expect(repository.sent, [home]);
+  });
+
+  test('a call for help works while paused, and says when it fails', () async {
+    repository.members.add([me()]);
+    location.emit(away);
+    await pumpEventQueue();
+    await store.setPausedUntil(now.add(const Duration(hours: 1)));
+    await store.sendSos();
+    expect(repository.sos, [away]);
+    repository.error = FamilyError.offline;
+    expect(store.sendSos(), throwsA(isA<FamilyException>()));
+  });
+
+  test('losing the connection shows, and clears when it returns', () async {
+    repository.error = FamilyError.offline;
+    await store.refresh();
+    expect(store.connected, isFalse);
+    repository.error = null;
+    await store.refresh();
+    expect(store.connected, isTrue);
+  });
+
+  test('leaving the family clears this phone', () async {
+    repository.members.add([me(at: home)]);
+    location.emit(home);
+    await pumpEventQueue();
+    await store.leaveFamily();
+    expect(store.status, StoreStatus.noFamily);
+    expect(store.members, isEmpty);
+    expect(store.myPosition, isNull);
+    repository.sent.clear();
+    location.emit(away);
+    await pumpEventQueue();
+    expect(repository.sent, isEmpty);
   });
 }

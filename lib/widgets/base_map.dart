@@ -1,7 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
+import 'package:latlong2/latlong.dart';
 
 import '../theme.dart';
+
+/// Riyadh, until the phone knows where it is.
+const defaultCenter = LatLng(24.7136, 46.6753);
 
 /// Free OpenStreetMap tiles.
 ///

@@ -5,10 +5,12 @@ import 'package:flutter/material.dart';
 import '../app.dart';
 import '../data/models.dart';
 import '../theme.dart';
+import '../widgets/run_or_explain.dart';
 import 'history_screen.dart';
 import 'map_screen.dart';
 import 'places_screen.dart';
 import 'settings_screen.dart';
+import 'sos_alert_screen.dart';
 
 /// The four tabs, plus the messages that can appear over any of them.
 class ShellScreen extends StatefulWidget {
@@ -18,7 +20,8 @@ class ShellScreen extends StatefulWidget {
   State<ShellScreen> createState() => _ShellScreenState();
 }
 
-class _ShellScreenState extends State<ShellScreen> {
+class _ShellScreenState extends State<ShellScreen>
+    with WidgetsBindingObserver {
   final _subscriptions = <StreamSubscription<Object?>>[];
   int _tab = 0;
 
@@ -29,10 +32,9 @@ class _ShellScreenState extends State<ShellScreen> {
     _subscriptions
       ..add(store.alerts.listen(_showEvent))
       ..add(
-        store.repository.watchReplies().listen(
-              (r) => _show('${r.memberName}: ${r.text}', SirbnaColors.navy),
-            ),
+        store.repository.watchMessages().listen(_onMessage),
       );
+    WidgetsBinding.instance.addObserver(this);
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       await store.start();
       await store.shareMyLocation();
@@ -40,7 +42,71 @@ class _ShellScreenState extends State<ShellScreen> {
   }
 
   @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      unawaited(StoreScope.read(context).refresh());
+    }
+  }
+
+  void _onMessage(FamilyMessage message) {
+    if (!mounted || message.isMine) return;
+    switch (message.kind) {
+      case MessageKind.reply:
+        _show('${message.memberName}: ${message.text}', SirbnaColors.navy);
+      case MessageKind.ask:
+        unawaited(_answer(message));
+      case MessageKind.sos:
+        unawaited(
+          Navigator.of(context).push(
+            MaterialPageRoute<void>(
+              fullscreenDialog: true,
+              builder: (_) => SosAlertScreen(message: message),
+            ),
+          ),
+        );
+    }
+  }
+
+  static const _replies = ['بالبيت', 'بالدوام', 'بالطريق', 'كل شي تمام'];
+
+  Future<void> _answer(FamilyMessage ask) async {
+    final reply = await showModalBottomSheet<String>(
+      context: context,
+      builder: (context) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.all(20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                '${ask.memberName}: وينكم؟',
+                style: const TextStyle(
+                  fontSize: 21,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              const SizedBox(height: 12),
+              for (final text in _replies)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: OutlinedButton(
+                    onPressed: () => Navigator.pop(context, text),
+                    child: Text(text),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+    if (reply == null || !mounted) return;
+    final repository = StoreScope.read(context).repository;
+    await runOrExplain(context, () => repository.sendReply(reply));
+  }
+
+  @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     for (final s in _subscriptions) {
       unawaited(s.cancel());
     }

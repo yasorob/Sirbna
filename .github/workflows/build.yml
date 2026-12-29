@@ -27,6 +27,12 @@ jobs:
         with:
           channel: stable
           cache: true
+      # Reuses one test signing key, so a new preview installs over the last
+      # one. The first build makes the key. A store release needs its own.
+      - uses: actions/cache@v4
+        with:
+          path: ~/.android/debug.keystore
+          key: preview-signing-key
       # Adds the standard platform files. Files already in the repo are kept.
       - name: Generate platform files
         run: flutter create --org com.sirbna --project-name sirbna --platforms android,web .
@@ -76,9 +82,9 @@ jobs:
         run: |
           if ! gh release view preview >/dev/null 2>&1; then
             gh release create preview --prerelease --target "$GITHUB_SHA" \
-              --title "Sirbna preview" \
-              --notes "Test build with a made-up family. The SOS button does not alert anyone."
+              --title "Sirbna preview" --notes "Test build"
           fi
+          gh release edit preview --notes "Test build. Alerts, including SOS, only reach phones where the app is running. Do not rely on it in an emergency."
           gh release upload preview out/sirbna.apk --clobber
       # GitHub Pages serves the gh-pages branch.
       - name: Publish the web preview

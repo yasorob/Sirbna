@@ -1,21 +1,22 @@
 name: sirbna
 description: Sirbna is a free family location app.
 publish_to: none
-version: 0.1.0+1
+version: 0.2.0+2
 
 environment:
-  sdk: '>=3.6.0 <4.0.0'
-  flutter: '>=3.27.0'
+  sdk: '>=3.9.0 <4.0.0'
+  flutter: '>=3.35.0'
 
 dependencies:
   flutter:
     sdk: flutter
   flutter_localizations:
     sdk: flutter
+  battery_plus: ^7.0.0
   flutter_map: ^8.2.0
   geolocator: ^14.0.0
   latlong2: ^0.9.1
-  shared_preferences: ^2.3.0
+  supabase_flutter: ^2.18.0
 
 dev_dependencies:
   flutter_test:

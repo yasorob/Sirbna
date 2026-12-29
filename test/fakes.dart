@@ -2,58 +2,118 @@ import 'dart:async';
 
 import 'package:latlong2/latlong.dart';
 import 'package:sirbna/data/family_repository.dart';
-import 'package:sirbna/data/local_storage.dart';
 import 'package:sirbna/data/location_service.dart';
 import 'package:sirbna/data/models.dart';
 
 class FakeRepository implements FamilyRepository {
-  final _members = StreamController<List<Member>>.broadcast();
+  final members = StreamController<List<Member>>.broadcast();
+  final places = StreamController<List<Place>>.broadcast();
+  final events = StreamController<List<FamilyEvent>>.broadcast();
+  final messages = StreamController<FamilyMessage>.broadcast();
+
   final sent = <LatLng>[];
+  final sos = <LatLng?>[];
+  final replies = <String>[];
+  Family? family;
 
-  void emit(List<Member> members) => _members.add(members);
+  /// When set, every call to the server fails this way.
+  FamilyError? error;
 
-  @override
-  bool get isDemo => false;
-
-  @override
-  Stream<List<Member>> watchMembers() => _members.stream;
-
-  @override
-  Stream<QuickReply> watchReplies() => const Stream.empty();
-
-  @override
-  Future<void> start() async {}
-
-  @override
-  Future<void> updateMyLocation(LatLng position) async => sent.add(position);
-
-  @override
-  Future<void> setPausedUntil(DateTime? until) async {}
-
-  @override
-  Future<void> askWhereEveryoneIs() async {}
-
-  @override
-  Future<void> sendSos(LatLng position) async {}
-
-  @override
-  Future<void> dispose() => _members.close();
-}
-
-class MemoryStorage implements LocalStorage {
-  final _values = <String, String>{};
-
-  @override
-  Future<String?> read(String key) async => _values[key];
-
-  @override
-  Future<void> write(String key, String? value) async {
-    if (value == null) {
-      _values.remove(key);
-    } else {
-      _values[key] = value;
-    }
+  void _check() {
+    final error = this.error;
+    if (error != null) throw FamilyException(error);
   }
+
+  Family _enter(String name) {
+    _check();
+    return family = Family(
+      id: 'f',
+      name: name,
+      inviteCode: 'AB12CD34EF',
+      inviteExpiresAt: DateTime.now().add(const Duration(days: 7)),
+    );
+  }
+
+  @override
+  Future<Family?> currentFamily() async {
+    _check();
+    return family;
+  }
+
+  @override
+  Future<Family> createFamily(String familyName, String myName) async =>
+      _enter(familyName);
+
+  @override
+  Future<Family> joinFamily(String code, String myName) async =>
+      _enter('عيلة');
+
+  @override
+  Future<Family> renewInvite() async => _enter(family!.name);
+
+  @override
+  Future<void> leaveFamily() async {
+    _check();
+    family = null;
+  }
+
+  @override
+  Stream<List<Member>> watchMembers() => members.stream;
+
+  @override
+  Stream<List<Place>> watchPlaces() => places.stream;
+
+  @override
+  Stream<List<FamilyEvent>> watchEvents() => events.stream;
+
+  @override
+  Stream<FamilyMessage> watchMessages() => messages.stream;
+
+  @override
+  Future<void> start() async => _check();
+
+  @override
+  Future<void> refresh() async => _check();
+
+  @override
+  Future<void> stop() async {}
+
+  @override
+  Future<void> updateMyLocation(LatLng position, {int? battery}) async {
+    _check();
+    sent.add(position);
+  }
+
+  @override
+  Future<void> setPausedUntil(DateTime? until) async => _check();
+
+  @override
+  Future<void> askWhereEveryoneIs() async => _check();
+
+  @override
+  Future<void> sendReply(String text) async {
+    _check();
+    replies.add(text);
+  }
+
+  @override
+  Future<void> sendSos(LatLng? position) async {
+    _check();
+    sos.add(position);
+  }
+
+  @override
+  Future<void> addPlace(String name, LatLng center, double radius) async =>
+      _check();
+
+  @override
+  Future<void> setPlaceAlerts(String placeId, bool on) async => _check();
+
+  @override
+  Future<void> removePlace(String placeId) async => _check();
+
+  @override
+  Future<void> dispose() async {}
 }
 
 class FakeLocation implements LocationService {
@@ -66,4 +126,7 @@ class FakeLocation implements LocationService {
 
   @override
   Stream<LatLng> watch() => _positions.stream;
+
+  @override
+  Future<int?> batteryLevel() async => 80;
 }

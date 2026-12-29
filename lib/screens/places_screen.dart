@@ -4,6 +4,7 @@ import '../app.dart';
 import '../data/family_store.dart';
 import '../data/models.dart';
 import '../theme.dart';
+import '../widgets/run_or_explain.dart';
 import 'add_place_screen.dart';
 
 class PlacesScreen extends StatelessWidget {
@@ -31,7 +32,11 @@ class PlacesScreen extends StatelessWidget {
         ],
       ),
     );
-    if (remove ?? false) await store.removePlace(place);
+    if (!(remove ?? false) || !context.mounted) return;
+    await runOrExplain(
+      context,
+      () => store.repository.removePlace(place.id),
+    );
   }
 
   @override
@@ -43,7 +48,7 @@ class PlacesScreen extends StatelessWidget {
         padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
         children: [
           const Text(
-            'نبلّغكم لما أحد يوصل أو يطلع. أضيفوا أماكن قد ما تبون.',
+            'الأماكن مشتركة للعيلة كلها. نبلّغكم لما أحد يوصل أو يطلع.',
             style: TextStyle(color: SirbnaColors.slate, height: 1.6),
           ),
           const SizedBox(height: 14),
@@ -64,7 +69,10 @@ class PlacesScreen extends StatelessWidget {
                 ),
                 trailing: Switch(
                   value: place.alerts,
-                  onChanged: (on) => store.setPlaceAlerts(place, on),
+                  onChanged: (on) => runOrExplain(
+                    context,
+                    () => store.repository.setPlaceAlerts(place.id, on),
+                  ),
                 ),
               ),
             ),

@@ -43,7 +43,7 @@ class MemberPin extends StatelessWidget {
             borderRadius: BorderRadius.circular(10),
           ),
           child: Text(
-            member.name,
+            member.label,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),

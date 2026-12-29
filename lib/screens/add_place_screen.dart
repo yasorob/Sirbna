@@ -4,9 +4,9 @@ import 'package:latlong2/latlong.dart';
 
 import '../app.dart';
 import '../brand/sirbna_logo.dart';
-import '../data/demo_family_repository.dart';
 import '../theme.dart';
 import '../widgets/base_map.dart';
+import '../widgets/run_or_explain.dart';
 
 /// The map moves under a fixed pin. The pin's tip marks the new place.
 class AddPlaceScreen extends StatefulWidget {
@@ -18,8 +18,10 @@ class AddPlaceScreen extends StatefulWidget {
 
 class _AddPlaceScreenState extends State<AddPlaceScreen> {
   final _name = TextEditingController();
-  late LatLng _center =
-      StoreScope.read(context).me?.position ?? DemoFamilyRepository.home;
+  late LatLng _center = StoreScope.read(context).myPosition ??
+      StoreScope.read(context).me?.position ??
+      defaultCenter;
+  bool _saving = false;
   double _radius = 150;
   String? _error;
 
@@ -36,8 +38,17 @@ class _AddPlaceScreenState extends State<AddPlaceScreen> {
       return;
     }
     final navigator = Navigator.of(context);
-    await StoreScope.read(context).addPlace(name, _center, _radius);
-    navigator.pop();
+    final repository = StoreScope.read(context).repository;
+    setState(() => _saving = true);
+    final saved = await runOrExplain(
+      context,
+      () => repository.addPlace(name, _center, _radius),
+    );
+    if (saved) {
+      navigator.pop();
+    } else if (mounted) {
+      setState(() => _saving = false);
+    }
   }
 
   @override
@@ -92,6 +103,7 @@ class _AddPlaceScreenState extends State<AddPlaceScreen> {
                 children: [
                   TextField(
                     controller: _name,
+                    maxLength: 40,
                     decoration: InputDecoration(
                       labelText: 'اسم المكان',
                       errorText: _error,
@@ -108,7 +120,7 @@ class _AddPlaceScreenState extends State<AddPlaceScreen> {
                     onChanged: (v) => setState(() => _radius = v),
                   ),
                   FilledButton(
-                    onPressed: _save,
+                    onPressed: _saving ? null : _save,
                     child: const Text('حفظ المكان'),
                   ),
                 ],

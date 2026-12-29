@@ -3,17 +3,19 @@ import 'package:flutter/material.dart';
 import '../app.dart';
 import '../data/family_store.dart';
 import '../theme.dart';
+import '../widgets/run_or_explain.dart';
 import '../widgets/time_label.dart';
+import 'invite_screen.dart';
 
 class SettingsScreen extends StatelessWidget {
   const SettingsScreen({super.key});
 
-  Future<void> _confirmClear(BuildContext context, FamilyStore store) async {
-    final clear = await showDialog<bool>(
+  Future<void> _confirmLeave(BuildContext context, FamilyStore store) async {
+    final leave = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('تمسح السجل كله؟'),
-        content: const Text('ما نقدر نرجّعه بعد المسح.'),
+        title: const Text('تطلع من العيلة؟'),
+        content: const Text('نحذف مكانك وسجلك، وتحتاج رمز جديد لترجع. لو كنت آخر واحد، تنحذف العيلة كلها.'),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
@@ -21,12 +23,13 @@ class SettingsScreen extends StatelessWidget {
           ),
           TextButton(
             onPressed: () => Navigator.pop(context, true),
-            child: const Text('مسح'),
+            child: const Text('اطلع واحذف'),
           ),
         ],
       ),
     );
-    if (clear ?? false) await store.clearHistory();
+    if (!(leave ?? false) || !context.mounted) return;
+    await runOrExplain(context, store.leaveFamily);
   }
 
   @override
@@ -64,13 +67,19 @@ class SettingsScreen extends StatelessWidget {
                   const SizedBox(height: 14),
                   if (paused)
                     FilledButton(
-                      onPressed: () => store.repository.setPausedUntil(null),
+                      onPressed: () => runOrExplain(
+                        context,
+                        () => store.setPausedUntil(null),
+                      ),
                       child: const Text('رجّع المشاركة'),
                     )
                   else
                     OutlinedButton(
-                      onPressed: () => store.repository.setPausedUntil(
-                        store.now.add(const Duration(hours: 1)),
+                      onPressed: () => runOrExplain(
+                        context,
+                        () => store.setPausedUntil(
+                          store.now.add(const Duration(hours: 1)),
+                        ),
                       ),
                       child: const Text('وقّفها ساعة'),
                     ),
@@ -80,9 +89,16 @@ class SettingsScreen extends StatelessWidget {
           ),
           const SizedBox(height: 12),
           ListTile(
-            leading: const Icon(Icons.delete_sweep_outlined),
-            title: const Text('مسح السجل'),
-            onTap: () => _confirmClear(context, store),
+            leading: const Icon(Icons.person_add_alt),
+            title: const Text('ادعُ أحد للعيلة'),
+            onTap: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(builder: (_) => const InviteScreen()),
+            ),
+          ),
+          ListTile(
+            leading: const Icon(Icons.logout),
+            title: const Text('الخروج من العيلة'),
+            onTap: () => _confirmLeave(context, store),
           ),
           ListTile(
             leading: const Icon(Icons.info_outline),
@@ -90,7 +106,7 @@ class SettingsScreen extends StatelessWidget {
             onTap: () => showLicensePage(
               context: context,
               applicationName: 'سربنا',
-              applicationVersion: '0.1.0',
+              applicationVersion: '0.2.0',
             ),
           ),
         ],

@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../app.dart';
 import '../brand/sirbna_logo.dart';
+import '../data/family_repository.dart';
 import '../theme.dart';
 
 class WelcomeScreen extends StatefulWidget {
@@ -12,22 +14,45 @@ class WelcomeScreen extends StatefulWidget {
 }
 
 class _WelcomeScreenState extends State<WelcomeScreen> {
-  final _name = TextEditingController();
+  final _myName = TextEditingController();
+  final _family = TextEditingController();
+  final _code = TextEditingController();
+  bool _joining = false;
+  bool _busy = false;
   String? _error;
 
   @override
   void dispose() {
-    _name.dispose();
+    _myName.dispose();
+    _family.dispose();
+    _code.dispose();
     super.dispose();
   }
 
-  void _create() {
-    final name = _name.text.trim();
-    if (name.isEmpty) {
-      setState(() => _error = 'اكتبوا اسم للعيلة');
+  Future<void> _go() async {
+    if (_busy) return;
+    final store = StoreScope.read(context);
+    final myName = _myName.text.trim();
+    final other = (_joining ? _code : _family).text.trim();
+    if (myName.isEmpty || other.isEmpty) {
+      setState(
+        () => _error = _joining ? 'اكتب اسمك والرمز' : 'اكتب اسمك واسم العيلة',
+      );
       return;
     }
-    StoreScope.read(context).createFamily(name);
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      await (_joining
+          ? store.joinFamily(other, myName)
+          : store.createFamily(other, myName));
+    } on FamilyException catch (e) {
+      if (mounted) setState(() => _error = e.message);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
   }
 
   @override
@@ -44,7 +69,7 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   const Padding(
-                    padding: EdgeInsets.symmetric(vertical: 56),
+                    padding: EdgeInsets.symmetric(vertical: 40),
                     child: Column(
                       children: [
                         SirbnaLogo(
@@ -74,19 +99,70 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        TextField(
-                          controller: _name,
-                          textInputAction: TextInputAction.done,
-                          onSubmitted: (_) => _create(),
-                          decoration: InputDecoration(
-                            labelText: 'اسم العيلة',
-                            errorText: _error,
-                          ),
+                        SegmentedButton<bool>(
+                          showSelectedIcon: false,
+                          segments: const [
+                            ButtonSegment(
+                              value: false,
+                              label: Text('عيلة جديدة'),
+                            ),
+                            ButtonSegment(
+                              value: true,
+                              label: Text('عندي رمز'),
+                            ),
+                          ],
+                          selected: {_joining},
+                          onSelectionChanged: (choice) => setState(() {
+                            _joining = choice.first;
+                            _error = null;
+                          }),
                         ),
                         const SizedBox(height: 14),
+                        TextField(
+                          controller: _myName,
+                          textInputAction: TextInputAction.next,
+                          inputFormatters: [
+                            LengthLimitingTextInputFormatter(40),
+                          ],
+                          decoration: const InputDecoration(
+                            labelText: 'اسمك، مثل ما تعرفك العيلة',
+                          ),
+                        ),
+                        const SizedBox(height: 12),
+                        TextField(
+                          key: ValueKey(_joining),
+                          controller: _joining ? _code : _family,
+                          textInputAction: TextInputAction.done,
+                          textDirection: _joining ? TextDirection.ltr : null,
+                          autocorrect: !_joining,
+                          inputFormatters: [
+                            LengthLimitingTextInputFormatter(40),
+                          ],
+                          onSubmitted: (_) => _go(),
+                          decoration: InputDecoration(
+                            labelText: _joining ? 'رمز الدعوة' : 'اسم العيلة',
+                          ),
+                        ),
+                        if (_error case final error?)
+                          Padding(
+                            padding: const EdgeInsets.only(top: 12),
+                            child: Text(
+                              error,
+                              style: const TextStyle(
+                                color: SirbnaColors.danger,
+                              ),
+                            ),
+                          ),
+                        const SizedBox(height: 14),
                         FilledButton(
-                          onPressed: _create,
-                          child: const Text('ابدأ السرب'),
+                          onPressed: _busy ? null : _go,
+                          child: Text(
+                            _busy
+                                ? 'لحظة...'
+                                : _joining
+                                    ? 'انضم للسرب'
+                                    : 'ابدأ السرب',
+                          ),
                         ),
                         const SizedBox(height: 14),
                         const Text(
