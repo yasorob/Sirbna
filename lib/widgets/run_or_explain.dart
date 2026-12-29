@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../data/family_repository.dart';
+import '../l10n/strings.dart';
 import '../theme.dart';
 
 /// Runs [action]. If the server refuses or can't be reached, shows why.
@@ -10,6 +11,7 @@ Future<bool> runOrExplain(
   Future<void> Function() action,
 ) async {
   final messenger = ScaffoldMessenger.of(context);
+  final s = S.of(context);
   try {
     await action();
     return true;
@@ -17,7 +19,10 @@ Future<bool> runOrExplain(
     messenger.showSnackBar(
       SnackBar(
         backgroundColor: SirbnaColors.danger,
-        content: Text(e.message),
+        content: Text(
+          s.error(e.error),
+          style: const TextStyle(color: Colors.white),
+        ),
       ),
     );
     return false;

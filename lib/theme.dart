@@ -6,6 +6,7 @@ abstract final class SirbnaColors {
 
   /// Darker teal for buttons and small text, so white on it stays readable.
   static const tealDark = Color(0xFF077A72);
+  static const tealLight = Color(0xFF3CC9BC);
   static const navy = Color(0xFF12304A);
   static const breeze = Color(0xFFDDF0EE);
   static const mist = Color(0xFFF5F8F9);
@@ -16,15 +17,103 @@ abstract final class SirbnaColors {
   static const danger = Color(0xFFB3261E);
 }
 
-ThemeData buildTheme() {
-  final scheme = ColorScheme.fromSeed(seedColor: SirbnaColors.teal).copyWith(
-    primary: SirbnaColors.tealDark,
-    onPrimary: Colors.white,
-    secondary: SirbnaColors.navy,
-    onSecondary: Colors.white,
+/// The colors that change between day and night.
+///
+/// Day is white and breeze with navy text. Night is the brand's other
+/// approved pairing: light teal on navy.
+class Palette extends ThemeExtension<Palette> {
+  const Palette({
+    required this.surface,
+    required this.card,
+    required this.soft,
+    required this.ink,
+    required this.muted,
+    required this.accent,
+    required this.onAccent,
+    required this.header,
+    required this.headerBird,
+    required this.danger,
+    required this.map,
+    required this.chatBird,
+  });
+
+  static const day = Palette(
     surface: Colors.white,
-    onSurface: SirbnaColors.navy,
-    error: SirbnaColors.danger,
+    card: SirbnaColors.mist,
+    soft: SirbnaColors.breeze,
+    ink: SirbnaColors.navy,
+    muted: SirbnaColors.slate,
+    accent: SirbnaColors.tealDark,
+    onAccent: Colors.white,
+    header: SirbnaColors.teal,
+    headerBird: Color(0xFF1F9C93),
+    danger: SirbnaColors.danger,
+    map: Color(0xFFEDF5F4),
+    chatBird: Color(0xFFF0F6F6),
+  );
+
+  static const night = Palette(
+    surface: Color(0xFF0C2233),
+    card: Color(0xFF132F45),
+    soft: Color(0xFF17405A),
+    ink: Color(0xFFEAF4F4),
+    muted: Color(0xFF9DB4C0),
+    accent: SirbnaColors.tealLight,
+    onAccent: Color(0xFF0C2233),
+    header: SirbnaColors.navy,
+    headerBird: Color(0xFF1B4360),
+    danger: Color(0xFFFF8A80),
+    map: Color(0xFF0F2A3F),
+    chatBird: Color(0xFF112A3E),
+  );
+
+  final Color surface;
+  final Color card;
+
+  /// Behind icons and quiet buttons.
+  final Color soft;
+  final Color ink;
+  final Color muted;
+
+  /// Buttons, links and what is selected.
+  final Color accent;
+  final Color onAccent;
+  final Color header;
+  final Color headerBird;
+
+  /// For text and icons. The emergency screens keep the full red.
+  final Color danger;
+
+  /// Behind the map while it loads. The same color as the map's land.
+  final Color map;
+  final Color chatBird;
+
+  @override
+  Palette copyWith() => this;
+
+  @override
+  Palette lerp(Palette? other, double t) => t < 0.5 || other == null ? this : other;
+}
+
+extension PaletteContext on BuildContext {
+  Palette get palette => Theme.of(this).extension<Palette>() ?? Palette.day;
+}
+
+ThemeData buildTheme([Palette palette = Palette.day]) {
+  final brightness =
+      palette == Palette.night ? Brightness.dark : Brightness.light;
+  final scheme = ColorScheme.fromSeed(
+    seedColor: SirbnaColors.teal,
+    brightness: brightness,
+  ).copyWith(
+    primary: palette.accent,
+    onPrimary: palette.onAccent,
+    secondary: palette.ink,
+    onSecondary: palette.surface,
+    surface: palette.surface,
+    onSurface: palette.ink,
+    onSurfaceVariant: palette.muted,
+    error: palette.danger,
   );
   const buttonShape = RoundedRectangleBorder(
     borderRadius: BorderRadius.all(Radius.circular(16)),
@@ -38,7 +127,9 @@ ThemeData buildTheme() {
   return ThemeData(
     useMaterial3: true,
     colorScheme: scheme,
-    scaffoldBackgroundColor: Colors.white,
+    brightness: brightness,
+    extensions: [palette],
+    scaffoldBackgroundColor: palette.surface,
     fontFamily: 'Alexandria',
     fontFamilyFallback: const ['AlexandriaLatin'],
     filledButtonTheme: FilledButtonThemeData(
@@ -53,12 +144,12 @@ ThemeData buildTheme() {
         minimumSize: const Size.fromHeight(54),
         shape: buttonShape,
         textStyle: buttonText,
-        backgroundColor: SirbnaColors.breeze,
-        foregroundColor: SirbnaColors.navy,
+        backgroundColor: palette.soft,
+        foregroundColor: palette.ink,
         side: BorderSide.none,
       ),
     ),
-    textTheme: const TextTheme(
+    textTheme: TextTheme(
       headlineSmall: TextStyle(
         fontSize: 26,
         fontWeight: FontWeight.w700,
@@ -79,27 +170,28 @@ ThemeData buildTheme() {
       bodySmall: TextStyle(
         fontSize: 13,
         height: 1.5,
-        color: SirbnaColors.slate,
+        color: palette.muted,
       ),
     ),
-    dividerColor: SirbnaColors.breeze,
+    dividerColor: palette.soft,
     snackBarTheme: SnackBarThemeData(
       behavior: SnackBarBehavior.floating,
-      backgroundColor: SirbnaColors.navy,
+      backgroundColor: palette.ink,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.all(Radius.circular(18)),
       ),
-      contentTextStyle: buttonText.copyWith(fontSize: 15, color: Colors.white),
+      contentTextStyle:
+          buttonText.copyWith(fontSize: 15, color: palette.surface),
     ),
-    bottomSheetTheme: const BottomSheetThemeData(
-      backgroundColor: Colors.white,
+    bottomSheetTheme: BottomSheetThemeData(
+      backgroundColor: palette.surface,
       surfaceTintColor: Colors.transparent,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
       ),
     ),
-    dialogTheme: const DialogThemeData(
-      backgroundColor: Colors.white,
+    dialogTheme: DialogThemeData(
+      backgroundColor: palette.surface,
       surfaceTintColor: Colors.transparent,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.all(Radius.circular(26)),
@@ -107,23 +199,23 @@ ThemeData buildTheme() {
     ),
     segmentedButtonTheme: SegmentedButtonThemeData(
       style: SegmentedButton.styleFrom(
-        selectedBackgroundColor: SirbnaColors.tealDark,
-        selectedForegroundColor: Colors.white,
-        backgroundColor: SirbnaColors.mist,
-        foregroundColor: SirbnaColors.navy,
+        selectedBackgroundColor: palette.accent,
+        selectedForegroundColor: palette.onAccent,
+        backgroundColor: palette.card,
+        foregroundColor: palette.ink,
         side: BorderSide.none,
         minimumSize: const Size.fromHeight(46),
         textStyle: buttonText.copyWith(fontSize: 15),
       ),
     ),
-    appBarTheme: const AppBarTheme(
-      backgroundColor: Colors.white,
-      foregroundColor: SirbnaColors.navy,
+    appBarTheme: AppBarTheme(
+      backgroundColor: palette.surface,
+      foregroundColor: palette.ink,
       centerTitle: false,
       titleTextStyle: TextStyle(
         fontFamily: 'Alexandria',
         fontFamilyFallback: ['AlexandriaLatin'],
-        color: SirbnaColors.navy,
+        color: palette.ink,
         fontSize: 24,
         fontWeight: FontWeight.w700,
       ),
@@ -131,15 +223,15 @@ ThemeData buildTheme() {
     navigationBarTheme: NavigationBarThemeData(
       height: 68,
       elevation: 0,
-      backgroundColor: Colors.white,
+      backgroundColor: palette.surface,
       surfaceTintColor: Colors.transparent,
-      indicatorColor: SirbnaColors.breeze,
+      indicatorColor: palette.soft,
       iconTheme: WidgetStateProperty.resolveWith(
         (states) => IconThemeData(
           size: 25,
           color: states.contains(WidgetState.selected)
-              ? SirbnaColors.tealDark
-              : SirbnaColors.slate,
+              ? palette.accent
+              : palette.muted,
         ),
       ),
       labelTextStyle: WidgetStateProperty.resolveWith(
@@ -149,21 +241,21 @@ ThemeData buildTheme() {
               ? FontWeight.w700
               : FontWeight.w400,
           color: states.contains(WidgetState.selected)
-              ? SirbnaColors.tealDark
-              : SirbnaColors.slate,
+              ? palette.accent
+              : palette.muted,
         ),
       ),
     ),
-    inputDecorationTheme: const InputDecorationTheme(
+    inputDecorationTheme: InputDecorationTheme(
       filled: true,
-      fillColor: SirbnaColors.mist,
+      fillColor: palette.card,
       border: OutlineInputBorder(
         borderRadius: BorderRadius.all(Radius.circular(16)),
         borderSide: BorderSide.none,
       ),
       focusedBorder: OutlineInputBorder(
         borderRadius: BorderRadius.all(Radius.circular(16)),
-        borderSide: BorderSide(color: SirbnaColors.teal, width: 2),
+        borderSide: BorderSide(color: palette.accent, width: 2),
       ),
     ),
   );

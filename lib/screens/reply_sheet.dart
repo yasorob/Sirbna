@@ -1,12 +1,14 @@
 import 'package:flutter/material.dart';
 
+import '../l10n/strings.dart';
 import '../theme.dart';
 
+/// Codes that S.quick puts into words.
 const _replies = [
-  (Icons.home_rounded, 'بالبيت'),
-  (Icons.work_rounded, 'بالدوام'),
-  (Icons.directions_car_rounded, 'بالطريق'),
-  (Icons.thumb_up_rounded, 'كل شي تمام'),
+  (Icons.home_rounded, '#home'),
+  (Icons.work_rounded, '#work'),
+  (Icons.directions_car_rounded, '#road'),
+  (Icons.thumb_up_rounded, '#fine'),
 ];
 
 /// Someone asked "وينكم؟". Returns the reply that was picked, if any.
@@ -15,6 +17,7 @@ Future<String?> showReplySheet(BuildContext context, String askedBy) =>
       context: context,
       isScrollControlled: true,
       builder: (context) {
+        final s = S.of(context);
         final text = Theme.of(context).textTheme;
         return SafeArea(
           child: Padding(
@@ -23,10 +26,10 @@ Future<String?> showReplySheet(BuildContext context, String askedBy) =>
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Text('سؤال من $askedBy: وينكم؟', style: text.titleLarge),
+                Text(s.asksWhere(askedBy), style: text.titleLarge),
                 Text(
-                  'اختر ردّك، ويوصل للعيلة على طول.',
-                  style: text.bodyMedium?.copyWith(color: SirbnaColors.slate),
+                  s.pickAnswer,
+                  style: text.bodyMedium?.copyWith(color: context.palette.muted),
                 ),
                 const SizedBox(height: 14),
                 for (final (icon, reply) in _replies)
@@ -34,8 +37,8 @@ Future<String?> showReplySheet(BuildContext context, String askedBy) =>
                     padding: const EdgeInsets.only(bottom: 8),
                     child: OutlinedButton.icon(
                       onPressed: () => Navigator.pop(context, reply),
-                      icon: Icon(icon, color: SirbnaColors.tealDark),
-                      label: Text(reply),
+                      icon: Icon(icon, color: context.palette.accent),
+                      label: Text(s.quick(reply)),
                     ),
                   ),
               ],

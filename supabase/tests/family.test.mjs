@@ -10,6 +10,8 @@ const people = {
   mom: '00000000-0000-4000-8000-000000000001',
   sara: '00000000-0000-4000-8000-000000000002',
   stranger: '00000000-0000-4000-8000-000000000003',
+  // Someone who deleted the app has a new id when they open it again.
+  newPhone: '00000000-0000-4000-8000-000000000004',
 };
 const HOME = [24.7743, 46.6386];
 const AWAY = [24.79, 46.66];
@@ -154,7 +156,7 @@ test('SOS works while paused', async () => {
   await family();
   await as('sara', "select pause_sharing(now() + interval '1 hour')");
   await as('sara', 'select send_sos($1, $2)', AWAY);
-  const rows = await as('mom', 'select kind, member_name, lat from messages');
+  const rows = await as('mom', "select kind, member_name, lat from messages where kind = 'sos'");
   assert.deepEqual(rows, [{ kind: 'sos', member_name: 'سارة', lat: AWAY[0] }]);
 });
 
@@ -197,7 +199,7 @@ test('asking twice in a row is refused', async () => {
   await assert.rejects(as('mom', 'select ask_where()'), /too_soon/);
   await as('sara', "select send_reply('بالطريق')");
   const rows = await as('mom', 'select kind, body from messages order by id');
-  assert.deepEqual(rows[1], { kind: 'reply', body: 'بالطريق' });
+  assert.deepEqual(rows.at(-1), { kind: 'reply', body: 'بالطريق' });
 });
 
 test('only the caller can cancel a call for help, and the family is told', async () => {
@@ -214,4 +216,167 @@ test('only the caller can cancel a call for help, and the family is told', async
   await as('sara', 'select cancel_sos()');
   assert.equal((await as('mom', "select id from messages where kind = 'reply'")).length, 1);
   await assert.rejects(as('anon', 'select cancel_sos()'), /permission/);
+});
+
+const idOf = async (who, name) =>
+  (await as(who, 'select id from members where name = $1', [name]))[0].id;
+
+test('someone who deleted the app comes back as the same person', async () => {
+  await family();
+  await go('sara', AWAY);
+  await go('sara', HOME);
+  await as('sara', "select send_message('السلام عليكم')");
+  await as('sara', "select update_profile('سارة', 3, 'bird', '+966500000000')");
+  const [{ my_return_code: code }] = await as('sara', 'select my_return_code()');
+  assert.equal((await as('sara', 'select my_return_code()'))[0].my_return_code, code);
+
+  const typed = `${code.slice(0, 4)} ${code.slice(4)}`.toLowerCase();
+  await as('newPhone', 'select rejoin_family($1)', [typed]);
+  const rows = await as('mom', 'select id, name, color, avatar, phone, lat from members order by joined_at');
+  assert.equal(rows.length, 2);
+  assert.deepEqual(rows[1], {
+    id: people.newPhone, name: 'سارة', color: 3, avatar: 'bird',
+    phone: '+966500000000', lat: null,
+  });
+  // History and chat are still hers, and the old phone is out.
+  assert.equal((await as('newPhone', 'select * from events where member_id = $1', [people.newPhone])).length, 1);
+  assert.equal((await as('newPhone', "select * from messages where kind = 'text' and member_id = $1", [people.newPhone])).length, 1);
+  assert.deepEqual(await as('sara', 'select * from members'), []);
+  await assert.rejects(as('stranger', 'select rejoin_family($1)', [code]), /bad_code/);
+});
+
+test('the family can let back in someone who lost their code', async () => {
+  await family();
+  const sara = await idOf('mom', 'سارة');
+  const [{ make_return_code: code }] = await as('mom', 'select make_return_code($1)', [sara]);
+  await assert.rejects(as('stranger', 'select make_return_code($1)', [sara]), /not_in_family/);
+  await db.exec("update private.return_codes set expires_at = now() - interval '1 minute'");
+  await assert.rejects(as('newPhone', 'select rejoin_family($1)', [code]), /bad_code/);
+  const [{ make_return_code: again }] = await as('mom', 'select make_return_code($1)', [sara]);
+  await as('newPhone', 'select rejoin_family($1)', [again]);
+  assert.equal(await idOf('mom', 'سارة'), people.newPhone);
+  const told = await as('mom', "select body, extra from messages where kind = 'system' and body in ('return_code', 'returned')");
+  assert.ok(told.length >= 3);
+  await assert.rejects(as('mom', 'select * from private.return_codes'), /permission/);
+});
+
+test('only an admin manages the family, and there is always one', async () => {
+  await family();
+  const mom = people.mom;
+  await assert.rejects(as('sara', 'select remove_member($1)', [mom]), /admin_only/);
+  await assert.rejects(as('sara', "select rename_family('x')"), /admin_only/);
+  await assert.rejects(as('mom', 'select remove_member($1)', [mom]), /not_yourself/);
+  await as('mom', "select rename_family('سرب جديد')");
+  assert.equal((await as('sara', 'select name from families'))[0].name, 'سرب جديد');
+  // The only admin can't step down.
+  await as('mom', 'select set_admin($1, false)', [mom]);
+  assert.equal((await as('mom', 'select role from members where id = $1', [mom]))[0].role, 'admin');
+  const [{ invite_code: before }] = await as('mom', 'select invite_code from families');
+  await as('mom', 'select remove_member($1)', [people.sara]);
+  assert.deepEqual(await as('sara', 'select * from members'), []);
+  await assert.rejects(as('sara', "select join_family($1, 'سارة')", [before]), /bad_code/);
+});
+
+test('when the admin leaves, someone else takes over', async () => {
+  await family();
+  await as('mom', 'select leave_family()');
+  const rows = await as('sara', 'select name, role from members');
+  assert.deepEqual(rows, [{ name: 'سارة', role: 'admin' }]);
+  const [note] = await as('sara', "select body, member_name from messages where body = 'left'");
+  assert.equal(note.member_name, 'أمي');
+});
+
+test('chat: write, answer, react, read and delete', async () => {
+  await family();
+  const [{ send_message: first }] = await as('mom', "select send_message('مين يجيب الخبز؟')");
+  const [{ send_message: second }] = await as('sara', "select send_message('أنا', $1)", [first]);
+  await as('sara', "select react($1, '❤️')", [first]);
+  await as('sara', "select react($1, '👍')", [first]);
+  assert.deepEqual(await as('mom', 'select emoji from reactions'), [{ emoji: '👍' }]);
+  await as('sara', 'select react($1, null)', [first]);
+  assert.deepEqual(await as('mom', 'select emoji from reactions'), []);
+  await as('mom', 'select mark_read($1)', [second]);
+  await as('mom', 'select mark_read(1)');
+  assert.equal(Number((await as('sara', 'select last_read from members where id = $1', [people.mom]))[0].last_read), Number(second));
+
+  await assert.rejects(as('sara', 'select delete_message($1)', [first]), /not_yours/);
+  await as('sara', 'select delete_message($1)', [second]);
+  const [gone] = await as('mom', 'select body, deleted_at from messages where id = $1', [second]);
+  assert.equal(gone.body, null);
+  assert.ok(gone.deleted_at);
+  await assert.rejects(as('mom', "select send_message('  ')"), /empty/);
+});
+
+test('a stranger cannot reach the chat or the calls', async () => {
+  await family();
+  const [{ send_message: id }] = await as('mom', "select send_message('سر')");
+  await as('mom', "select react($1, '❤️')", [id]);
+  const [{ start_call: call }] = await as('mom', "select start_call($1, 'offer')", [people.sara]);
+  await as('stranger', "select create_family('غيرهم', 'غريب')");
+  await as('stranger', "select react($1, '👍')", [id]);
+  await assert.rejects(as('stranger', 'select delete_message($1)', [id]), /not_yours/);
+  await assert.rejects(as('stranger', "select start_call($1, 'x')", [people.mom]), /not_in_family/);
+  await assert.rejects(as('stranger', "select answer_call($1, 'x')", [call]), /call_over/);
+  await as('stranger', 'select end_call($1)', [call]);
+  assert.deepEqual(await as('stranger', "select * from messages where kind = 'text'"), []);
+  assert.deepEqual(await as('stranger', 'select * from reactions'), []);
+  assert.deepEqual(await as('stranger', 'select * from calls'), []);
+  assert.equal((await as('mom', 'select status from calls'))[0].status, 'ringing');
+  for (const sql of [
+    "update members set role = 'admin'",
+    "update calls set status = 'ended'",
+    'delete from reactions',
+    'select * from private.settings',
+  ]) {
+    await assert.rejects(as('sara', sql), /permission denied/, sql);
+  }
+});
+
+test('a call rings, is answered, and leaves nothing behind', async () => {
+  await family();
+  const [{ start_call: call }] = await as('mom', "select start_call($1, 'offer')", [people.sara]);
+  assert.equal((await as('sara', 'select offer from calls'))[0].offer, 'offer');
+  await assert.rejects(as('mom', "select answer_call($1, 'x')", [call]), /call_over/);
+  await as('sara', "select answer_call($1, 'answer')", [call]);
+  assert.equal((await as('mom', 'select answer from calls'))[0].answer, 'answer');
+  await as('mom', 'select end_call($1)', [call]);
+  assert.deepEqual(await as('sara', 'select status, offer, answer from calls'), [
+    { status: 'ended', offer: null, answer: null },
+  ]);
+  const [{ start_call: next }] = await as('mom', "select start_call($1, 'offer')", [people.sara]);
+  await as('mom', 'select end_call($1)', [next]);
+  assert.equal((await as('sara', 'select status from calls where id = $1', [next]))[0].status, 'missed');
+  assert.ok((await as('mom', 'select ice_servers()'))[0].ice_servers.length);
+});
+
+test('calling someone who is on a call says busy', async () => {
+  await family();
+  const [{ invite_code }] = await as('mom', 'select invite_code from families');
+  await as('stranger', "select join_family($1, 'خالد')", [invite_code]);
+  await as('mom', "select start_call($1, 'o')", [people.sara]);
+  await assert.rejects(as('stranger', "select start_call($1, 'o')", [people.sara]), /busy/);
+});
+
+test('a place can tell about arrivals only, and moving it is not news', async () => {
+  await family();
+  await as('mom', "update places set alert_on = 'arrived', icon = 'home', color = 2");
+  await go('sara', AWAY);
+  await go('sara', HOME);
+  await go('sara', AWAY);
+  const rows = await as('mom', 'select type, alert from events order by id');
+  assert.deepEqual(rows, [
+    { type: 'arrived', alert: true },
+    { type: 'left', alert: false },
+  ]);
+  await as('mom', 'update places set lat = $1, lng = $2', AWAY);
+  await go('sara', AWAY);
+  assert.equal((await as('mom', 'select * from events')).length, 2);
+});
+
+test('a battery running low is told once', async () => {
+  await family();
+  const at = (battery) => as('sara', 'select update_location($1, $2, $3)', [...HOME, battery]);
+  for (const level of [40, 15, 14, 9]) await at(level);
+  const rows = await as('mom', "select extra from messages where body = 'battery'");
+  assert.deepEqual(rows, [{ extra: '15' }]);
 });

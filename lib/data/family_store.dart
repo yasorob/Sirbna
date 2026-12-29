@@ -32,6 +32,7 @@ class FamilyStore extends ChangeNotifier {
   final DateTime Function() _now;
 
   final _alerts = StreamController<FamilyEvent>.broadcast();
+  final _incoming = StreamController<FamilyMessage>.broadcast();
   final _subscriptions = <StreamSubscription<Object?>>[];
   StreamSubscription<LatLng>? _locationSubscription;
   Timer? _timer;
@@ -39,6 +40,11 @@ class FamilyStore extends ChangeNotifier {
   bool _disposed = false;
   Set<int>? _seenEvents;
   Set<int> _dismissedSos = {};
+  int? _newestLine;
+  int _readHere = 0;
+  int _lastKey = 0;
+  bool _chatOpen = false;
+  bool _leaving = false;
 
   StoreStatus status = StoreStatus.loading;
   Family? family;
@@ -52,6 +58,15 @@ class FamilyStore extends ChangeNotifier {
   /// The calls for help that are still open.
   List<FamilyMessage> activeSos = const [];
 
+  /// The chat, newest first, and what is still on its way there.
+  List<FamilyMessage> chat = const [];
+  List<OutgoingMessage> outgoing = const [];
+  List<Reaction> reactions = const [];
+
+  /// True after this phone lost its place in the family, until the person
+  /// has read why.
+  bool wasRemoved = false;
+
   /// When I last asked "وينكم؟", and each person's latest reply by id.
   DateTime? askedAt;
   Map<String, FamilyMessage> replies = const {};
@@ -64,6 +79,9 @@ class FamilyStore extends ChangeNotifier {
 
   /// Other people's arrivals and departures, to show right away.
   Stream<FamilyEvent> get alerts => _alerts.stream;
+
+  /// Other people's new chat lines, to show right away.
+  Stream<FamilyMessage> get incoming => _incoming.stream;
 
   DateTime get now => _now();
 
@@ -89,6 +107,7 @@ class FamilyStore extends ChangeNotifier {
       ];
 
   /// What this person last answered, if it is recent.
+  /// It may be a code. S.quick words it.
   String? recentReplyOf(Member member) {
     final reply = replies[member.id];
     if (reply == null || _now().difference(reply.at).inMinutes >= 20) {
@@ -134,6 +153,14 @@ class FamilyStore extends ChangeNotifier {
   Future<void> joinFamily(String code, String myName) async =>
       _setFamily(await repository.joinFamily(code, myName));
 
+  Future<void> rejoinFamily(String code) async =>
+      _setFamily(await repository.rejoinFamily(code));
+
+  Future<void> renameFamily(String name) async {
+    await repository.renameFamily(name);
+    await refreshFamily();
+  }
+
   Future<void> renewInvite() async =>
       _setFamily(await repository.renewInvite());
 
@@ -142,14 +169,47 @@ class FamilyStore extends ChangeNotifier {
       _setFamily(await repository.currentFamily());
 
   void _setFamily(Family? next) {
+    if (next != null) wasRemoved = false;
     family = next;
     status = next == null ? StoreStatus.noFamily : StoreStatus.ready;
     _notify();
   }
 
   Future<void> leaveFamily() async {
-    await repository.leaveFamily();
+    _leaving = true;
+    try {
+      await repository.leaveFamily();
+      await _forgetFamily();
+    } finally {
+      _leaving = false;
+    }
+  }
+
+  /// Notices when this person came back on another phone, or was removed.
+  Future<void> _checkFamily() async {
+    if (status != StoreStatus.ready || _leaving) return;
+    try {
+      final current = await repository.currentFamily();
+      if (status != StoreStatus.ready || _leaving) return;
+      if (current == null) {
+        wasRemoved = true;
+        await _forgetFamily();
+      } else {
+        _setFamily(current);
+      }
+    } on FamilyException {
+      // The next refresh asks again.
+    }
+  }
+
+  Future<void> _forgetFamily() async {
     _stopFollowing();
+    chat = const [];
+    outgoing = const [];
+    reactions = const [];
+    _newestLine = null;
+    _readHere = 0;
+    _chatOpen = false;
     members = const [];
     places = const [];
     events = const [];
@@ -195,7 +255,14 @@ class FamilyStore extends ChangeNotifier {
           _notify();
         }),
       )
-      ..add(repository.watchMessages().listen(_onMessage));
+      ..add(repository.watchChat().listen(_onChat))
+      ..add(
+        repository.watchReactions().listen((next) {
+          reactions = next;
+          _notify();
+        }),
+      )
+      ..add(repository.watchFamily().listen((_) => unawaited(_checkFamily())));
     // Shows the family that a phone lying still is still on, and catches up
     // on anything a weak connection missed.
     _timer = Timer.periodic(_heartbeat, (_) {
@@ -221,12 +288,131 @@ class FamilyStore extends ChangeNotifier {
     final first = me == null;
     members = next;
     _notify();
+    // Everyone but me, or nobody at all: this phone may be out.
+    if (me == null) unawaited(_checkFamily());
     if (first && me != null) unawaited(_sendLocation());
   }
 
-  void _onMessage(FamilyMessage message) {
-    if (message.kind != MessageKind.reply || message.isMine) return;
-    replies = {...replies, message.memberId: message};
+  void _onChat(List<FamilyMessage> next) {
+    final newestSeen = _newestLine;
+    chat = next;
+    _newestLine = next.firstOrNull?.id ?? 0;
+    if (newestSeen != null) {
+      for (final message in next.reversed) {
+        final id = message.memberId;
+        if (message.id <= newestSeen || message.isMine) continue;
+        if (message.kind == MessageKind.reply && id != null) {
+          replies = {...replies, id: message};
+        }
+        // What waited while the phone was away for long is no longer news.
+        if (_now().difference(message.at).inMinutes < 10) {
+          _incoming.add(message);
+        }
+      }
+    }
+    if (_chatOpen) unawaited(_markRead());
+    _notify();
+  }
+
+  // Chat ----------------------------------------------------------------------
+
+  /// How many messages I haven't read. Lines the server wrote don't count.
+  int get unread {
+    final read = me?.lastRead ?? 0;
+    return chat
+        .where(
+          (m) =>
+              m.id > read &&
+              m.id > _readHere &&
+              !m.isMine &&
+              m.kind != MessageKind.system,
+        )
+        .length;
+  }
+
+  FamilyMessage? messageById(int? id) {
+    for (final m in chat) {
+      if (m.id == id) return m;
+    }
+    return null;
+  }
+
+  Member? memberById(String? id) {
+    for (final m in members) {
+      if (m.id == id) return m;
+    }
+    return null;
+  }
+
+  /// The others who have seen this message.
+  List<Member> seenBy(FamilyMessage message) => [
+        for (final m in members)
+          if (!m.isMe && m.lastRead >= message.id) m,
+      ];
+
+  set chatOpen(bool open) {
+    _chatOpen = open;
+    if (open) unawaited(_markRead());
+  }
+
+  Future<void> _markRead() async {
+    final newest = chat.firstOrNull?.id ?? 0;
+    if (newest <= _readHere || newest <= (me?.lastRead ?? 0)) return;
+    _readHere = newest;
+    _notify();
+    try {
+      await repository.markRead(newest);
+    } on FamilyException {
+      _readHere = 0; // Tries again with the next message.
+    }
+  }
+
+  /// Shows the message at once, and keeps it to try again if it fails.
+  Future<void> sendMessage(
+    String text, {
+    int? replyTo,
+    LatLng? position,
+  }) =>
+      _deliver(
+        OutgoingMessage(
+          key: ++_lastKey,
+          text: text,
+          at: _now(),
+          replyTo: replyTo,
+          position: position,
+        ),
+      );
+
+  Future<void> resend(OutgoingMessage message) =>
+      _deliver(message.withFailed(false));
+
+  void discard(OutgoingMessage message) {
+    _dropOutgoing(message.key);
+    _notify();
+  }
+
+  void _dropOutgoing(int key) => outgoing = [
+        for (final m in outgoing)
+          if (m.key != key) m,
+      ];
+
+  Future<void> _deliver(OutgoingMessage message) async {
+    _dropOutgoing(message.key);
+    outgoing = [...outgoing, message];
+    _notify();
+    try {
+      await repository.sendMessage(
+        message.text,
+        replyTo: message.replyTo,
+        position: message.position,
+      );
+      _dropOutgoing(message.key);
+    } on FamilyException {
+      outgoing = [
+        for (final m in outgoing)
+          if (m.key == message.key) m.withFailed(true) else m,
+      ];
+    }
     _notify();
   }
 
@@ -341,6 +527,7 @@ class FamilyStore extends ChangeNotifier {
     _disposed = true;
     _stopFollowing();
     unawaited(_alerts.close());
+    unawaited(_incoming.close());
     unawaited(repository.dispose());
     super.dispose();
   }

@@ -28,6 +28,7 @@ void main() {
   FamilyEvent event(int id, {bool isMine = false, bool alert = true}) =>
       FamilyEvent(
         id: id,
+        memberId: 'sara',
         memberName: 'سارة',
         placeName: 'البيت',
         type: EventType.arrived,
@@ -146,7 +147,7 @@ void main() {
 
   test('a closed call for help stays closed after a restart', () async {
     final call = message(7, MessageKind.sos);
-    repository.calls.add([call]);
+    repository.sosCalls.add([call]);
     await pumpEventQueue();
     expect(store.pendingSos, [call]);
     await store.dismissSos(7);
@@ -159,7 +160,7 @@ void main() {
       clock: () => now,
     );
     await reopened.start();
-    repository.calls.add([call]);
+    repository.sosCalls.add([call]);
     await pumpEventQueue();
     expect(reopened.activeSos, [call]);
     expect(reopened.pendingSos, isEmpty);
@@ -167,13 +168,13 @@ void main() {
   });
 
   test('a call for help ends when its sender cancels it', () async {
-    repository.calls.add([message(8, MessageKind.sos)]);
+    repository.sosCalls.add([message(8, MessageKind.sos)]);
     await pumpEventQueue();
-    repository.calls.add([]);
+    repository.sosCalls.add([]);
     await pumpEventQueue();
     expect(store.pendingSos, isEmpty);
 
-    repository.calls.add([message(9, MessageKind.sos, isMine: true)]);
+    repository.sosCalls.add([message(9, MessageKind.sos, isMine: true)]);
     await pumpEventQueue();
     expect(store.mySos, isNotNull);
     expect(store.pendingSos, isEmpty);
@@ -182,15 +183,81 @@ void main() {
   });
 
   test('replies are kept until the next question', () async {
+    repository.chat.add([]);
+    await pumpEventQueue();
     await store.ask();
-    repository.messages.add(message(1, MessageKind.reply, text: 'بالبيت'));
+    repository.chat.add([message(1, MessageKind.reply, text: '#home')]);
     await pumpEventQueue();
     const sara = Member(id: 'sara', name: 'سارة');
-    expect(store.recentReplyOf(sara), 'بالبيت');
+    expect(store.recentReplyOf(sara), '#home');
     now = now.add(const Duration(minutes: 30));
     expect(store.recentReplyOf(sara), isNull);
     await store.ask();
     expect(store.replies, isEmpty);
+  });
+
+  test('only new chat lines of other people are news', () async {
+    final news = <int>[];
+    store.incoming.listen((m) => news.add(m.id));
+    repository.chat.add([message(1, MessageKind.text, text: 'قديمة')]);
+    await pumpEventQueue();
+    expect(news, isEmpty);
+    repository.chat.add([
+      message(3, MessageKind.text, text: 'مني', isMine: true),
+      message(2, MessageKind.text, text: 'جديدة'),
+      message(1, MessageKind.text, text: 'قديمة'),
+    ]);
+    await pumpEventQueue();
+    expect(news, [2]);
+  });
+
+  test('unread messages count until the chat is opened', () async {
+    repository.members.add([me()]);
+    repository.chat.add([
+      message(4, MessageKind.system, text: 'joined'),
+      message(3, MessageKind.text, text: 'مني', isMine: true),
+      message(2, MessageKind.text, text: 'ثانية'),
+      message(1, MessageKind.text, text: 'أولى'),
+    ]);
+    await pumpEventQueue();
+    expect(store.unread, 2);
+    store.chatOpen = true;
+    await pumpEventQueue();
+    expect(store.unread, 0);
+    expect(repository.read, [4]);
+  });
+
+  test('a message that fails is kept, and can be sent again', () async {
+    repository.error = FamilyError.offline;
+    await store.sendMessage('السلام عليكم');
+    expect(store.outgoing.single.failed, isTrue);
+    repository.error = null;
+    await store.resend(store.outgoing.single);
+    expect(store.outgoing, isEmpty);
+    expect(repository.written, ['السلام عليكم']);
+  });
+
+  test('coming back on another phone signs this one out', () async {
+    repository.members.add([me(at: home)]);
+    await pumpEventQueue();
+    repository.family = null;
+    repository.members.add([]);
+    await pumpEventQueue();
+    expect(store.status, StoreStatus.noFamily);
+    expect(store.wasRemoved, isTrue);
+    await store.rejoinFamily('1234');
+    expect(store.status, StoreStatus.ready);
+    expect(store.wasRemoved, isFalse);
+  });
+
+  test('leaving on purpose is not reported as being removed', () async {
+    repository.members.add([me(at: home)]);
+    await pumpEventQueue();
+    final leaving = store.leaveFamily();
+    repository.members.add([]);
+    await leaving;
+    await pumpEventQueue();
+    expect(store.wasRemoved, isFalse);
   });
 
   test('a call for help survives a short loss of connection', () async {

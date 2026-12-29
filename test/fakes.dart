@@ -1,6 +1,8 @@
 import 'dart:async';
 
 import 'package:latlong2/latlong.dart';
+import 'package:sirbna/data/alert_player.dart';
+import 'package:sirbna/data/call_engine.dart';
 import 'package:sirbna/data/family_repository.dart';
 import 'package:sirbna/data/location_service.dart';
 import 'package:sirbna/data/models.dart';
@@ -10,12 +12,23 @@ class FakeRepository implements FamilyRepository {
   final members = StreamController<List<Member>>.broadcast();
   final places = StreamController<List<Place>>.broadcast();
   final events = StreamController<List<FamilyEvent>>.broadcast();
-  final messages = StreamController<FamilyMessage>.broadcast();
-  final calls = StreamController<List<FamilyMessage>>.broadcast();
+  final chat = StreamController<List<FamilyMessage>>.broadcast();
+  final reactions = StreamController<List<Reaction>>.broadcast();
+  final sosCalls = StreamController<List<FamilyMessage>>.broadcast();
+  final calls = StreamController<List<CallInfo>>.broadcast();
+  final familyChanges = StreamController<void>.broadcast();
 
   final sent = <LatLng>[];
   final sos = <LatLng?>[];
   final replies = <String>[];
+  final written = <String>[];
+  final read = <int>[];
+  final reacted = <(int, String?)>[];
+  final saved = <Place>[];
+  final ended = <String>[];
+  final answers = <String>[];
+  String? rejoinedWith;
+  ({String name, int? color, String? avatar, String? phone})? profile;
   Family? family;
 
   /// When set, every call to the server fails this way.
@@ -48,15 +61,54 @@ class FakeRepository implements FamilyRepository {
 
   @override
   Future<Family> joinFamily(String code, String myName) async =>
-      _enter('عيلة');
+      _enter('عائلة');
+
+  @override
+  Future<Family> rejoinFamily(String code) async {
+    _check();
+    rejoinedWith = code;
+    return _enter('عائلة');
+  }
 
   @override
   Future<Family> renewInvite() async => _enter(family!.name);
 
   @override
+  Future<void> renameFamily(String name) async => _enter(name);
+
+  @override
   Future<void> leaveFamily() async {
     _check();
     family = null;
+  }
+
+  @override
+  Future<void> removeMember(String memberId) async => _check();
+
+  @override
+  Future<void> setAdmin(String memberId, bool isAdmin) async => _check();
+
+  @override
+  Future<void> updateProfile({
+    required String name,
+    required int? color,
+    required String? avatar,
+    required String? phone,
+  }) async {
+    _check();
+    profile = (name: name, color: color, avatar: avatar, phone: phone);
+  }
+
+  @override
+  Future<String> myReturnCode() async {
+    _check();
+    return '1234ABCD5678EF90';
+  }
+
+  @override
+  Future<String> makeReturnCode(String memberId) async {
+    _check();
+    return 'FFFF000011112222';
   }
 
   @override
@@ -69,10 +121,19 @@ class FakeRepository implements FamilyRepository {
   Stream<List<FamilyEvent>> watchEvents() => events.stream;
 
   @override
-  Stream<FamilyMessage> watchMessages() => messages.stream;
+  Stream<List<FamilyMessage>> watchChat() => chat.stream;
 
   @override
-  Stream<List<FamilyMessage>> watchSos() => calls.stream;
+  Stream<List<Reaction>> watchReactions() => reactions.stream;
+
+  @override
+  Stream<List<FamilyMessage>> watchSos() => sosCalls.stream;
+
+  @override
+  Stream<List<CallInfo>> watchCalls() => calls.stream;
+
+  @override
+  Stream<void> watchFamily() => familyChanges.stream;
 
   @override
   Future<void> start() async => _check();
@@ -102,6 +163,31 @@ class FakeRepository implements FamilyRepository {
   }
 
   @override
+  Future<int> sendMessage(String text, {int? replyTo, LatLng? position}) async {
+    _check();
+    written.add(text);
+    return 1000 + written.length;
+  }
+
+  @override
+  Future<void> deleteMessage(int id) async => _check();
+
+  @override
+  Future<void> react(int messageId, String? emoji) async {
+    _check();
+    reacted.add((messageId, emoji));
+  }
+
+  @override
+  Future<void> markRead(int upTo) async {
+    _check();
+    read.add(upTo);
+  }
+
+  @override
+  Future<void> loadOlderMessages() async => _check();
+
+  @override
   Future<void> sendSos(LatLng? position) async {
     _check();
     sos.add(position);
@@ -111,17 +197,92 @@ class FakeRepository implements FamilyRepository {
   Future<void> cancelSos() async => _check();
 
   @override
-  Future<void> addPlace(String name, LatLng center, double radius) async =>
-      _check();
-
-  @override
-  Future<void> setPlaceAlerts(String placeId, bool on) async => _check();
+  Future<void> savePlace(Place place) async {
+    _check();
+    saved.add(place);
+  }
 
   @override
   Future<void> removePlace(String placeId) async => _check();
 
   @override
+  Future<String> startCall(String memberId, String offer) async {
+    _check();
+    return 'call';
+  }
+
+  @override
+  Future<void> answerCall(String callId, String answer) async {
+    _check();
+    answers.add(answer);
+  }
+
+  @override
+  Future<void> endCall(String callId) async => ended.add(callId);
+
+  @override
+  Future<List<Map<String, dynamic>>> iceServers() async => const [];
+
+  @override
   Future<void> dispose() async {}
+}
+
+class FakeEngine implements CallEngine {
+  final _states = StreamController<EngineState>.broadcast();
+  String? answer;
+  bool disposed = false;
+  bool noMicrophone = false;
+
+  void emit(EngineState state) => _states.add(state);
+
+  @override
+  Stream<EngineState> get states => _states.stream;
+
+  @override
+  Future<String> createOffer(List<Map<String, dynamic>> servers) async {
+    if (noMicrophone) throw const NoMicrophone();
+    return 'offer';
+  }
+
+  @override
+  Future<String> acceptOffer(
+    String offer,
+    List<Map<String, dynamic>> servers,
+  ) async =>
+      'answer to $offer';
+
+  @override
+  Future<void> setAnswer(String answer) async => this.answer = answer;
+
+  @override
+  void setMuted(bool muted) {}
+
+  @override
+  Future<void> setSpeaker(bool on) async {}
+
+  @override
+  Future<void> dispose() async => disposed = true;
+}
+
+class FakeAlerts extends AlertPlayer {
+  final shown = <(AlertKind, String, String)>[];
+  bool ringing = false;
+
+  @override
+  Future<void> start() async {}
+
+  @override
+  Future<void> show(AlertKind kind, String title, String body) async =>
+      shown.add((kind, title, body));
+
+  @override
+  Future<void> clear(AlertKind kind) async {}
+
+  @override
+  Future<void> ring() async => ringing = true;
+
+  @override
+  Future<void> stopRinging() async => ringing = false;
 }
 
 class MemorySeenAlerts implements SeenAlerts {

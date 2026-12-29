@@ -5,8 +5,13 @@ import '../app.dart';
 import '../brand/flock_pattern.dart';
 import '../brand/sirbna_logo.dart';
 import '../data/family_repository.dart';
+import '../l10n/strings.dart';
 import '../theme.dart';
+import '../widgets/language_button.dart';
 
+enum _Way { create, join, comeBack }
+
+/// Three ways in: start a family, join one, or come back to it.
 class WelcomeScreen extends StatefulWidget {
   const WelcomeScreen({super.key});
 
@@ -18,7 +23,7 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
   final _myName = TextEditingController();
   final _family = TextEditingController();
   final _code = TextEditingController();
-  bool _joining = false;
+  _Way _way = _Way.create;
   bool _busy = false;
   String? _error;
 
@@ -33,12 +38,18 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
   Future<void> _go() async {
     if (_busy) return;
     final store = StoreScope.read(context);
+    final s = S.of(context);
     final myName = _myName.text.trim();
-    final other = (_joining ? _code : _family).text.trim();
-    if (myName.isEmpty || other.isEmpty) {
-      setState(
-        () => _error = _joining ? 'اكتب اسمك والرمز' : 'اكتب اسمك واسم العيلة',
-      );
+    final family = _family.text.trim();
+    final code = _code.text.trim();
+    final missing = switch (_way) {
+      _Way.create when myName.isEmpty || family.isEmpty => s.needNames,
+      _Way.join when myName.isEmpty || code.isEmpty => s.needInvite,
+      _Way.comeBack when code.isEmpty => s.needReturn,
+      _ => null,
+    };
+    if (missing != null) {
+      setState(() => _error = missing);
       return;
     }
     setState(() {
@@ -46,11 +57,13 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
       _error = null;
     });
     try {
-      await (_joining
-          ? store.joinFamily(other, myName)
-          : store.createFamily(other, myName));
+      await switch (_way) {
+        _Way.create => store.createFamily(family, myName),
+        _Way.join => store.joinFamily(code, myName),
+        _Way.comeBack => store.rejoinFamily(code),
+      };
     } on FamilyException catch (e) {
-      if (mounted) setState(() => _error = e.message);
+      if (mounted) setState(() => _error = s.error(e.error));
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -58,8 +71,10 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final removed = StoreScope.of(context).wasRemoved;
+    final s = S.of(context);
     return Scaffold(
-      backgroundColor: SirbnaColors.teal,
+      backgroundColor: context.palette.header,
       body: FlockPattern(
         gold: true,
         scale: 0.8,
@@ -75,14 +90,39 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
         child: SafeArea(
           child: LayoutBuilder(
             builder: (context, box) => SingleChildScrollView(
-              padding: const EdgeInsets.all(20),
+              padding: const EdgeInsets.fromLTRB(20, 4, 20, 20),
               child: ConstrainedBox(
-                constraints: BoxConstraints(minHeight: box.maxHeight - 40),
+                constraints: BoxConstraints(minHeight: box.maxHeight - 24),
                 child: Column(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    const _Hello(),
-                    _form(),
+                    Column(
+                      children: [
+                        const Align(
+                          alignment: AlignmentDirectional.centerEnd,
+                          child: LanguageButton(color: Colors.white),
+                        ),
+                        const SizedBox(height: 22),
+                        const SirbnaLogo(
+                          width: 240,
+                          pinColor: Colors.white,
+                          wordColor: Colors.white,
+                        ),
+                        const SizedBox(height: 22),
+                        Text(
+                          s.tagline,
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 20,
+                            fontWeight: FontWeight.w600,
+                            height: 1.6,
+                          ),
+                        ),
+                        const SizedBox(height: 40),
+                      ],
+                    ),
+                    _form(s, removed),
                   ],
                 ),
               ),
@@ -93,122 +133,155 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
     );
   }
 
-  Widget _form() {
+  Widget _form(S s, bool removed) {
+    final text = Theme.of(context).textTheme;
+    final limit = [LengthLimitingTextInputFormatter(40)];
+    final error = _error;
     return Container(
-                    padding: const EdgeInsets.all(20),
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.circular(28),
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        SegmentedButton<bool>(
-                          showSelectedIcon: false,
-                          segments: const [
-                            ButtonSegment(
-                              value: false,
-                              label: Text('عيلة جديدة'),
-                            ),
-                            ButtonSegment(
-                              value: true,
-                              label: Text('عندي رمز'),
-                            ),
-                          ],
-                          selected: {_joining},
-                          onSelectionChanged: (choice) => setState(() {
-                            _joining = choice.first;
-                            _error = null;
-                          }),
-                        ),
-                        const SizedBox(height: 14),
-                        TextField(
-                          controller: _myName,
-                          textInputAction: TextInputAction.next,
-                          inputFormatters: [
-                            LengthLimitingTextInputFormatter(40),
-                          ],
-                          decoration: const InputDecoration(
-                            labelText: 'اسمك، مثل ما تعرفك العيلة',
-                          ),
-                        ),
-                        const SizedBox(height: 12),
-                        TextField(
-                          key: ValueKey(_joining),
-                          controller: _joining ? _code : _family,
-                          textInputAction: TextInputAction.done,
-                          textDirection: _joining ? TextDirection.ltr : null,
-                          autocorrect: !_joining,
-                          inputFormatters: [
-                            LengthLimitingTextInputFormatter(40),
-                          ],
-                          onSubmitted: (_) => _go(),
-                          decoration: InputDecoration(
-                            labelText: _joining ? 'رمز الدعوة' : 'اسم العيلة',
-                          ),
-                        ),
-                        if (_error case final error?)
-                          Padding(
-                            padding: const EdgeInsets.only(top: 12),
-                            child: Text(
-                              error,
-                              style: const TextStyle(
-                                color: SirbnaColors.danger,
-                              ),
-                            ),
-                          ),
-                        const SizedBox(height: 14),
-                        FilledButton(
-                          onPressed: _busy ? null : _go,
-                          child: Text(
-                            _busy
-                                ? 'لحظة...'
-                                : _joining
-                                    ? 'انضم للسرب'
-                                    : 'ابدأ السرب',
-                          ),
-                        ),
-                        const SizedBox(height: 14),
-                        const Text(
-                          'كل واحد يشارك مكانه برضاه، ويوقّف المشاركة متى ما يبي.',
-                          textAlign: TextAlign.center,
-                          style: TextStyle(
-                            color: SirbnaColors.slate,
-                            height: 1.6,
-                          ),
-                        ),
-                      ],
-                    ),
-                  );
+      padding: const EdgeInsets.all(20),
+      constraints: const BoxConstraints(maxWidth: 520),
+      decoration: BoxDecoration(
+        color: context.palette.surface,
+        borderRadius: BorderRadius.circular(28),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (removed)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 14),
+              child: Text(s.movedAway, style: text.bodyMedium),
+            ),
+          for (final (way, label, icon) in [
+            (_Way.create, s.newFamily, Icons.group_add_rounded),
+            (_Way.join, s.haveInvite, Icons.mail_rounded),
+            (_Way.comeBack, s.comingBack, Icons.replay_rounded),
+          ])
+            _WayTile(
+              label: label,
+              icon: icon,
+              picked: way == _way,
+              onTap: () => setState(() {
+                _way = way;
+                _error = null;
+              }),
+            ),
+          const SizedBox(height: 8),
+          if (_way != _Way.comeBack) ...[
+            TextField(
+              controller: _myName,
+              textInputAction: TextInputAction.next,
+              inputFormatters: limit,
+              decoration: InputDecoration(labelText: s.yourName),
+            ),
+            const SizedBox(height: 12),
+          ],
+          if (_way == _Way.create)
+            TextField(
+              key: const ValueKey('family'),
+              controller: _family,
+              textInputAction: TextInputAction.done,
+              inputFormatters: limit,
+              onSubmitted: (_) => _go(),
+              decoration: InputDecoration(labelText: s.familyName),
+            )
+          else
+            TextField(
+              key: const ValueKey('code'),
+              controller: _code,
+              textInputAction: TextInputAction.done,
+              textDirection: TextDirection.ltr,
+              textCapitalization: TextCapitalization.characters,
+              autocorrect: false,
+              enableSuggestions: false,
+              inputFormatters: limit,
+              onSubmitted: (_) => _go(),
+              decoration: InputDecoration(
+                labelText:
+                    _way == _Way.join ? s.inviteCode : s.returnCode,
+              ),
+            ),
+          if (error != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 12),
+              child: Text(
+                error,
+                style: text.bodyMedium?.copyWith(color: context.palette.danger),
+              ),
+            ),
+          const SizedBox(height: 14),
+          FilledButton(
+            onPressed: _busy ? null : _go,
+            child: Text(
+              _busy
+                  ? s.oneMoment
+                  : switch (_way) {
+                      _Way.create => s.startFlock,
+                      _Way.join => s.joinFlock,
+                      _Way.comeBack => s.returnToFlock,
+                    },
+            ),
+          ),
+          const SizedBox(height: 12),
+          Text(
+            _way == _Way.comeBack ? s.returnNote : s.consentNote,
+            textAlign: TextAlign.center,
+            style: text.bodyMedium?.copyWith(color: context.palette.muted),
+          ),
+        ],
+      ),
+    );
   }
 }
 
-class _Hello extends StatelessWidget {
-  const _Hello();
+class _WayTile extends StatelessWidget {
+  const _WayTile({
+    required this.label,
+    required this.icon,
+    required this.picked,
+    required this.onTap,
+  });
+
+  final String label;
+  final IconData icon;
+  final bool picked;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    return const Padding(
-      padding: EdgeInsets.symmetric(vertical: 58),
-      child: Column(
-        children: [
-          SirbnaLogo(
-            width: 240,
-            pinColor: Colors.white,
-            wordColor: Colors.white,
-          ),
-          SizedBox(height: 26),
-          Text(
-            'كلٌّ في دربه، وسربنا واحد',
-            textAlign: TextAlign.center,
-            style: TextStyle(
-              color: Colors.white,
-              fontSize: 20,
-              fontWeight: FontWeight.w600,
-              height: 1.6,
+    final palette = context.palette;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Material(
+        color: picked ? palette.soft : palette.card,
+        borderRadius: BorderRadius.circular(16),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(16),
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+            child: Row(
+              children: [
+                Icon(icon, color: picked ? palette.accent : palette.muted),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Text(
+                    label,
+                    style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                          color: picked ? palette.ink : palette.muted,
+                        ),
+                  ),
+                ),
+                Icon(
+                  picked
+                      ? Icons.radio_button_checked_rounded
+                      : Icons.radio_button_off_rounded,
+                  color: picked ? palette.accent : palette.muted,
+                ),
+              ],
             ),
           ),
-        ],
+        ),
       ),
     );
   }

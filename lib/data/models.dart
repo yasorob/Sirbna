@@ -23,8 +23,13 @@ class Member {
     this.position,
     this.updatedAt,
     this.isMe = false,
+    this.isAdmin = false,
     this.battery,
     this.pausedUntil,
+    this.color,
+    this.avatar,
+    this.phone,
+    this.lastRead = 0,
   });
 
   final String id;
@@ -34,6 +39,7 @@ class Member {
   final LatLng? position;
   final DateTime? updatedAt;
   final bool isMe;
+  final bool isAdmin;
 
   /// Battery percentage, when the phone shares it.
   final int? battery;
@@ -41,12 +47,19 @@ class Member {
   /// Set while this person has chosen to stop sharing for a while.
   final DateTime? pausedUntil;
 
+  /// The look this person picked. See brand/looks.dart.
+  final int? color;
+  final String? avatar;
+
+  final String? phone;
+
+  /// The newest chat message this person has seen.
+  final int lastRead;
+
   bool isPausedAt(DateTime now) => pausedUntil?.isAfter(now) ?? false;
 
   /// Two letters, because many Arabic family names start with the same one.
   String get initials => name.length <= 2 ? name : name.substring(0, 2);
-
-  String get label => isMe ? '$name (أنا)' : name;
 
   Member withPause(DateTime? until) => Member(
         id: id,
@@ -54,10 +67,18 @@ class Member {
         position: until == null ? position : null,
         updatedAt: until == null ? updatedAt : null,
         isMe: isMe,
+        isAdmin: isAdmin,
         battery: battery,
         pausedUntil: until,
+        color: color,
+        avatar: avatar,
+        phone: phone,
+        lastRead: lastRead,
       );
 }
+
+/// Which changes at a place are worth an alert.
+enum AlertOn { both, arrived, left }
 
 /// A saved place, such as home or school. There is no limit on how many.
 class Place {
@@ -67,8 +88,12 @@ class Place {
     required this.center,
     this.radius = 150,
     this.alerts = true,
+    this.alertOn = AlertOn.both,
+    this.icon,
+    this.color,
   });
 
+  /// Empty for a place that isn't saved yet.
   final String id;
   final String name;
   final LatLng center;
@@ -76,8 +101,24 @@ class Place {
   /// In meters.
   final double radius;
 
-  /// Whether arriving and leaving shows an alert.
+  /// Whether this place alerts at all, and about what.
   final bool alerts;
+  final AlertOn alertOn;
+
+  /// The look the family picked. See brand/looks.dart.
+  final String? icon;
+  final int? color;
+
+  Place withAlerts(bool on) => Place(
+        id: id,
+        name: name,
+        center: center,
+        radius: radius,
+        alerts: on,
+        alertOn: alertOn,
+        icon: icon,
+        color: color,
+      );
 }
 
 enum EventType { arrived, left }
@@ -86,6 +127,7 @@ enum EventType { arrived, left }
 class FamilyEvent {
   const FamilyEvent({
     required this.id,
+    required this.memberId,
     required this.memberName,
     required this.placeName,
     required this.type,
@@ -95,42 +137,124 @@ class FamilyEvent {
   });
 
   final int id;
+  final String memberId;
   final String memberName;
   final String placeName;
   final EventType type;
   final DateTime at;
   final bool isMine;
   final bool alert;
-
-  /// Worded without a gendered verb, because the app doesn't ask for gender.
-  String get title => type == EventType.arrived
-      ? '$memberName: وصول إلى $placeName'
-      : '$memberName: خروج من $placeName';
 }
 
-enum MessageKind { ask, reply, sos }
+enum MessageKind { text, location, ask, reply, sos, system }
 
-/// "وينكم؟", a reply to it, or a call for help.
+/// One line in the family's chat, or a call for help.
 class FamilyMessage {
   const FamilyMessage({
     required this.id,
     required this.kind,
-    required this.memberId,
     required this.memberName,
     required this.at,
+    this.memberId,
     this.isMine = false,
     this.text,
+    this.extra,
     this.position,
+    this.replyTo,
+    this.isDeleted = false,
+    this.isOver = false,
   });
 
   final int id;
   final MessageKind kind;
-  final String memberId;
+
+  /// Null for a line about someone who has left.
+  final String? memberId;
   final String memberName;
   final DateTime at;
   final bool isMine;
+
+  /// What was written, or a code that the app puts into words.
   final String? text;
 
-  /// Only for a call for help, and only when the phone knew where it was.
+  /// The name or number a system line is about.
+  final String? extra;
+
+  /// For a shared location, and for a call for help from a phone that knew
+  /// where it was.
   final LatLng? position;
+  final int? replyTo;
+  final bool isDeleted;
+
+  /// For a call for help: whether it was cancelled.
+  final bool isOver;
+}
+
+/// A message on its way to the server.
+class OutgoingMessage {
+  const OutgoingMessage({
+    required this.key,
+    required this.text,
+    required this.at,
+    this.replyTo,
+    this.position,
+    this.failed = false,
+  });
+
+  final int key;
+  final String text;
+  final DateTime at;
+  final int? replyTo;
+  final LatLng? position;
+  final bool failed;
+
+  OutgoingMessage withFailed(bool failed) => OutgoingMessage(
+        key: key,
+        text: text,
+        at: at,
+        replyTo: replyTo,
+        position: position,
+        failed: failed,
+      );
+}
+
+class Reaction {
+  const Reaction({
+    required this.messageId,
+    required this.memberId,
+    required this.emoji,
+  });
+
+  final int messageId;
+  final String memberId;
+  final String emoji;
+}
+
+enum CallStatus { ringing, active, ended, declined, missed }
+
+/// A voice call as the server knows it.
+class CallInfo {
+  const CallInfo({
+    required this.id,
+    required this.callerId,
+    required this.calleeId,
+    required this.status,
+    required this.at,
+    required this.isIncoming,
+    this.offer,
+    this.answer,
+  });
+
+  final String id;
+  final String callerId;
+  final String calleeId;
+  final CallStatus status;
+  final DateTime at;
+  final bool isIncoming;
+
+  /// How each phone can be reached. Erased when the call ends.
+  final String? offer;
+  final String? answer;
+
+  String get otherId => isIncoming ? callerId : calleeId;
 }

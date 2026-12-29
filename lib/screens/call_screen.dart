@@ -1,0 +1,259 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:wakelock_plus/wakelock_plus.dart';
+
+import '../app.dart';
+import '../brand/flock_pattern.dart';
+import '../brand/looks.dart';
+import '../data/call_controller.dart';
+import '../data/family_repository.dart';
+import '../l10n/strings.dart';
+import '../theme.dart';
+import '../widgets/member_pin.dart';
+import '../widgets/open_link.dart';
+
+/// A voice call, from ringing to its end. Closes itself.
+class CallScreen extends StatefulWidget {
+  const CallScreen({super.key});
+
+  @override
+  State<CallScreen> createState() => _CallScreenState();
+}
+
+class _CallScreenState extends State<CallScreen> {
+  Timer? _clock;
+  bool _closing = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _clock = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (mounted) setState(() {});
+    });
+    // A dark screen would stop the microphone.
+    unawaited(_keepAwake(true));
+  }
+
+  @override
+  void dispose() {
+    _clock?.cancel();
+    unawaited(_keepAwake(false));
+    super.dispose();
+  }
+
+  static Future<void> _keepAwake(bool on) async {
+    try {
+      await WakelockPlus.toggle(enable: on);
+    } on Object {
+      // The call still works.
+    }
+  }
+
+  void _close(CallController calls) {
+    if (_closing) return;
+    _closing = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) Navigator.of(context).pop();
+    });
+  }
+
+  static String _duration(DateTime since) {
+    final time = DateTime.now().difference(since);
+    final minutes = time.inMinutes.toString().padLeft(2, '0');
+    return '$minutes:${(time.inSeconds % 60).toString().padLeft(2, '0')}';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final calls = CallScope.of(context);
+    final store = StoreScope.of(context);
+    final s = S.of(context);
+    final text = Theme.of(context).textTheme;
+    if (calls.phase == CallPhase.none) _close(calls);
+    final other = store.memberById(calls.otherId);
+    final index = store.members.indexWhere((m) => m.id == calls.otherId);
+    final phone = other?.phone;
+    final since = calls.connectedAt;
+    final line = switch (calls.phase) {
+      CallPhase.incoming => s.callHere,
+      CallPhase.outgoing => s.calling,
+      CallPhase.connecting => s.connecting,
+      CallPhase.talking when since != null => _duration(since),
+      CallPhase.over => switch (calls.result) {
+          CallResult.declined => s.callDeclined,
+          CallResult.noAnswer => s.callNoAnswer,
+          CallResult.failed => s.callFailed,
+          CallResult.noMicrophone => s.callNoMic,
+          CallResult.busy => s.error(FamilyError.busy),
+          CallResult.offline => s.error(FamilyError.offline),
+          _ => s.callEnded,
+        },
+      _ => '',
+    };
+    final over = calls.phase == CallPhase.over;
+    // When the free way didn't work, the normal one is a tap away.
+    final offerPhone = over &&
+        phone != null &&
+        calls.result != CallResult.ended &&
+        calls.result != CallResult.declined;
+    return PopScope(
+      canPop: !calls.isBusy,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) return;
+        _closing = true;
+        calls.close();
+      },
+      child: Scaffold(
+        backgroundColor: SirbnaColors.navy,
+        body: FlockPattern(
+          color: const Color(0xFF1B4360),
+          scale: 0.8,
+          child: SafeArea(
+            child: SizedBox(
+              width: double.infinity,
+              child: Padding(
+                padding: const EdgeInsets.all(24),
+                child: Column(
+                  children: [
+                    const Spacer(),
+                    if (other != null)
+                      CircleAvatar(
+                        radius: 66,
+                        backgroundColor: Colors.white,
+                        child: MemberAvatar(
+                          member: other,
+                          color: lookColor(other.color, index),
+                          radius: 60,
+                        ),
+                      ),
+                    const SizedBox(height: 20),
+                    Text(
+                      other?.name ?? '',
+                      style: text.headlineSmall?.copyWith(color: Colors.white),
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      line,
+                      textAlign: TextAlign.center,
+                      style: text.bodyLarge
+                          ?.copyWith(color: SirbnaColors.tealLight),
+                    ),
+                    const Spacer(flex: 2),
+                    if (!over && calls.phase != CallPhase.incoming)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 22),
+                        child: Text(
+                          s.callStay,
+                          textAlign: TextAlign.center,
+                          style:
+                              text.bodyMedium?.copyWith(color: Colors.white70),
+                        ),
+                      ),
+                    if (offerPhone)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 12),
+                        child: FilledButton.icon(
+                          onPressed: () => openLink(context, phoneLink(phone)),
+                          icon: const Icon(Icons.call_rounded),
+                          label: Text(s.phoneCall),
+                        ),
+                      ),
+                    if (over)
+                      FilledButton(
+                        style: FilledButton.styleFrom(
+                          backgroundColor: Colors.white,
+                          foregroundColor: SirbnaColors.navy,
+                        ),
+                        onPressed: () {
+                          _closing = true;
+                          Navigator.of(context).pop();
+                        },
+                        child: Text(s.ok),
+                      )
+                    else
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                        children: calls.phase == CallPhase.incoming
+                            ? [
+                                _Round(
+                                  icon: Icons.call_end_rounded,
+                                  label: s.decline,
+                                  color: SirbnaColors.danger,
+                                  onTap: calls.hangUp,
+                                ),
+                                _Round(
+                                  icon: Icons.call_rounded,
+                                  label: s.accept,
+                                  color: SirbnaColors.teal,
+                                  onTap: calls.accept,
+                                ),
+                              ]
+                            : [
+                                _Round(
+                                  icon: calls.muted
+                                      ? Icons.mic_off_rounded
+                                      : Icons.mic_rounded,
+                                  label: s.mute,
+                                  isOn: calls.muted,
+                                  onTap: calls.toggleMute,
+                                ),
+                                _Round(
+                                  icon: Icons.call_end_rounded,
+                                  label: s.hangUp,
+                                  color: SirbnaColors.danger,
+                                  onTap: calls.hangUp,
+                                ),
+                                _Round(
+                                  icon: Icons.volume_up_rounded,
+                                  label: s.speaker,
+                                  isOn: calls.speaker,
+                                  onTap: calls.toggleSpeaker,
+                                ),
+                              ],
+                      ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _Round extends StatelessWidget {
+  const _Round({
+    required this.icon,
+    required this.label,
+    required this.onTap,
+    this.color = const Color(0xFF24506E),
+    this.isOn = false,
+  });
+
+  final IconData icon;
+  final String label;
+  final VoidCallback onTap;
+  final Color color;
+  final bool isOn;
+
+  @override
+  Widget build(BuildContext context) => Column(
+        children: [
+          IconButton.filled(
+            tooltip: label,
+            style: IconButton.styleFrom(
+              backgroundColor: isOn ? Colors.white : color,
+              foregroundColor: isOn ? SirbnaColors.navy : Colors.white,
+              minimumSize: const Size.square(70),
+            ),
+            iconSize: 32,
+            icon: Icon(icon),
+            onPressed: onTap,
+          ),
+          const SizedBox(height: 8),
+          Text(label, style: const TextStyle(color: Colors.white)),
+        ],
+      );
+}

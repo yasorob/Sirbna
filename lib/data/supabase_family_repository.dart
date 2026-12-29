@@ -14,18 +14,21 @@ class SupabaseFamilyRepository implements FamilyRepository {
   SupabaseFamilyRepository(this._client);
 
   static const _timeout = Duration(seconds: 15);
+  static const _chatPage = 100;
 
   final SupabaseClient _client;
   final _members = StreamController<List<Member>>.broadcast();
   final _places = StreamController<List<Place>>.broadcast();
   final _events = StreamController<List<FamilyEvent>>.broadcast();
-  final _messages = StreamController<FamilyMessage>.broadcast();
+  final _chat = StreamController<List<FamilyMessage>>.broadcast();
+  final _reactions = StreamController<List<Reaction>>.broadcast();
+  final _calls = StreamController<List<CallInfo>>.broadcast();
+  final _family = StreamController<void>.broadcast();
   final _sos = StreamController<List<FamilyMessage>>.broadcast();
 
   final _loading = <String>{};
   final _changedAgain = <String>{};
-  final _seenMessages = <int>{};
-  bool _messagesLoaded = false;
+  int _chatLines = _chatPage;
   RealtimeChannel? _channel;
   String? _familyId;
 
@@ -57,6 +60,10 @@ class SupabaseFamilyRepository implements FamilyRepository {
   Future<Family> joinFamily(String code, String myName) =>
       _enter('join_family', {'code': code, 'my_name': myName});
 
+  @override
+  Future<Family> rejoinFamily(String code) =>
+      _enter('rejoin_family', {'code': code});
+
   /// No email or password: the account lives on this phone.
   Future<Family> _enter(String function, Map<String, Object?> params) async {
     if (_client.auth.currentSession == null) {
@@ -86,7 +93,46 @@ class SupabaseFamilyRepository implements FamilyRepository {
   }
 
   @override
+  Future<void> renameFamily(String name) =>
+      _call('rename_family', {'new_name': name});
+
+  @override
   Future<void> leaveFamily() => _call('leave_family');
+
+  @override
+  Future<void> removeMember(String memberId) async {
+    await _call('remove_member', {'member': memberId});
+    _reloadQuietly('members', _loadMembers);
+  }
+
+  @override
+  Future<void> setAdmin(String memberId, bool isAdmin) async {
+    await _call('set_admin', {'member': memberId, 'is_admin': isAdmin});
+    _reloadQuietly('members', _loadMembers);
+  }
+
+  @override
+  Future<void> updateProfile({
+    required String name,
+    required int? color,
+    required String? avatar,
+    required String? phone,
+  }) async {
+    await _call('update_profile', {
+      'new_name': name,
+      'new_color': color,
+      'new_avatar': avatar,
+      'new_phone': phone,
+    });
+    await _reload('members', _loadMembers);
+  }
+
+  @override
+  Future<String> myReturnCode() => _get('my_return_code');
+
+  @override
+  Future<String> makeReturnCode(String memberId) =>
+      _get('make_return_code', {'member': memberId});
 
   // Live data -----------------------------------------------------------------
 
@@ -100,7 +146,16 @@ class SupabaseFamilyRepository implements FamilyRepository {
   Stream<List<FamilyEvent>> watchEvents() => _events.stream;
 
   @override
-  Stream<FamilyMessage> watchMessages() => _messages.stream;
+  Stream<List<FamilyMessage>> watchChat() => _chat.stream;
+
+  @override
+  Stream<List<Reaction>> watchReactions() => _reactions.stream;
+
+  @override
+  Stream<List<CallInfo>> watchCalls() => _calls.stream;
+
+  @override
+  Stream<void> watchFamily() => _family.stream;
 
   @override
   Stream<List<FamilyMessage>> watchSos() => _sos.stream;
@@ -135,6 +190,9 @@ class SupabaseFamilyRepository implements FamilyRepository {
         ('places', _loadPlaces),
         ('events', _loadEvents),
         ('messages', _loadMessages),
+        ('reactions', _loadReactions),
+        ('calls', _loadCalls),
+        ('families', _loadFamily),
       ];
 
   @override
@@ -147,8 +205,7 @@ class SupabaseFamilyRepository implements FamilyRepository {
     final channel = _channel;
     _channel = null;
     _familyId = null;
-    _messagesLoaded = false;
-    _seenMessages.clear();
+    _chatLines = _chatPage;
     if (channel != null) await _client.removeChannel(channel);
   }
 
@@ -191,8 +248,13 @@ class SupabaseFamilyRepository implements FamilyRepository {
           position: _point(row),
           updatedAt: _time(row['located_at']),
           isMe: row['id'] == _myId,
+          isAdmin: row['role'] == 'admin',
           battery: row['battery'] as int?,
           pausedUntil: _time(row['paused_until']),
+          color: row['color'] as int?,
+          avatar: row['avatar'] as String?,
+          phone: row['phone'] as String?,
+          lastRead: row['last_read'] as int,
         ),
     ]);
   }
@@ -211,6 +273,9 @@ class SupabaseFamilyRepository implements FamilyRepository {
           center: _point(row)!,
           radius: (row['radius'] as num).toDouble(),
           alerts: row['alerts'] as bool,
+          alertOn: AlertOn.values.byName(row['alert_on'] as String),
+          icon: row['icon'] as String?,
+          color: row['color'] as int?,
         ),
     ]);
   }
@@ -226,6 +291,7 @@ class SupabaseFamilyRepository implements FamilyRepository {
       for (final row in rows)
         FamilyEvent(
           id: row['id'] as int,
+          memberId: row['member_id'] as String,
           memberName: row['member_name'] as String,
           placeName: row['place_name'] as String,
           type: EventType.values.byName(row['type'] as String),
@@ -241,22 +307,14 @@ class SupabaseFamilyRepository implements FamilyRepository {
     final rows = await _client
         .from('messages')
         .select()
-        .neq('kind', MessageKind.sos.name)
-        .order('created_at', ascending: false)
-        .limit(40);
-    final first = !_messagesLoaded;
-    _messagesLoaded = true;
-    for (final row in rows.reversed) {
-      final message = _message(row);
-      if (!_seenMessages.add(message.id) || _messages.isClosed) continue;
-      // What was already there when the app opened is old news.
-      final age = DateTime.now().difference(message.at);
-      if (!first && age.inMinutes < 10) _messages.add(message);
-    }
+        .order('id', ascending: false)
+        .limit(_chatLines);
+    if (_chat.isClosed) return;
+    _chat.add([for (final row in rows) _message(row)]);
   }
 
-  /// Unlike the other messages, a call for help also reaches someone who opens
-  /// the app later, until it is cancelled or an hour old.
+  /// A call for help also reaches someone who opens the app later, until it is
+  /// cancelled or an hour old.
   Future<void> _loadSos() async {
     final rows = await _client
         .from('messages')
@@ -275,14 +333,60 @@ class SupabaseFamilyRepository implements FamilyRepository {
 
   FamilyMessage _message(Map<String, dynamic> row) => FamilyMessage(
         id: row['id'] as int,
-        kind: MessageKind.values.byName(row['kind'] as String),
-        memberId: row['member_id'] as String,
+        // A kind that a newer version added shows as an empty system line.
+        kind: MessageKind.values.asNameMap()[row['kind']] ?? MessageKind.system,
+        memberId: row['member_id'] as String?,
         memberName: row['member_name'] as String,
         at: _time(row['created_at'])!,
         isMine: row['member_id'] == _myId,
         text: row['body'] as String?,
+        extra: row['extra'] as String?,
         position: _point(row),
+        replyTo: row['reply_to'] as int?,
+        isDeleted: row['deleted_at'] != null,
+        isOver: row['resolved_at'] != null,
       );
+
+  Future<void> _loadReactions() async {
+    final rows = await _client.from('reactions').select().limit(1000);
+    if (_reactions.isClosed) return;
+    _reactions.add([
+      for (final row in rows)
+        Reaction(
+          messageId: row['message_id'] as int,
+          memberId: row['member_id'] as String,
+          emoji: row['emoji'] as String,
+        ),
+    ]);
+  }
+
+  Future<void> _loadCalls() async {
+    final since = DateTime.now().subtract(const Duration(days: 1));
+    final rows = await _client
+        .from('calls')
+        .select()
+        .gte('created_at', since.toUtc().toIso8601String())
+        .order('created_at', ascending: false)
+        .limit(20);
+    if (_calls.isClosed) return;
+    _calls.add([
+      for (final row in rows)
+        CallInfo(
+          id: row['id'] as String,
+          callerId: row['caller'] as String,
+          calleeId: row['callee'] as String,
+          status: CallStatus.values.byName(row['status'] as String),
+          at: _time(row['created_at'])!,
+          isIncoming: row['callee'] == _myId,
+          offer: row['offer'] as String?,
+          answer: row['answer'] as String?,
+        ),
+    ]);
+  }
+
+  Future<void> _loadFamily() async {
+    if (!_family.isClosed) _family.add(null);
+  }
 
   // Actions -------------------------------------------------------------------
 
@@ -305,6 +409,63 @@ class SupabaseFamilyRepository implements FamilyRepository {
   Future<void> sendReply(String text) => _call('send_reply', {'body': text});
 
   @override
+  Future<int> sendMessage(
+    String text, {
+    int? replyTo,
+    LatLng? position,
+  }) async {
+    final id = await _get<int>('send_message', {
+      'body': text,
+      'reply_to': replyTo,
+      'at_lat': position?.latitude,
+      'at_lng': position?.longitude,
+    });
+    _reloadQuietly('messages', _loadMessages);
+    return id;
+  }
+
+  @override
+  Future<void> deleteMessage(int id) async {
+    await _call('delete_message', {'message': id});
+    await _reload('messages', _loadMessages);
+  }
+
+  @override
+  Future<void> react(int messageId, String? emoji) async {
+    await _call('react', {'message': messageId, 'emoji': emoji});
+    await _reload('reactions', _loadReactions);
+  }
+
+  @override
+  Future<void> markRead(int upTo) => _call('mark_read', {'up_to': upTo});
+
+  @override
+  Future<void> loadOlderMessages() {
+    _chatLines += _chatPage;
+    return _reload('messages', _loadMessages);
+  }
+
+  @override
+  Future<String> startCall(String memberId, String offer) =>
+      _get('start_call', {'member': memberId, 'offer': offer});
+
+  @override
+  Future<void> answerCall(String callId, String answer) =>
+      _call('answer_call', {'call': callId, 'answer': answer});
+
+  @override
+  Future<void> endCall(String callId) => _call('end_call', {'call': callId});
+
+  @override
+  Future<List<Map<String, dynamic>>> iceServers() async {
+    final servers = await _get<List<dynamic>?>('ice_servers');
+    return [
+      for (final server in servers ?? const <dynamic>[])
+        Map<String, dynamic>.from(server as Map),
+    ];
+  }
+
+  @override
   Future<void> sendSos(LatLng? position) => _call('send_sos', {
         'at_lat': position?.latitude,
         'at_lng': position?.longitude,
@@ -317,23 +478,21 @@ class SupabaseFamilyRepository implements FamilyRepository {
   }
 
   @override
-  Future<void> addPlace(String name, LatLng center, double radius) async {
-    await _guard(
-      () => _client.from('places').insert({
-        'family_id': _familyId,
-        'name': name,
-        'lat': center.latitude,
-        'lng': center.longitude,
-        'radius': radius.round(),
-      }),
-    );
-    await _reload('places', _loadPlaces);
-  }
-
-  @override
-  Future<void> setPlaceAlerts(String placeId, bool on) async {
-    await _guard(
-      () => _client.from('places').update({'alerts': on}).eq('id', placeId),
+  Future<void> savePlace(Place place) async {
+    final values = {
+      'name': place.name,
+      'lat': place.center.latitude,
+      'lng': place.center.longitude,
+      'radius': place.radius.round(),
+      'alerts': place.alerts,
+      'alert_on': place.alertOn.name,
+      'icon': place.icon,
+      'color': place.color,
+    };
+    await _guard<dynamic>(
+      () => place.id.isEmpty
+          ? _client.from('places').insert({...values, 'family_id': _familyId})
+          : _client.from('places').update(values).eq('id', place.id),
     );
     await _reload('places', _loadPlaces);
   }
@@ -350,14 +509,23 @@ class SupabaseFamilyRepository implements FamilyRepository {
     await _members.close();
     await _places.close();
     await _events.close();
-    await _messages.close();
+    await _chat.close();
+    await _reactions.close();
+    await _calls.close();
+    await _family.close();
     await _sos.close();
   }
 
   // Helpers -------------------------------------------------------------------
 
   Future<void> _call(String function, [Map<String, Object?>? params]) =>
-      _guard(() => _client.rpc<dynamic>(function, params: params));
+      _get<dynamic>(function, params);
+
+  Future<T> _get<T>(String function, [Map<String, Object?>? params]) =>
+      _guard(() async {
+        final result = await _client.rpc<dynamic>(function, params: params);
+        return result as T;
+      });
 
   /// Turns every failure into a [FamilyException].
   static Future<T> _guard<T>(Future<T> Function() run) async {
@@ -371,6 +539,9 @@ class SupabaseFamilyRepository implements FamilyRepository {
           'bad_code' => FamilyError.badCode,
           'family_full' => FamilyError.familyFull,
           'too_soon' => FamilyError.tooSoon,
+          'admin_only' => FamilyError.adminOnly,
+          'busy' => FamilyError.busy,
+          'call_over' => FamilyError.callOver,
           _ => FamilyError.other,
         },
       );

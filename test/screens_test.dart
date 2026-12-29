@@ -8,10 +8,19 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:sirbna/app.dart';
+import 'package:sirbna/brand/splash.dart';
+import 'package:sirbna/data/app_settings.dart';
+import 'package:sirbna/data/call_controller.dart';
 import 'package:sirbna/data/family_store.dart';
 import 'package:sirbna/data/models.dart';
+import 'package:sirbna/l10n/strings.dart';
 import 'package:sirbna/screens/help_screen.dart';
 import 'package:sirbna/screens/invite_screen.dart';
+import 'package:sirbna/screens/member_sheet.dart';
+import 'package:sirbna/screens/place_editor.dart';
+import 'package:sirbna/screens/profile_screen.dart';
+import 'package:sirbna/screens/return_code_screen.dart';
+import 'package:sirbna/screens/shell_screen.dart';
 import 'package:sirbna/screens/sos_screen.dart';
 import 'package:sirbna/widgets/base_map.dart';
 
@@ -44,158 +53,270 @@ void main() {
     }
   });
 
-  testWidgets('screens', (tester) async {
+  for (final (look, english, theme) in [
+    ('ar', false, ThemeMode.light),
+    ('en-night', true, ThemeMode.dark),
+  ]) {
+    testWidgets('screens $look', (tester) async {
+      tester.view.physicalSize = const Size(780, 1688);
+      tester.view.devicePixelRatio = 2;
+      addTearDown(tester.view.reset);
+      final s = S(english);
+      final repository = FakeRepository();
+      final settings = AppSettings()
+        ..language = english ? 'en' : 'ar'
+        ..themeMode = theme;
+      final store = FamilyStore(
+        repository: repository,
+        location: FakeLocation(),
+        seenAlerts: MemorySeenAlerts(),
+      );
+      final calls =
+          CallController(repository: repository, newEngine: FakeEngine.new);
+      final now = DateTime.now();
+      var shot = 0;
+
+      Future<void> settle() async {
+        for (var i = 0; i < 10; i++) {
+          await tester.pump(const Duration(milliseconds: 200));
+        }
+      }
+
+      Future<void> shoot(String name) async {
+        await settle();
+        shot++;
+        await expectLater(
+          find.byType(MaterialApp),
+          matchesGoldenFile(
+            'screens/$look/${'$shot'.padLeft(2, '0')}-$name.png',
+          ),
+        );
+      }
+
+      await store.load();
+      await tester.pumpWidget(
+        SirbnaApp(
+          store: store,
+          settings: settings,
+          calls: calls,
+          alerts: FakeAlerts(),
+        ),
+      );
+      await shoot('intro');
+      settings.seenIntro = true;
+      await shoot('welcome');
+      await tester.tap(find.text(s.comingBack));
+      await shoot('come-back');
+
+      final names = english
+          ? ('Noura', 'Dad', 'Sara', 'The Khalids')
+          : ('نورة', 'أبوي', 'سارة', 'عائلة أبو خالد');
+      await repository.createFamily(names.$4, names.$1);
+      await store.load();
+      await settle();
+      repository.places.add([
+        Place(
+          id: 'h',
+          name: s.placeIdeas[0].$2,
+          center: const LatLng(24.7743, 46.6386),
+          icon: 'home',
+        ),
+        Place(
+          id: 's',
+          name: s.placeIdeas[1].$2,
+          center: const LatLng(24.7812, 46.6502),
+          icon: 'school',
+          color: 4,
+          alertOn: AlertOn.arrived,
+        ),
+        Place(
+          id: 'g',
+          name: s.placeIdeas[3].$2,
+          center: const LatLng(24.7612, 46.6602),
+          icon: 'grandma',
+          color: 5,
+          alerts: false,
+        ),
+      ]);
+      repository.members.add([
+        Member(
+          id: 'me',
+          name: names.$1,
+          isMe: true,
+          isAdmin: true,
+          position: const LatLng(24.7743, 46.6386),
+          updatedAt: now,
+          battery: 76,
+          avatar: 'bird',
+          color: 5,
+          lastRead: 10,
+        ),
+        Member(
+          id: 'dad',
+          name: names.$2,
+          position: const LatLng(24.77434, 46.63862),
+          updatedAt: now,
+          battery: 62,
+          phone: '0500000000',
+          lastRead: 10,
+        ),
+        Member(
+          id: 'sara',
+          name: names.$3,
+          position: const LatLng(24.7812, 46.6502),
+          updatedAt: now.subtract(const Duration(minutes: 4)),
+          battery: 14,
+          avatar: 'heart',
+          color: 2,
+        ),
+      ]);
+      FamilyMessage line(
+        int id,
+        String who,
+        String name,
+        MessageKind kind,
+        String? text, {
+        int? replyTo,
+        LatLng? at,
+        String? extra,
+      }) =>
+          FamilyMessage(
+            id: id,
+            kind: kind,
+            memberId: who,
+            memberName: name,
+            at: now.subtract(Duration(minutes: 60 - id * 4)),
+            isMine: who == 'me',
+            text: text,
+            replyTo: replyTo,
+            position: at,
+            extra: extra,
+          );
+      repository.chat.add([
+        line(9, 'me', names.$1, MessageKind.text,
+            english ? 'See you at dinner!' : 'أشوفكم على العشاء!'),
+        line(8, 'sara', names.$3, MessageKind.location, null,
+            at: const LatLng(24.78, 46.65)),
+        line(7, 'sara', names.$3, MessageKind.system, 'battery', extra: '14'),
+        line(6, 'dad', names.$2, MessageKind.reply, '#road'),
+        line(5, 'me', names.$1, MessageKind.ask, null),
+        line(4, 'me', names.$1, MessageKind.text,
+            english ? 'I will' : 'أنا أجيبه', replyTo: 3),
+        line(
+          3,
+          'dad',
+          names.$2,
+          MessageKind.text,
+          english
+              ? 'Who can bring bread on the way home?'
+              : 'من يجيب معه خبز وهو راجع للبيت؟',
+        ),
+        line(2, 'dad', names.$2, MessageKind.text,
+            english ? 'Good evening' : 'مساء الخير'),
+        line(1, 'sara', names.$3, MessageKind.system, 'joined'),
+      ]);
+      repository.reactions.add([
+        const Reaction(messageId: 4, memberId: 'dad', emoji: '❤️'),
+        const Reaction(messageId: 4, memberId: 'sara', emoji: '❤️'),
+      ]);
+      repository.events.add([
+        for (final (i, (id, name, place, type, hours)) in [
+          ('dad', names.$2, 0, EventType.arrived, 1),
+          ('sara', names.$3, 1, EventType.arrived, 8),
+          ('sara', names.$3, 0, EventType.left, 9),
+          ('dad', names.$2, 0, EventType.left, 30),
+        ].indexed)
+          FamilyEvent(
+            id: 10 - i,
+            memberId: id,
+            memberName: name,
+            placeName: s.placeIdeas[place].$2,
+            type: type,
+            at: now.subtract(Duration(hours: hours)),
+          ),
+      ]);
+      await shoot('map');
+      for (final (tab, name) in [
+        (s.chat, 'chat'),
+        (s.places, 'places'),
+        (s.history, 'history'),
+        (s.account, 'account'),
+      ]) {
+        await tester.tap(
+          find.descendant(
+            of: find.byType(NavigationBar),
+            matching: find.text(tab),
+          ),
+        );
+        await shoot(name);
+      }
+
+      final shell = tester.element(find.byType(ShellScreen));
+      showMemberSheet(shell, 'dad').ignore();
+      await shoot('person');
+      Navigator.of(shell).pop();
+      await settle();
+
+      for (final (name, screen) in [
+        ('profile', const ProfileScreen()),
+        ('place', PlaceEditor(place: store.places[1])),
+        ('return-code', const ReturnCodeScreen()),
+        ('invite', const InviteScreen()),
+        ('help', const HelpScreen()),
+        ('sos', const SosScreen()),
+      ]) {
+        Navigator.of(shell)
+            .push(MaterialPageRoute<void>(builder: (_) => screen))
+            .ignore();
+        await shoot(name);
+        Navigator.of(shell).pop();
+        await settle();
+      }
+
+      calls.call('dad').ignore();
+      await shoot('call');
+      await calls.hangUp();
+      calls.close();
+      await settle();
+
+      repository.events.add([
+        FamilyEvent(
+          id: 99,
+          memberId: 'sara',
+          memberName: names.$3,
+          placeName: s.placeIdeas[0].$2,
+          type: EventType.arrived,
+          at: now,
+        ),
+        ...store.events,
+      ]);
+      await shoot('arrival');
+
+      await tester.pumpWidget(const SizedBox());
+      store.dispose();
+      calls.dispose();
+      await tester.pump(const Duration(minutes: 1));
+    });
+  }
+
+  testWidgets('opening', (tester) async {
     tester.view.physicalSize = const Size(780, 1688);
     tester.view.devicePixelRatio = 2;
     addTearDown(tester.view.reset);
-    final repository = FakeRepository();
-    final store = FamilyStore(
-      repository: repository,
-      location: FakeLocation(),
-      seenAlerts: MemorySeenAlerts(),
-    );
-    final now = DateTime.now();
-
-    Future<void> settle() async {
-      for (var i = 0; i < 10; i++) {
-        await tester.pump(const Duration(milliseconds: 200));
-      }
-    }
-
-    Future<void> shoot(String name) async {
-      await settle();
+    for (final percent in [0, 14, 26, 50, 62, 85]) {
+      await tester.pumpWidget(
+        MaterialApp(
+          debugShowCheckedModeBanner: false,
+          home: DefaultTextStyle(
+            style: const TextStyle(fontFamily: 'Alexandria'),
+            child: SplashFrame(progress: percent / 100),
+          ),
+        ),
+      );
       await expectLater(
         find.byType(MaterialApp),
-        matchesGoldenFile('screens/$name.png'),
+        matchesGoldenFile('screens/opening/$percent.png'),
       );
     }
-
-    Future<void> openApp() => tester.pumpWidget(SirbnaApp(store: store));
-
-    await store.load();
-    await openApp();
-    await shoot('1-welcome');
-
-    await repository.createFamily('عيلة أبو خالد', 'نورة');
-    await store.load();
-    await settle();
-    repository.places.add([
-      const Place(
-        id: 'h',
-        name: 'البيت',
-        center: LatLng(24.7743, 46.6386),
-      ),
-      const Place(
-        id: 's',
-        name: 'المدرسة',
-        center: LatLng(24.7812, 46.6502),
-        alerts: false,
-      ),
-    ]);
-    repository.members.add([
-      Member(
-        id: 'me',
-        name: 'نورة',
-        isMe: true,
-        position: const LatLng(24.7743, 46.6386),
-        updatedAt: now,
-        battery: 76,
-      ),
-      Member(
-        id: 'dad',
-        name: 'أبوي',
-        position: const LatLng(24.77434, 46.63862),
-        updatedAt: now,
-        battery: 62,
-      ),
-      Member(
-        id: 'sara',
-        name: 'سارة',
-        position: const LatLng(24.7812, 46.6502),
-        updatedAt: now.subtract(const Duration(minutes: 4)),
-        battery: 14,
-      ),
-    ]);
-    repository.events.add([
-      for (final (i, (name, place, type, hours)) in [
-        ('أبوي', 'البيت', EventType.arrived, 1),
-        ('سارة', 'المدرسة', EventType.arrived, 8),
-        ('سارة', 'البيت', EventType.left, 9),
-        ('أبوي', 'البيت', EventType.left, 30),
-      ].indexed)
-        FamilyEvent(
-          id: 10 - i,
-          memberName: name,
-          placeName: place,
-          type: type,
-          at: now.subtract(Duration(hours: hours)),
-        ),
-    ]);
-    await shoot('2-map');
-
-    await tester.tap(find.text('وينكم؟'));
-    await settle();
-    repository.messages.add(
-      FamilyMessage(
-        id: 1,
-        kind: MessageKind.reply,
-        memberId: 'dad',
-        memberName: 'أبوي',
-        at: now,
-        text: 'بالبيت',
-      ),
-    );
-    await tester.pump(const Duration(seconds: 5));
-    await shoot('3-ask');
-    await tester.tap(find.text('تمام'));
-    await settle();
-
-    await tester.tap(find.text('الأماكن'));
-    await shoot('4-places');
-    await tester.tap(find.text('السجل'));
-    await shoot('5-history');
-    await tester.tap(find.text('الإعدادات'));
-    await shoot('6-settings');
-
-    repository.events.add([
-      FamilyEvent(
-        id: 99,
-        memberName: 'سارة',
-        placeName: 'البيت',
-        type: EventType.arrived,
-        at: now,
-      ),
-    ]);
-    await shoot('7-arrival');
-    await tester.tap(find.text('تمام'));
-    await settle();
-
-    final navigator = tester.state<NavigatorState>(find.byType(Navigator));
-    for (final (name, screen) in [
-      ('8-invite', const InviteScreen()),
-      ('9-help', const HelpScreen()),
-      ('10-sos', const SosScreen()),
-    ]) {
-      navigator.push(MaterialPageRoute<void>(builder: (_) => screen));
-      await shoot(name);
-      navigator.pop();
-      await settle();
-    }
-
-    repository.calls.add([
-      FamilyMessage(
-        id: 5,
-        kind: MessageKind.sos,
-        memberId: 'sara',
-        memberName: 'سارة',
-        at: now,
-        position: const LatLng(24.7812, 46.6502),
-      ),
-    ]);
-    await shoot('11-sos-alert');
-
-    await tester.pumpWidget(const SizedBox());
-    store.dispose();
-    await tester.pump(const Duration(minutes: 1));
   });
 }

@@ -1,66 +1,98 @@
 import 'package:flutter/material.dart';
 
 import '../app.dart';
+import '../brand/looks.dart';
 import '../data/family_store.dart';
 import '../data/models.dart';
+import '../l10n/strings.dart';
 import '../theme.dart';
 import '../widgets/brand_header.dart';
-import '../widgets/time_label.dart';
+import '../widgets/member_pin.dart';
 
-class HistoryScreen extends StatelessWidget {
+class HistoryScreen extends StatefulWidget {
   const HistoryScreen({super.key});
 
-  static DateTime _day(DateTime at) => DateTime(at.year, at.month, at.day);
+  @override
+  State<HistoryScreen> createState() => _HistoryScreenState();
+}
 
-  static String _dayLabel(DateTime at, DateTime now) {
-    // Rounded, because a day can be 23 or 25 hours long.
-    final days = (_day(now).difference(_day(at)).inHours / 24).round();
-    if (days <= 0) return 'اليوم';
-    if (days == 1) return 'أمس';
-    return '${at.day}/${at.month}';
-  }
+class _HistoryScreenState extends State<HistoryScreen> {
+  /// Null for everyone.
+  String? _only;
 
   @override
   Widget build(BuildContext context) {
     final store = StoreScope.of(context);
-    final events = store.events;
+    final s = S.of(context);
+    final palette = context.palette;
     final text = Theme.of(context).textTheme;
+    final only = store.memberById(_only)?.id;
+    final events = [
+      for (final e in store.events)
+        if (only == null || e.memberId == only) e,
+    ];
     return Column(
       children: [
-        const BrandHeader(
-          title: 'السجل',
-          subtitle: 'مين وصل، ومين طلع، ومتى.',
-        ),
+        BrandHeader(title: s.history, subtitle: s.historyNote),
+        if (store.members.length > 1)
+          SizedBox(
+            height: 62,
+            child: ListView(
+              scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+              children: [
+                for (final (id, name) in [
+                  (null, s.everyone),
+                  for (final m in store.members) (m.id, m.name),
+                ])
+                  Padding(
+                    padding: const EdgeInsetsDirectional.only(end: 8),
+                    child: ChoiceChip(
+                      label: Text(name),
+                      selected: id == only,
+                      showCheckmark: false,
+                      side: BorderSide.none,
+                      backgroundColor: palette.card,
+                      selectedColor: palette.accent,
+                      labelStyle: TextStyle(
+                        color: id == only ? palette.onAccent : palette.ink,
+                      ),
+                      onSelected: (_) => setState(() => _only = id),
+                    ),
+                  ),
+              ],
+            ),
+          ),
         Expanded(
           child: events.isEmpty
               ? Center(
                   child: Padding(
                     padding: const EdgeInsets.all(36),
                     child: Text(
-                      'لسا ما في شي. لما أحد يوصل مكان محفوظ أو يطلع منه، بيظهر هنا.',
+                      s.historyEmpty,
                       textAlign: TextAlign.center,
-                      style: text.bodyLarge
-                          ?.copyWith(color: SirbnaColors.slate),
+                      style: text.bodyLarge?.copyWith(color: palette.muted),
                     ),
                   ),
                 )
               : ListView.builder(
-                  padding: const EdgeInsets.fromLTRB(18, 12, 18, 24),
+                  padding: const EdgeInsets.fromLTRB(18, 8, 18, 24),
                   itemCount: events.length + 1,
                   itemBuilder: (context, i) {
                     if (i == events.length) {
                       return Padding(
                         padding: const EdgeInsets.all(16),
                         child: Text(
-                          'نحفظ آخر ${FamilyStore.historyDays} يوم بس، وبعدها ينحذف.',
+                          s.historyKept(FamilyStore.historyDays),
                           textAlign: TextAlign.center,
                           style: text.bodySmall,
                         ),
                       );
                     }
                     final event = events[i];
-                    final newDay = i == 0 ||
-                        _day(events[i - 1].at) != _day(event.at);
+                    final day = s.day(event.at, store.now);
+                    final newDay =
+                        i == 0 || s.day(events[i - 1].at, store.now) != day;
                     return Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
@@ -68,12 +100,12 @@ class HistoryScreen extends StatelessWidget {
                           Padding(
                             padding: const EdgeInsets.only(top: 10, bottom: 4),
                             child: Text(
-                              _dayLabel(event.at, store.now),
+                              day,
                               style: text.titleMedium
-                                  ?.copyWith(color: SirbnaColors.tealDark),
+                                  ?.copyWith(color: palette.accent),
                             ),
                           ),
-                        _EventRow(event: event),
+                        _EventRow(store: store, event: event),
                       ],
                     );
                   },
@@ -85,44 +117,73 @@ class HistoryScreen extends StatelessWidget {
 }
 
 class _EventRow extends StatelessWidget {
-  const _EventRow({required this.event});
+  const _EventRow({required this.store, required this.event});
 
+  final FamilyStore store;
   final FamilyEvent event;
 
   @override
   Widget build(BuildContext context) {
+    final s = S.of(context);
+    final palette = context.palette;
     final text = Theme.of(context).textTheme;
     final arrived = event.type == EventType.arrived;
+    final index = store.members.indexWhere((m) => m.id == event.memberId);
+    final member = index < 0 ? null : store.members[index];
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 7),
       child: Row(
         children: [
-          CircleAvatar(
-            radius: 20,
-            backgroundColor: arrived ? SirbnaColors.gold : SirbnaColors.breeze,
-            foregroundColor: SirbnaColors.navy,
-            child: Icon(
-              arrived ? Icons.where_to_vote_rounded : Icons.logout_rounded,
-              size: 21,
-            ),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+          SizedBox(
+            width: 48,
+            height: 44,
+            child: Stack(
               children: [
-                Text(event.memberName, style: text.titleMedium),
-                Text(
-                  arrived
-                      ? 'وصول إلى ${event.placeName}'
-                      : 'خروج من ${event.placeName}',
-                  style: text.bodySmall,
+                if (member != null)
+                  MemberAvatar(
+                    member: member,
+                    color: lookColor(member.color, index),
+                    radius: 20,
+                  ),
+                PositionedDirectional(
+                  end: 0,
+                  bottom: 0,
+                  child: CircleAvatar(
+                    radius: 11,
+                    backgroundColor: palette.surface,
+                    child: CircleAvatar(
+                      radius: 9,
+                      backgroundColor:
+                          arrived ? SirbnaColors.gold : palette.soft,
+                      foregroundColor:
+                          arrived ? SirbnaColors.navy : palette.ink,
+                      child: Icon(
+                        arrived
+                            ? Icons.where_to_vote_rounded
+                            : Icons.logout_rounded,
+                        size: 12,
+                      ),
+                    ),
+                  ),
                 ),
               ],
             ),
           ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  member?.name ?? event.memberName,
+                  style: text.titleMedium,
+                ),
+                Text(s.eventShort(event), style: text.bodySmall),
+              ],
+            ),
+          ),
           Text(
-            clockLabel(event.at),
+            clock(event.at),
             style: text.bodyMedium?.copyWith(fontWeight: FontWeight.w600),
           ),
         ],

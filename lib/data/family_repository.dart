@@ -2,21 +2,22 @@ import 'package:latlong2/latlong.dart';
 
 import 'models.dart';
 
-enum FamilyError { offline, badCode, familyFull, tooSoon, other }
+enum FamilyError {
+  offline,
+  badCode,
+  familyFull,
+  tooSoon,
+  adminOnly,
+  busy,
+  callOver,
+  other,
+}
 
-/// The only exception a [FamilyRepository] throws.
+/// The only exception a [FamilyRepository] throws. S.error words it.
 class FamilyException implements Exception {
   const FamilyException(this.error);
 
   final FamilyError error;
-
-  String get message => switch (error) {
-        FamilyError.offline => 'ما في اتصال. تأكد من النت وجرّب مرة ثانية.',
-        FamilyError.badCode => 'الرمز غلط أو انتهى. اطلب رمز جديد.',
-        FamilyError.familyFull => 'العيلة وصلت 20 شخص، وهذا الحد الأقصى.',
-        FamilyError.tooSoon => 'سألتهم قبل شوي. انتظر ثواني.',
-        FamilyError.other => 'صار خطأ. جرّب مرة ثانية.',
-      };
 
   @override
   String toString() => 'FamilyException(${error.name})';
@@ -24,18 +25,40 @@ class FamilyException implements Exception {
 
 /// Everything the app needs from a server. The screens never see which one.
 abstract class FamilyRepository {
-  /// Null when this phone hasn't joined a family.
+  /// Null when this phone isn't in a family.
   Future<Family?> currentFamily();
 
   Future<Family> createFamily(String familyName, String myName);
 
   Future<Family> joinFamily(String code, String myName);
 
+  /// Comes back as the same person, after deleting the app or on a new phone.
+  Future<Family> rejoinFamily(String code);
+
   /// Makes a new code. The old one stops working.
   Future<Family> renewInvite();
 
+  Future<void> renameFamily(String name);
+
   /// Also erases this person's data from the server.
   Future<void> leaveFamily();
+
+  Future<void> removeMember(String memberId);
+
+  Future<void> setAdmin(String memberId, bool isAdmin);
+
+  Future<void> updateProfile({
+    required String name,
+    required int? color,
+    required String? avatar,
+    required String? phone,
+  });
+
+  /// The code this person keeps, to come back with.
+  Future<String> myReturnCode();
+
+  /// A one-day code for someone else who lost theirs.
+  Future<String> makeReturnCode(String memberId);
 
   Stream<List<Member>> watchMembers();
 
@@ -44,11 +67,19 @@ abstract class FamilyRepository {
   /// The last 30 days, newest first.
   Stream<List<FamilyEvent>> watchEvents();
 
-  /// Questions and replies, each once, as they come in.
-  Stream<FamilyMessage> watchMessages();
+  /// The chat, newest first. Has as many lines as [loadOlderMessages] asked for.
+  Stream<List<FamilyMessage>> watchChat();
+
+  Stream<List<Reaction>> watchReactions();
 
   /// The calls for help of the last hour that weren't cancelled.
   Stream<List<FamilyMessage>> watchSos();
+
+  /// This person's own calls of the last day, newest first.
+  Stream<List<CallInfo>> watchCalls();
+
+  /// The family itself changed, such as its name.
+  Stream<void> watchFamily();
 
   /// Follows the family live, until [stop].
   Future<void> start();
@@ -65,16 +96,36 @@ abstract class FamilyRepository {
 
   Future<void> sendReply(String text);
 
+  /// Returns the new message's id.
+  Future<int> sendMessage(String text, {int? replyTo, LatLng? position});
+
+  Future<void> deleteMessage(int id);
+
+  /// Null takes the reaction back.
+  Future<void> react(int messageId, String? emoji);
+
+  Future<void> markRead(int upTo);
+
+  Future<void> loadOlderMessages();
+
   Future<void> sendSos(LatLng? position);
 
-  /// Ends this person's own call, on every phone.
+  /// Ends this person's own call for help, on every phone.
   Future<void> cancelSos();
 
-  Future<void> addPlace(String name, LatLng center, double radius);
-
-  Future<void> setPlaceAlerts(String placeId, bool on);
+  /// Adds a place, or changes it when it has an id.
+  Future<void> savePlace(Place place);
 
   Future<void> removePlace(String placeId);
+
+  Future<String> startCall(String memberId, String offer);
+
+  Future<void> answerCall(String callId, String answer);
+
+  Future<void> endCall(String callId);
+
+  /// The servers that help two phones find each other.
+  Future<List<Map<String, dynamic>>> iceServers();
 
   Future<void> dispose();
 }

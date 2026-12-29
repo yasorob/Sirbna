@@ -3,6 +3,8 @@ import 'package:flutter/foundation.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:latlong2/latlong.dart';
 
+import '../l10n/strings.dart';
+import 'app_settings.dart';
 import 'fix_filter.dart';
 
 enum LocationAccess { granted, denied, blocked, serviceOff }
@@ -18,6 +20,9 @@ abstract class LocationService {
 
 /// Reads this phone's own location while the app is open or in the background.
 class DeviceLocationService implements LocationService {
+  DeviceLocationService(this._settings);
+
+  final AppSettings _settings;
   final _battery = Battery();
 
   @override
@@ -47,17 +52,19 @@ class DeviceLocationService implements LocationService {
   Stream<LatLng> watch() {
     const accuracy = LocationAccuracy.best;
     final filter = FixFilter();
+    final s = S(_settings.isEnglish);
     final android = !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
     return Geolocator.getPositionStream(
       locationSettings: android
           ? AndroidSettings(
               accuracy: accuracy,
               intervalDuration: const Duration(seconds: 8),
-              foregroundNotificationConfig: const ForegroundNotificationConfig(
-                notificationTitle: 'سربنا شغّال',
-                notificationText: 'افتح التطبيق لتوقف مشاركة مكانك.',
-                notificationChannelName: 'مشاركة الموقع',
-                notificationIcon: AndroidResource(name: 'ic_notification'),
+              foregroundNotificationConfig: ForegroundNotificationConfig(
+                notificationTitle: s.serviceTitle,
+                notificationText: s.serviceText,
+                notificationChannelName: s.serviceChannel,
+                notificationIcon:
+                    const AndroidResource(name: 'ic_notification'),
                 enableWakeLock: true,
                 setOngoing: true,
               ),

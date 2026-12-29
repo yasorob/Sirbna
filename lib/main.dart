@@ -6,6 +6,10 @@ import 'package:flutter/services.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'app.dart';
+import 'data/alert_player.dart';
+import 'data/app_settings.dart';
+import 'data/call_controller.dart';
+import 'data/call_engine.dart';
 import 'data/family_store.dart';
 import 'data/location_service.dart';
 import 'data/seen_alerts.dart';
@@ -18,15 +22,25 @@ Future<void> main() async {
     final text = await rootBundle.loadString('assets/fonts/OFL.txt');
     yield LicenseEntryWithLineBreaks(const ['Alexandria'], text);
   });
+  final settings = await AppSettings.load();
   await Supabase.initialize(
     url: SupabaseConfig.url,
     publishableKey: SupabaseConfig.publishableKey,
   );
+  final repository = SupabaseFamilyRepository(Supabase.instance.client);
   final store = FamilyStore(
-    repository: SupabaseFamilyRepository(Supabase.instance.client),
-    location: DeviceLocationService(),
+    repository: repository,
+    location: DeviceLocationService(settings),
     seenAlerts: PrefsSeenAlerts(),
   );
   unawaited(store.load());
-  runApp(SirbnaApp(store: store));
+  runApp(
+    SirbnaApp(
+      store: store,
+      settings: settings,
+      calls: CallController(repository: repository, newEngine: WebRtcEngine.new),
+      alerts: DeviceAlertPlayer(settings),
+      splash: true,
+    ),
+  );
 }

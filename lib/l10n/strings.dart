@@ -1,0 +1,634 @@
+import 'package:flutter/widgets.dart';
+
+import '../data/family_repository.dart';
+import '../data/models.dart';
+
+/// Every word the app shows, in both languages, side by side.
+///
+/// The Arabic is one dialect throughout: everyday Saudi. New lines should be
+/// too. Nothing assumes whether the reader is a man or a woman where a
+/// neutral wording exists.
+class S {
+  const S(this.en);
+
+  factory S.of(BuildContext context) =>
+      S(Localizations.localeOf(context).languageCode == 'en');
+
+  final bool en;
+
+  String _(String ar, String english) => en ? english : ar;
+
+  // Common --------------------------------------------------------------------
+
+  String get appName => _('سربنا', 'Sirbna');
+  String get tagline =>
+      _('كلٌّ في دربه، وسربنا واحد', 'Many paths, one flock');
+  String get ok => _('تمام', 'OK');
+  String get cancel => _('إلغاء', 'Cancel');
+  String get save => _('حفظ', 'Save');
+  String get delete => _('حذف', 'Delete');
+  String get next => _('التالي', 'Next');
+  String get skip => _('تخطّي', 'Skip');
+  String get copy => _('نسخ', 'Copy');
+  String get copied => _('تم النسخ', 'Copied');
+  String get retry => _('حاول مرة ثانية', 'Try again');
+  String get me => _('أنا', 'Me');
+  String mine(String name) => _('$name (أنا)', '$name (me)');
+  String get noConnection =>
+      _('ما قدرنا نوصل للسيرفر. تأكد من النت.', "Can't reach the server. Check your connection.");
+
+  String error(FamilyError error) => switch (error) {
+        FamilyError.offline => _(
+            'ما فيه اتصال. تأكد من النت وحاول مرة ثانية.',
+            'No connection. Check your internet and try again.',
+          ),
+        FamilyError.badCode => _(
+            'الرمز غلط أو انتهى. اطلب رمز جديد.',
+            'That code is wrong or has expired. Ask for a new one.',
+          ),
+        FamilyError.familyFull => _(
+            'العائلة وصلت 20 شخص، وهذا الحد الأقصى.',
+            'The family has 20 people, which is the most it can have.',
+          ),
+        FamilyError.tooSoon => _(
+            'بشويش، انتظر ثواني وحاول.',
+            'Slow down a little and try again in a few seconds.',
+          ),
+        FamilyError.adminOnly => _(
+            'هذي للمشرف بس.',
+            'Only an admin can do this.',
+          ),
+        FamilyError.busy => _(
+            'في مكالمة ثانية الحين.',
+            'On another call right now.',
+          ),
+        FamilyError.callOver => _('المكالمة انتهت.', 'That call is over.'),
+        FamilyError.other => _(
+            'صار خطأ. حاول مرة ثانية.',
+            'Something went wrong. Try again.',
+          ),
+      };
+
+  // Time and distance ---------------------------------------------------------
+
+  String get now => _('الحين', 'now');
+
+  String ago(DateTime at, DateTime from) {
+    final minutes = from.difference(at).inMinutes;
+    if (minutes < 1) return now;
+    if (minutes < 60) return _('قبل $minutes د', '$minutes min ago');
+    if (minutes < 24 * 60) {
+      return _('قبل ${minutes ~/ 60} س', '${minutes ~/ 60} h ago');
+    }
+    final days = minutes ~/ (24 * 60);
+    return _('قبل $days يوم', '$days d ago');
+  }
+
+  /// Below 40 meters GPS can't tell, so it says so.
+  String distance(double meters) {
+    if (meters < 40) return _('جنبك', 'Next to you');
+    if (meters < 1000) {
+      final rounded = (meters / 10).round() * 10;
+      return _('على بعد $rounded م', '$rounded m away');
+    }
+    final km = meters / 1000;
+    final text = km < 10 ? km.toStringAsFixed(1) : '${km.round()}';
+    return _('على بعد $text كم', '$text km away');
+  }
+
+  String day(DateTime at, DateTime from) {
+    DateTime date(DateTime t) => DateTime(t.year, t.month, t.day);
+    // Rounded, because a day can be 23 or 25 hours long.
+    final days = (date(from).difference(date(at)).inHours / 24).round();
+    if (days <= 0) return _('اليوم', 'Today');
+    if (days == 1) return _('أمس', 'Yesterday');
+    return '${at.day}/${at.month}/${at.year}';
+  }
+
+  // First steps ---------------------------------------------------------------
+
+  List<(String, String)> get intro => [
+        (
+          _('عائلتك على خريطة وحدة', 'Your family on one map'),
+          _(
+            'شوف وين كل واحد الحين، واعرف أول ما يوصل البيت أو المدرسة.',
+            'See where everyone is, and know the moment they reach home or school.',
+          ),
+        ),
+        (
+          _('سؤال واحد يكفي', 'One question is enough'),
+          _(
+            '«وينكم؟» توصل للكل، ويردّون بضغطة. ومعها محادثة ومكالمات للعائلة بس.',
+            '“Where are you?” reaches everyone, and they answer with one tap. Chat and calls too, for family only.',
+          ),
+        ),
+        (
+          _('برضاك أنت', 'Only if you want to'),
+          _(
+            'توقّف مشاركة مكانك متى ما تبي. ما نبيع بياناتك، ولا فيه إعلانات. مجاني للكل.',
+            'Stop sharing whenever you like. No ads, and your data is never sold. Free for everyone.',
+          ),
+        ),
+      ];
+  String get start => _('نبدأ', "Let's start");
+  String get newFamily => _('عائلة جديدة', 'New family');
+  String get haveInvite => _('معي دعوة', 'I was invited');
+  String get comingBack => _('أرجع لعائلتي', "I'm coming back");
+  String get yourName =>
+      _('اسمك، مثل ما تعرفك العائلة', 'Your name, as your family knows you');
+  String get familyName => _('اسم العائلة', "Your family's name");
+  String get inviteCode => _('رمز الدعوة', 'Invite code');
+  String get returnCode => _('رمز الرجوع', 'Return code');
+  String get startFlock => _('ابدأ السرب', 'Start the flock');
+  String get joinFlock => _('انضم للسرب', 'Join the flock');
+  String get returnToFlock => _('ارجع للسرب', 'Return to the flock');
+  String get oneMoment => _('لحظة...', 'One moment...');
+  String get needNames =>
+      _('اكتب اسمك واسم العائلة', "Enter your name and the family's name");
+  String get needInvite => _('اكتب اسمك والرمز', 'Enter your name and the code');
+  String get needReturn => _('اكتب رمز الرجوع', 'Enter your return code');
+  String get consentNote => _(
+        'كل واحد يشارك مكانه برضاه، ويوقّف المشاركة متى ما يبي.',
+        'Everyone shares their location by choice, and can stop at any time.',
+      );
+  String get returnNote => _(
+        'حذفت التطبيق أو غيّرت جوالك؟ رمز الرجوع يرجّعك بنفس اسمك وسجلك. ضاع الرمز؟ أي أحد من عائلتك يطلّعه لك: يضغط على اسمك، ثم «رمز رجوع».',
+        "Deleted the app or changed phones? Your return code brings back your name and history. Lost it? Anyone in your family can make one: they tap your name, then “Return code”.",
+      );
+  String get movedAway => _(
+        'ما عدت في العائلة على هذا الجوال. يا إنك رجعت من جوال ثاني، أو المشرف أخرجك.',
+        'This phone is no longer in the family. Either you came back on another phone, or an admin removed you.',
+      );
+
+  // Tabs ----------------------------------------------------------------------
+
+  String get map => _('الخريطة', 'Map');
+  String get chat => _('المحادثة', 'Chat');
+  String get places => _('الأماكن', 'Places');
+  String get history => _('السجل', 'History');
+  String get account => _('حسابي', 'Me');
+
+  // Map -----------------------------------------------------------------------
+
+  String get visible => _('مكانك ظاهر للعائلة', 'Your family can see you');
+  String get paused => _('مشاركتك متوقفة', 'Sharing is paused');
+  String get searching => _('ندوّر على مكانك...', 'Finding you...');
+  String get stale => _(
+        'ما فيه اتصال. الأماكن ممكن تكون قديمة',
+        'No connection. Locations may be old',
+      );
+  String get allowLocation => _(
+        'مكانك ما يظهر. اضغط للسماح بالموقع',
+        "You're hidden. Tap to allow location",
+      );
+  String get locationBlocked => _(
+        'اسمح بالموقع من إعدادات الجوال',
+        "Allow location in your phone's settings",
+      );
+  String get locationOff =>
+      _('شغّل خدمة الموقع في الجوال', "Turn on your phone's location");
+  String get sosRunning =>
+      _('نداؤك شغّال. اضغط لإلغائه', 'Your SOS is on. Tap to cancel');
+  String get showEveryone => _('اعرض الكل', 'Show everyone');
+  String get inviteFamily => _('ادعُ عائلتك', 'Invite your family');
+  String get inviteSomeone => _('ادعُ شخص للعائلة', 'Invite someone');
+  String get aloneNote => _(
+        'أنت لحالك هنا. أرسل لهم الرمز ويظهرون على خريطتك.',
+        "You're alone here. Send them the code and they'll appear on your map.",
+      );
+  String get whereAreYou => _('وينكم؟', 'Where are you?');
+  String get asking => _('نسألهم...', 'Asking...');
+  String get askNote => _(
+        'يسأل العائلة كلها، ويردّون عليك بضغطة وحدة.',
+        'Asks the whole family, and they answer with one tap.',
+      );
+  String get sharingPaused => _('المشاركة متوقفة', 'Sharing is paused');
+  String get noLocationYet => _('المكان ما وصل للحين', 'No location yet');
+  String and(String a, String b) => _('$a و$b', '$a and $b');
+
+  // Asking and answering ------------------------------------------------------
+
+  String get asked => _('سألنا العائلة: وينكم؟', 'We asked: where are you?');
+  String get askedNote => _(
+        'وصلهم سؤالك، ويختارون الرد بضغطة. الردود تظهر هنا أول ما توصل.',
+        'They pick an answer with one tap. Answers appear here as they come in.',
+      );
+  String get waiting => _('ننتظر الرد...', 'Waiting...');
+  String asksWhere(String name) =>
+      _('سؤال من $name: وينكم؟', '$name asks: where are you?');
+  String get pickAnswer => _(
+        'اختر ردّك، ويوصل للعائلة على طول.',
+        'Pick an answer. Your family gets it right away.',
+      );
+  String get answerSent => _('أرسلنا ردّك للعائلة', 'Your answer was sent');
+
+  /// Quick replies travel as codes, so each person reads them in their own
+  /// language.
+  String quick(String text) => switch (text) {
+        '#home' => _('بالبيت', 'At home'),
+        '#work' => _('بالدوام', 'At work'),
+        '#road' => _('بالطريق', 'On my way'),
+        '#fine' => _('كل شي تمام', 'All good'),
+        '#safe' => _('الحمد لله على السلامة', 'Glad you made it'),
+        '#ok' => _(
+            'أنا بخير، لغيت نداء النجدة',
+            "I'm fine, I cancelled the SOS",
+          ),
+        '#arrived' => _('وصلت', 'I arrived'),
+        '#call' => _('اتصل عليّ', 'Call me'),
+        _ => text,
+      };
+
+  // Arrivals and history ------------------------------------------------------
+
+  String event(FamilyEvent e) => e.type == EventType.arrived
+      ? _('${e.memberName}: وصول إلى ${e.placeName}',
+          '${e.memberName} arrived at ${e.placeName}')
+      : _('${e.memberName}: خروج من ${e.placeName}',
+          '${e.memberName} left ${e.placeName}');
+  String eventShort(FamilyEvent e) => e.type == EventType.arrived
+      ? _('وصول إلى ${e.placeName}', 'Arrived at ${e.placeName}')
+      : _('خروج من ${e.placeName}', 'Left ${e.placeName}');
+  String get historyNote =>
+      _('من وصل، ومن طلع، ومتى.', 'Who arrived, who left, and when.');
+  String get historyEmpty => _(
+        'ما فيه شي للحين. إذا وصل أحد لمكان محفوظ أو طلع منه، يظهر هنا.',
+        'Nothing yet. When someone reaches or leaves a saved place, it shows here.',
+      );
+  String historyKept(int days) => _(
+        'نحفظ آخر $days يوم بس، وبعدها ينحذف.',
+        'We keep the last $days days only, then erase them.',
+      );
+  String get everyone => _('الكل', 'Everyone');
+
+  // Places --------------------------------------------------------------------
+
+  String get placesNote => _(
+        'نبلّغكم إذا وصل أحد أو طلع.',
+        'We tell you when someone arrives or leaves.',
+      );
+  String get placesEmpty => _(
+        'ابدؤوا بالبيت: أول ما يوصله أحد، يجيكم خبر.',
+        "Start with home: you'll hear the moment someone gets there.",
+      );
+  String get addPlace => _('أضف مكان', 'Add a place');
+  String get newPlace => _('مكان جديد', 'New place');
+  String get editPlace => _('تعديل المكان', 'Edit place');
+  String get placeName => _('اسم المكان', "The place's name");
+  String get needPlaceName => _('اكتب اسم المكان', 'Give the place a name');
+  String get moveMap => _(
+        'حرّك الخريطة لين يصير الدبوس على المكان بالضبط.',
+        'Move the map until the pin is exactly on the place.',
+      );
+  String radius(int m) => _('المسافة حول المكان: $m متر', 'Around it: $m m');
+  String get icon => _('الرمز', 'Icon');
+  String get color => _('اللون', 'Color');
+  String get tellUs => _('نبلّغكم عند', 'Tell us when someone');
+  String alertOn(AlertOn on) => switch (on) {
+        AlertOn.both => _('الوصول والخروج', 'Arrives or leaves'),
+        AlertOn.arrived => _('الوصول بس', 'Arrives'),
+        AlertOn.left => _('الخروج بس', 'Leaves'),
+      };
+  String get noAlert => _('بدون تنبيه', 'No alerts');
+  String hereNow(String names) => _('هنا الحين: $names', 'Here now: $names');
+  String get savePlace => _('احفظ المكان', 'Save place');
+  String deletePlace(String name) => _('تحذف «$name»؟', 'Delete “$name”?');
+  String get deletePlaceNote => _(
+        'تتوقف تنبيهات الوصول والخروج لهذا المكان عند العائلة كلها.',
+        'Arrival and departure alerts for it stop for the whole family.',
+      );
+  String alertsFor(String name) => _('تنبيهات $name', 'Alerts for $name');
+  List<(String, String)> get placeIdeas => [
+        ('home', _('البيت', 'Home')),
+        ('school', _('المدرسة', 'School')),
+        ('work', _('الدوام', 'Work')),
+        ('grandma', _('بيت الجدة', "Grandma's")),
+        ('mosque', _('المسجد', 'Mosque')),
+      ];
+
+  // Chat ----------------------------------------------------------------------
+
+  String get chatNote => _('للعائلة بس.', 'For family only.');
+  String get chatEmpty => _(
+        'أول رسالة عليك. سلّم على السرب!',
+        'The first message is yours. Say hello to the flock!',
+      );
+  String get writeHere => _('اكتب رسالة', 'Write a message');
+  String get send => _('إرسال', 'Send');
+  String get shareLocation => _('أرسل مكاني الحين', 'Send where I am');
+  String get theirLocation => _('مكان وقت الإرسال', 'Location when sent');
+  String get openOnMap => _('افتحه على الخريطة', 'Show on the map');
+  String get deletedMessage => _('رسالة محذوفة', 'Deleted message');
+  String get answer => _('رد', 'Reply');
+  String answeringTo(String name) => _('رد على $name', 'Replying to $name');
+  String get sending => _('ترسل...', 'Sending...');
+  String get notSent => _('ما انرسلت. اضغط للإعادة', 'Not sent. Tap to retry');
+  String seenBy(String names) => _('شافها: $names', 'Seen by $names');
+  String get seenByAll => _('شافها الكل', 'Seen by everyone');
+  String get olderMessages => _('رسائل أقدم', 'Older messages');
+  String get newMessage => _('رسالة جديدة', 'New message');
+  String get noMyLocation => _(
+        'ما عرفنا مكانك للحين. اسمح بالموقع وحاول.',
+        "We don't know where you are yet. Allow location and try again.",
+      );
+  String get chatKept => _(
+        'تنحذف الرسائل بعد 180 يوم، والأماكن المرسلة بعد 30 يوم.',
+        'Messages are erased after 180 days, and sent locations after 30.',
+      );
+
+  /// A line the server wrote, such as someone joining.
+  String system(FamilyMessage m) {
+    final who = m.memberName;
+    final about = m.extra ?? '';
+    return switch (m.text) {
+      'joined' => _('انضمام $who للسرب', '$who joined the flock'),
+      'left' => _('خروج $who من العائلة', '$who left the family'),
+      'removed' => _('إخراج $about من العائلة', '$who removed $about'),
+      'returned' => _('رجوع $who من جوال جديد', '$who is back on a new phone'),
+      'renamed' => _('اسم العائلة صار «$about»', 'The family is now “$about”'),
+      'return_code' =>
+        _('رمز رجوع لـ$about طلّعه $who', '$who made a return code for $about'),
+      'battery' =>
+        _('بطارية $who وصلت $about%', "$who's battery is at $about%"),
+      _ => '',
+    };
+  }
+
+  String get askedLine => _('وينكم؟', 'Where are you?');
+  String get sosLine => _('نداء نجدة', 'SOS');
+  String get sosLineOver => _('نداء نجدة، وانتهى', 'SOS, now over');
+
+  // People --------------------------------------------------------------------
+
+  String battery(int level) => _('البطارية $level%', 'Battery $level%');
+  String get callHere => _('مكالمة في سربنا', 'Call in Sirbna');
+  String get phoneCall => _('اتصال عادي', 'Phone call');
+  String get whatsApp => _('واتساب', 'WhatsApp');
+  String get directions => _('الطريق إليه', 'Directions');
+  String get makeReturnCode => _('رمز رجوع', 'Return code');
+  String get makeAdmin => _('خلّه مشرف', 'Make admin');
+  String get removeAdmin => _('شيل الإشراف', 'Remove as admin');
+  String get removeFromFamily => _('إخراج من العائلة', 'Remove from family');
+  String removeQuestion(String name) =>
+      _('تخرج $name من العائلة؟', 'Remove $name from the family?');
+  String get removeNote => _(
+        'ينحذف مكانه وسجله ورسائله، ويتغيّر رمز الدعوة عشان ما يرجع بالقديم.',
+        'Their location, history and messages are erased, and the invite code changes so the old one stops working.',
+      );
+  String get admin => _('مشرف', 'Admin');
+  String get noNumber => _(
+        'ما أضاف رقم جواله. يضيفه من «حسابي».',
+        "They haven't added a phone number. They can, under “Me”.",
+      );
+  String returnFor(String name) => _('رمز رجوع لـ$name', 'Return code for $name');
+  String get returnForNote => _(
+        'أرسله لصاحبه بس. يكتبه في «أرجع لعائلتي»، فيرجع بنفس اسمه وسجله، ويطلع من جواله القديم. يشتغل مرة وحدة، ولمدة يوم.',
+        "Send it only to them. They enter it under “I'm coming back” and return with their name and history. Their old phone is signed out. It works once, for one day.",
+      );
+  String get cantOpen =>
+      _('ما قدرنا نفتحه على هذا الجوال.', "Couldn't open that on this phone.");
+
+  // Me ------------------------------------------------------------------------
+
+  String get profile => _('اسمك وشكلك', 'Your name and look');
+  String get profileNote => _(
+        'كذا تظهر لعائلتك على الخريطة وفي المحادثة.',
+        'How your family sees you on the map and in chat.',
+      );
+  String get letters => _('حروف', 'Letters');
+  String get phone => _('رقم الجوال (اختياري)', 'Phone number (optional)');
+  String get phoneNote => _(
+        'عشان تتصل عليك عائلتك بضغطة. ما يشوفه غيرهم.',
+        'So your family can call you with one tap. Only they see it.',
+      );
+  String get badPhone => _('الرقم مو صحيح', "That number doesn't look right");
+  String get sharing => _('مشاركة مكاني', 'Sharing my location');
+  String pausedUntil(String time) =>
+      _('مشاركتك متوقفة لين $time', 'Paused until $time');
+  String get pausedOpen => _('مشاركتك متوقفة', 'Sharing is paused');
+  String get pauseNote => _(
+        'إذا وقّفتها، تعرف العائلة إنها متوقفة، وما يوصلهم مكانك.',
+        'While paused, your family sees that it is paused, not where you are.',
+      );
+  String get pauseHour => _('ساعة', '1 hour');
+  String get pauseFour => _('4 ساعات', '4 hours');
+  String get pauseOpen => _('لين أرجّعها', 'Until I resume');
+  String get pauseFor => _('وقّفها لمدة', 'Pause for');
+  String get resume => _('رجّع المشاركة', 'Resume sharing');
+  String get myReturnCode => _('رمز الرجوع', 'My return code');
+  String get myReturnNote => _(
+        'احفظه برا التطبيق، في الملاحظات مثلاً. لو حذفت التطبيق أو ضاع جوالك، يرجّعك لعائلتك بنفس اسمك وسجلك ورسائلك، وما تضبط شي من جديد.',
+        'Keep it outside the app, such as in your notes. If you delete the app or lose your phone, it brings you back with the same name, history and messages. Nothing to set up again.',
+      );
+  String get returnWarning => _(
+        'لا تعطيه أحد. اللي معه الرمز يدخل بدالك.',
+        "Don't share it. Whoever has it can enter as you.",
+      );
+  String get returnOnce => _(
+        'بعد ما ترجع به، يطلع لك رمز جديد.',
+        "After you use it, you'll get a new one.",
+      );
+  String get familySettings => _('العائلة', 'Family');
+  String get renameFamily => _('غيّر اسم العائلة', 'Rename the family');
+  String get language => _('اللغة', 'Language');
+  String get appearance => _('المظهر', 'Appearance');
+  String get auto => _('مثل الجوال', 'Same as phone');
+  String get light => _('نهاري', 'Light');
+  String get dark => _('ليلي', 'Dark');
+  String get alerts => _('التنبيهات', 'Alerts');
+  String get alertsPlaces => _('الوصول والخروج', 'Arrivals and departures');
+  String get alertsChat => _('رسائل المحادثة', 'Chat messages');
+  String get alertsSounds => _('الأصوات', 'Sounds');
+  String get alertsAlways => _(
+        'النجدة والمكالمات تنبّهك دايم.',
+        'SOS and calls always alert you.',
+      );
+  String get howItWorks => _('كيف يشتغل سربنا؟', 'How does Sirbna work?');
+  String get about => _('عن سربنا والتراخيص', 'About and licenses');
+  String get leave => _('الخروج من العائلة', 'Leave the family');
+  String get leaveQuestion => _('تطلع من العائلة؟', 'Leave the family?');
+  String get leaveNote => _(
+        'نحذف مكانك وسجلك ورسائلك، وما ينفع بعدها رمز الرجوع. تغيّر جوالك بس؟ لا تطلع، استخدم رمز الرجوع.',
+        "Your location, history and messages are erased, and your return code stops working. Just changing phones? Don't leave, use your return code.",
+      );
+  String get leaveLast => _(
+        'أنت آخر واحد، فتنحذف العائلة كلها.',
+        "You're the last one, so the whole family is erased.",
+      );
+  String get leaveNow => _('اطلع واحذف', 'Leave and erase');
+
+  // Invite --------------------------------------------------------------------
+
+  String get invite => _('دعوة للعائلة', 'Invite to the family');
+  String get inviteNote => _(
+        'أرسل الرمز لشخص من عائلتك. ينزّل التطبيق، يختار «معي دعوة»، ويكتبه.',
+        'Send the code to someone in your family. They get the app, choose “I was invited”, and enter it.',
+      );
+  String get codeExpired => _('انتهى الرمز', 'Code expired');
+  String codeLeft(int days) => switch (days) {
+        < 1 => _('ينتهي اليوم.', 'Expires today.'),
+        1 => _('باقي له يوم واحد.', '1 day left.'),
+        2 => _('باقي له يومين.', '2 days left.'),
+        _ => _('باقي له $days أيام.', '$days days left.'),
+      };
+  String get codeCare => _(
+        'أي أحد معه الرمز يقدر يدخل ويشوف أماكنكم. لا تنشره.',
+        'Anyone with the code can join and see where you are. Keep it private.',
+      );
+  String get sendWhatsApp => _('أرسلها بالواتساب', 'Send on WhatsApp');
+  String get copyInvite => _('انسخ الدعوة', 'Copy the invite');
+  String get newCode => _('رمز جديد يلغي القديم', 'New code (cancels this one)');
+  String inviteText(String family, String code) => _(
+        'انضموا لـ«$family» على سربنا.\n\nحمّلوا التطبيق للأندرويد: $downloadUrl\nأو افتحوه من المتصفح: $webUrl\n\nاختاروا «معي دعوة»، والرمز: $code',
+        'Join “$family” on Sirbna.\n\nGet the Android app: $downloadUrl\nOr open it in a browser: $webUrl\n\nChoose “I was invited” and enter: $code',
+      );
+  static const downloadUrl =
+      'https://github.com/yasorob/Sirbna/releases/download/preview/sirbna.apk';
+  static const webUrl = 'https://yasorob.github.io/Sirbna/';
+
+  // SOS -----------------------------------------------------------------------
+
+  String get sosButton => _('زر النجدة', 'SOS');
+  String get sosHold => _('اضغط ثلاث ثواني', 'Hold for three seconds');
+  String get sosSending => _('نرسل الحين...', 'Sending...');
+  String get sosSent => _('أرسلنا نداءك للعائلة', 'Your SOS was sent');
+  String get sosFailed => _(
+        'ما قدرنا نرسل. اتصل بأحد الحين.',
+        "Couldn't send it. Call someone now.",
+      );
+  String get sosSentNote => _(
+        'يشوفه اللي التطبيق شغّال عنده، ومعه مكانك. اتصل بأحد منهم بعد.',
+        'People whose app is running see it, with where you are. Call one of them too.',
+      );
+  String get sosCancel => _('أنا بخير، ألغِ النداء', "I'm fine, cancel the SOS");
+  String get sosCancelNote => _(
+        'الإلغاء يوقفه عند الكل، ويوصلهم إنك بخير.',
+        'Cancelling stops it for everyone and tells them you are fine.',
+      );
+  String get sosTrial => _(
+        'نسخة تجريبية: النداء يوصل بس للي التطبيق شغّال عنده. لا تعتمد عليه لحاله.',
+        "Test version: it only reaches people whose app is running. Don't rely on it alone.",
+      );
+  String get sosNotPolice => _(
+        'ما يتصل بالإسعاف ولا الشرطة. في الخطر، اتصل بالطوارئ أول.',
+        "It doesn't call an ambulance or the police. In danger, call emergency services first.",
+      );
+  String get sosSend => _('أرسل نداء نجدة للعائلة', 'Send an SOS to the family');
+  String sosFrom(String name) => _('نداء نجدة من $name', 'SOS from $name');
+  String sosOver(String name) => _('انتهى نداء $name', "$name's SOS is over");
+  String get sosOverNote => _(
+        'النداء ما عاد شغّال. تطمّن عليهم باتصال.',
+        'It is no longer active. Give them a call to be sure.',
+      );
+  String get placeUnknown => _('المكان مو معروف.', 'Location unknown.');
+  String get sosCallNow => _(
+        'اتصلوا الحين. لو فيه خطر، اتصلوا بالطوارئ.',
+        'Call now. If there is danger, call emergency services.',
+      );
+  String get sosSeen => _('شفته، سكّر التنبيه', 'I saw it, close');
+  String get thankGod => _('الحمد لله', 'Good');
+
+  // Calls ---------------------------------------------------------------------
+
+  String get calling => _('يرن...', 'Ringing...');
+  String get connecting => _('نوصلكم ببعض...', 'Connecting...');
+  String callFrom(String name) => _('مكالمة من $name', 'Call from $name');
+  String missedCall(String name) =>
+      _('مكالمة فائتة من $name', 'Missed call from $name');
+  String get accept => _('رد', 'Answer');
+  String get decline => _('رفض', 'Decline');
+  String get hangUp => _('إنهاء', 'End');
+  String get mute => _('كتم', 'Mute');
+  String get speaker => _('السماعة', 'Speaker');
+  String get callEnded => _('انتهت المكالمة', 'Call ended');
+  String get callDeclined => _('المكالمة ما انقبلت', 'Call declined');
+  String get callNoAnswer => _(
+        'ما فيه رد. يمكن التطبيق مسكّر عنده.',
+        'No answer. Their app may be closed.',
+      );
+  String get callFailed => _(
+        'شبكة الجوال ما سمحت بالمكالمة. جرّبوا الواي فاي، أو اتصال عادي.',
+        "Your network didn't allow the call. Try Wi-Fi, or a normal phone call.",
+      );
+  String get callNoMic => _(
+        'اسمح للتطبيق بالمايكروفون عشان تشتغل المكالمة.',
+        'Allow the microphone for calls to work.',
+      );
+  String get callStay => _(
+        'خلّ التطبيق مفتوح قدامك أثناء المكالمة.',
+        'Keep the app open during the call.',
+      );
+
+  // Notifications -------------------------------------------------------------
+
+  String get channelSos => _('النجدة', 'SOS');
+  String get channelCalls => _('المكالمات', 'Calls');
+  String get channelChat => _('المحادثة', 'Chat');
+  String get channelPlaces => _('الوصول والخروج', 'Arrivals and departures');
+  String get serviceTitle => _('سربنا شغّال', 'Sirbna is on');
+  String get serviceText => _(
+        'افتح التطبيق لتوقف مشاركة مكانك.',
+        'Open the app to stop sharing your location.',
+      );
+  String get serviceChannel => _('مشاركة الموقع', 'Location sharing');
+
+  // Help ----------------------------------------------------------------------
+
+  List<(IconKey, String, String)> get help => [
+        (
+          IconKey.ask,
+          _('زر «وينكم؟»', 'The “Where are you?” button'),
+          _(
+            'بدل ما تتصل على كل واحد، تضغطه مرة. يطلع السؤال عند العائلة كلها، ويختارون رد جاهز بضغطة. ردودهم تظهر لك جنب أسمائهم وفي المحادثة.',
+            'Instead of calling everyone, tap it once. The whole family gets the question and picks a ready answer. Their answers show next to their names and in the chat.',
+          ),
+        ),
+        (
+          IconKey.sos,
+          _('زر النجدة', 'The SOS button'),
+          _(
+            'تضغطه ثلاث ثواني، فيوصل العائلة تنبيه أحمر ومعه مكانك. إذا صرت بخير، ارجع للزر واضغط «أنا بخير»، فيختفي عند الكل. واللي يسكّر التنبيه على جواله ما يرجع يطلع له.',
+            "Hold it for three seconds and your family gets a red alert with where you are. When you're fine, open it again and tap “I'm fine”: it disappears for everyone. Closing the alert on your phone closes it for good.",
+          ),
+        ),
+        (
+          IconKey.comeBack,
+          _('حذفت التطبيق أو غيّرت جوالك؟', 'Deleted the app or changed phones?'),
+          _(
+            'ما يضيع شي. افتح التطبيق الجديد واختر «أرجع لعائلتي»، واكتب رمز الرجوع. ما حفظته؟ يطلّعه لك أي أحد من عائلتك من صفحة اسمك.',
+            "Nothing is lost. Open the app, choose “I'm coming back”, and enter your return code. Didn't keep it? Anyone in your family can make one from your page.",
+          ),
+        ),
+        (
+          IconKey.call,
+          _('المكالمات', 'Calls'),
+          _(
+            'المكالمة داخل سربنا مجانية وتمشي على النت، والصوت يروح من جوال لجوال. لازم يكون التطبيق شغّال عند الطرفين. بعض شبكات الجوال تمنعها، ووقتها جرّبوا الواي فاي أو اتصال عادي.',
+            'Calls in Sirbna are free and use the internet, with the sound going from phone to phone. The app must be running on both. Some mobile networks block this: then try Wi-Fi or a normal call.',
+          ),
+        ),
+        (
+          IconKey.gps,
+          _('دقة المكان', 'How exact locations are'),
+          _(
+            'الـGPS يخطي عادةً كم متر، وأكثر داخل البيوت. عشان كذا، اللي بينهم أقل من 40 متر نجمعهم على دبوس واحد. لأدق نتيجة، اسمح بـ«الموقع الدقيق» وخلّ الواي فاي شغّال.',
+            'GPS is usually off by a few meters, and more indoors. So people within 40 meters share one pin. For the best result, allow “precise location” and keep Wi-Fi on.',
+          ),
+        ),
+        (
+          IconKey.bell,
+          _('التنبيهات', 'Alerts'),
+          _(
+            'توصل للي التطبيق شغّال عنده، ولو كان على تطبيق ثاني. اللي مسكّره ما يوصله شي لين يفتحه. لا تعتمدوا عليها في الطوارئ.',
+            "They reach people whose app is running, even behind another app. If it is closed, nothing arrives until it is opened. Don't rely on them in an emergency.",
+          ),
+        ),
+      ];
+}
+
+/// Which icon a help topic shows.
+enum IconKey { ask, sos, comeBack, call, gps, bell }
+
+/// "14:05", the same in both languages.
+String clock(DateTime at) => '${at.hour.toString().padLeft(2, '0')}:'
+    '${at.minute.toString().padLeft(2, '0')}';

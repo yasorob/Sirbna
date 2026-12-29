@@ -3,19 +3,25 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../app.dart';
+import '../data/alert_player.dart';
+import '../data/app_settings.dart';
+import '../data/call_controller.dart';
 import '../data/family_store.dart';
 import '../data/models.dart';
+import '../l10n/strings.dart';
 import '../widgets/run_or_explain.dart';
+import 'account_screen.dart';
 import 'arrival_sheet.dart';
+import 'call_screen.dart';
+import 'chat_screen.dart';
 import 'history_screen.dart';
 import 'map_screen.dart';
 import 'places_screen.dart';
 import 'reply_sheet.dart';
-import 'settings_screen.dart';
 import 'sos_alert_screen.dart';
 
-/// The four tabs, plus what can appear over any of them: calls for help,
-/// questions, replies and arrivals.
+/// The tabs, plus what can appear over any of them: calls for help, voice
+/// calls, questions, messages and arrivals.
 class ShellScreen extends StatefulWidget {
   const ShellScreen({super.key});
 
@@ -25,30 +31,48 @@ class ShellScreen extends StatefulWidget {
 
 class _ShellScreenState extends State<ShellScreen>
     with WidgetsBindingObserver {
+  static const _chatTab = 1;
+
   final _subscriptions = <StreamSubscription<Object?>>[];
   late final FamilyStore _store = StoreScope.read(context);
+  late final AppSettings _settings = AppScope.read(context);
+  late final AlertPlayer _alerts = AppScope.alertsOf(context);
+  late final CallController _calls = CallScope.read(context);
+  final _mapKey = GlobalKey<MapScreenState>();
   int _tab = 0;
   bool _sosOpen = false;
   bool _sheetOpen = false;
+  bool _callOpen = false;
+
+  S get _s => S(_settings.isEnglish);
 
   @override
   void initState() {
     super.initState();
     _subscriptions
       ..add(_store.alerts.listen(_onEvent))
-      ..add(_store.repository.watchMessages().listen(_onMessage));
+      ..add(_store.incoming.listen(_onMessage))
+      ..add(_calls.missed.listen(_onMissed));
     _store.addListener(_showSos);
+    _calls.addListener(_onCall);
     WidgetsBinding.instance.addObserver(this);
     WidgetsBinding.instance.addPostFrameCallback((_) async {
+      _calls.start();
       await _store.start();
       await _store.shareMyLocation();
+      await _alerts.start();
     });
   }
 
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
-    _store.removeListener(_showSos);
+    _store
+      ..removeListener(_showSos)
+      ..chatOpen = false;
+    _calls.removeListener(_onCall);
+    unawaited(_calls.stop());
+    unawaited(_alerts.stopRinging());
     for (final s in _subscriptions) {
       unawaited(s.cancel());
     }
@@ -57,8 +81,28 @@ class _ShellScreenState extends State<ShellScreen>
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed) unawaited(_store.refresh());
+    final inFront = state == AppLifecycleState.resumed;
+    _alerts.inFront = inFront;
+    _store.chatOpen = inFront && _tab == _chatTab;
+    if (!inFront) return;
+    unawaited(_alerts.clear(AlertKind.chat));
+    unawaited(_alerts.clear(AlertKind.place));
+    unawaited(_store.refresh());
   }
+
+  void _open(int tab) {
+    setState(() => _tab = tab);
+    _store.chatOpen = tab == _chatTab;
+  }
+
+  void _showOnMap(FamilyMessage message) {
+    final position = message.position;
+    if (position == null) return;
+    _open(0);
+    _mapKey.currentState?.showSpot(position, message.memberName);
+  }
+
+  // Calls for help ------------------------------------------------------------
 
   /// Shows one call at a time. Closing it closes it for good on this phone.
   Future<void> _showSos() async {
@@ -66,22 +110,92 @@ class _ShellScreenState extends State<ShellScreen>
     final call = _store.pendingSos.firstOrNull;
     if (call == null) return;
     _sosOpen = true;
-    await Navigator.of(context).push(
+    unawaited(
+      _alerts.show(
+        AlertKind.sos,
+        _s.sosFrom(call.memberName),
+        _s.sosCallNow,
+      ),
+    );
+    await Navigator.of(context, rootNavigator: true).push(
       MaterialPageRoute<void>(
         fullscreenDialog: true,
         builder: (_) => SosAlertScreen(message: call),
       ),
     );
     _sosOpen = false;
+    unawaited(_alerts.clear(AlertKind.sos));
     await _store.dismissSos(call.id);
   }
 
-  void _onMessage(FamilyMessage message) {
-    if (!mounted || message.isMine) return;
-    if (message.kind == MessageKind.ask) {
-      unawaited(_reply(message));
+  // Voice calls ---------------------------------------------------------------
+
+  Future<void> _onCall() async {
+    if (_calls.phase == CallPhase.incoming) {
+      unawaited(_alerts.ring());
+      if (!_alerts.inFront) {
+        final name = _store.memberById(_calls.otherId)?.name ?? '';
+        unawaited(_alerts.show(AlertKind.call, _s.callFrom(name), _s.appName));
+      }
     } else {
-      _show('${message.memberName}: ${message.text}');
+      unawaited(_alerts.stopRinging());
+      unawaited(_alerts.clear(AlertKind.call));
+    }
+    if (_callOpen || !mounted || _calls.phase == CallPhase.none) return;
+    _callOpen = true;
+    await Navigator.of(context, rootNavigator: true).push(
+      MaterialPageRoute<void>(
+        fullscreenDialog: true,
+        builder: (_) => const CallScreen(),
+      ),
+    );
+    _callOpen = false;
+  }
+
+  void _onMissed(CallInfo call) {
+    final name = _store.memberById(call.otherId)?.name;
+    if (name == null) return;
+    if (_alerts.inFront) {
+      _show(_s.missedCall(name));
+    } else {
+      unawaited(_alerts.show(AlertKind.call, _s.missedCall(name), _s.appName));
+    }
+  }
+
+  // Chat and arrivals ---------------------------------------------------------
+
+  void _onMessage(FamilyMessage message) {
+    if (!mounted || message.kind == MessageKind.sos) return;
+    final text = switch (message.kind) {
+      MessageKind.system => _s.system(message),
+      MessageKind.ask => _s.whereAreYou,
+      MessageKind.location => _s.theirLocation,
+      _ => _s.quick(message.text ?? ''),
+    };
+    if (text.isEmpty) return;
+    final system = message.kind == MessageKind.system;
+    final ask = message.kind == MessageKind.ask;
+    final reading = _alerts.inFront && _tab == _chatTab;
+    // A question waits for an answer, so it always comes through.
+    if ((_settings.chatAlerts && !reading) || ask) {
+      unawaited(
+        _alerts.show(
+          AlertKind.chat,
+          system ? _s.appName : message.memberName,
+          text,
+        ),
+      );
+    }
+    if (ask) {
+      unawaited(_reply(message));
+    } else if (!reading && _alerts.inFront && _settings.chatAlerts) {
+      _show(
+        system ? text : '${message.memberName}: $text',
+        action: SnackBarAction(
+          label: _s.chat,
+          onPressed: () => _open(_chatTab),
+        ),
+      );
     }
   }
 
@@ -94,15 +208,18 @@ class _ShellScreenState extends State<ShellScreen>
   }
 
   Future<void> _onEvent(FamilyEvent event) async {
-    if (!mounted) return;
-    if (event.type == EventType.left || _sheetOpen || _sosOpen) {
-      _show(event.title);
+    if (!mounted || !_settings.placeAlerts) return;
+    final text = _s.event(event);
+    unawaited(_alerts.show(AlertKind.place, text, _s.appName));
+    if (!_alerts.inFront) return;
+    if (event.type == EventType.left || _sheetOpen || _sosOpen || _callOpen) {
+      _show(text);
       return;
     }
     _sheetOpen = true;
     final greet = await showArrivalSheet(context, event);
     _sheetOpen = false;
-    if (greet ?? false) await _send('الحمد لله على السلامة');
+    if (greet ?? false) await _send('#safe');
   }
 
   Future<void> _send(String text) async {
@@ -111,48 +228,62 @@ class _ShellScreenState extends State<ShellScreen>
       context,
       () => _store.repository.sendReply(text),
     );
-    if (sent) _show('وصل ردّك للعيلة');
+    if (sent) _show(_s.answerSent);
   }
 
-  void _show(String text) {
+  void _show(String text, {SnackBarAction? action}) {
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
+    ScaffoldMessenger.of(context)
+      ..clearSnackBars()
+      ..showSnackBar(SnackBar(content: Text(text), action: action));
   }
 
   @override
   Widget build(BuildContext context) {
+    final s = S.of(context);
+    final unread = StoreScope.of(context).unread;
     return Scaffold(
       body: IndexedStack(
         index: _tab,
-        children: const [
-          MapScreen(),
-          PlacesScreen(),
-          HistoryScreen(),
-          SettingsScreen(),
+        children: [
+          MapScreen(key: _mapKey),
+          ChatScreen(onShowOnMap: _showOnMap),
+          const PlacesScreen(),
+          const HistoryScreen(),
+          const AccountScreen(),
         ],
       ),
       bottomNavigationBar: NavigationBar(
         selectedIndex: _tab,
-        onDestinationSelected: (i) => setState(() => _tab = i),
-        destinations: const [
+        onDestinationSelected: _open,
+        destinations: [
           NavigationDestination(
-            icon: Icon(Icons.map_outlined),
-            selectedIcon: Icon(Icons.map_rounded),
-            label: 'الخريطة',
+            icon: const Icon(Icons.map_outlined),
+            selectedIcon: const Icon(Icons.map_rounded),
+            label: s.map,
           ),
           NavigationDestination(
-            icon: Icon(Icons.home_work_outlined),
-            selectedIcon: Icon(Icons.home_work_rounded),
-            label: 'الأماكن',
+            icon: Badge.count(
+              count: unread,
+              isLabelVisible: unread > 0,
+              child: const Icon(Icons.forum_outlined),
+            ),
+            selectedIcon: const Icon(Icons.forum_rounded),
+            label: s.chat,
           ),
           NavigationDestination(
-            icon: Icon(Icons.history_rounded),
-            label: 'السجل',
+            icon: const Icon(Icons.home_work_outlined),
+            selectedIcon: const Icon(Icons.home_work_rounded),
+            label: s.places,
           ),
           NavigationDestination(
-            icon: Icon(Icons.settings_outlined),
-            selectedIcon: Icon(Icons.settings_rounded),
-            label: 'الإعدادات',
+            icon: const Icon(Icons.history_rounded),
+            label: s.history,
+          ),
+          NavigationDestination(
+            icon: const Icon(Icons.person_outline_rounded),
+            selectedIcon: const Icon(Icons.person_rounded),
+            label: s.account,
           ),
         ],
       ),

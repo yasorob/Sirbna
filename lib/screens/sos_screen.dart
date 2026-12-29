@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../app.dart';
+import '../l10n/strings.dart';
 import '../theme.dart';
 import '../widgets/run_or_explain.dart';
 
@@ -64,13 +65,17 @@ class _SosScreenState extends State<SosScreen>
 
   @override
   Widget build(BuildContext context) {
+    final s = S.of(context);
     final open = StoreScope.of(context).mySos != null;
     return Scaffold(
       backgroundColor: SirbnaColors.danger,
       appBar: AppBar(
         backgroundColor: SirbnaColors.danger,
         foregroundColor: Colors.white,
-        title: const Text('زر النجدة', style: TextStyle(color: Colors.white)),
+        title: Text(
+          s.sosButton,
+          style: const TextStyle(color: Colors.white),
+        ),
       ),
       body: SafeArea(
         child: Padding(
@@ -85,34 +90,34 @@ class _SosScreenState extends State<SosScreen>
   }
 
   Widget _openCall(BuildContext context) {
+    final s = S.of(context);
     return Column(
       mainAxisAlignment: MainAxisAlignment.spaceEvenly,
       children: [
         const Icon(Icons.campaign_rounded, size: 110, color: Colors.white),
-        const _Message('أرسلنا نداءك للعيلة'),
-        const _Notice(
-          'يشوفه اللي التطبيق شغّال عنده، ومعه مكانك. اتصل بأحد منهم كمان.',
-        ),
+        _Message(s.sosSent),
+        _Notice(s.sosSentNote),
         FilledButton(
           style: FilledButton.styleFrom(
             backgroundColor: Colors.white,
             foregroundColor: SirbnaColors.danger,
           ),
           onPressed: _cancelling ? null : _cancel,
-          child: const Text('أنا بخير، ألغِ النداء'),
+          child: Text(s.sosCancel),
         ),
-        const _Notice('الإلغاء يوقفه عند الكل، ويوصلهم إنك بخير.'),
+        _Notice(s.sosCancelNote),
       ],
     );
   }
 
   Widget _button(BuildContext context) {
+    final s = S.of(context);
     return Column(
       mainAxisAlignment: MainAxisAlignment.spaceEvenly,
       children: [
         Semantics(
           button: true,
-          label: 'أرسل نداء نجدة للعيلة',
+          label: s.sosSend,
           onTap: _state == _SosState.sending ? null : _send,
           child: GestureDetector(
             onTapDown: (_) {
@@ -156,18 +161,14 @@ class _SosScreenState extends State<SosScreen>
         ),
         _Message(
           switch (_state) {
-            _SosState.ready => 'اضغط ثلاث ثواني',
-            _SosState.sending => 'نرسل الحين...',
-            _SosState.sent => 'أرسلنا نداءك. اتصل بأحد كمان.',
-            _SosState.failed => 'ما قدرنا نرسل. اتصل بأحد الحين.',
+            _SosState.ready => s.sosHold,
+            _SosState.sending => s.sosSending,
+            _SosState.sent => s.sosSent,
+            _SosState.failed => s.sosFailed,
           },
         ),
-        const _Notice(
-          'نسخة تجريبية: النداء يوصل بس للي التطبيق شغّال عنده. لا تعتمد عليه لحاله.',
-        ),
-        const _Notice(
-          'ما يتصل بالإسعاف ولا الشرطة. في الخطر، اتصل بالطوارئ أول.',
-        ),
+        _Notice(s.sosTrial),
+        _Notice(s.sosNotPolice),
       ],
     );
   }

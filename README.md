@@ -2,49 +2,42 @@
 
 # سربنا | Sirbna
 
-الطيور بتطير سرب، والعيلة كمان.
+كلٌّ في دربه، وسربنا واحد.
 
-سربنا تطبيق للعيلة، بيجمعكم على خريطة وحدة لتعرفوا وين كل واحد وتطمنوا عليه، بدون مكالمات "وينك؟" كل شوي.
+سربنا تطبيق للعائلة، يجمعكم على خريطة وحدة عشان تعرفون وين كل واحد وتتطمّنون عليه، بدون مكالمات «وينك؟» كل شوي. مجاني للكل.
 
-## شو رح يقدّم
+## وش فيه
 
-- مشاركة الموقع المباشر بين أفراد العيلة
-- تنبيه لما حدا يوصل أو يطلع من مكان مهم، زي البيت أو المدرسة
-- زر طوارئ بيبعت موقعك للعيلة فورًا
-- سجل للأماكن والمشاوير
-
-## ليش سربنا؟
-
-لأن الميزات اللي بتطمّن العيلة لازم تكون مجانية للكل.
-
-المشروع لسا قيد التطوير.
-
-## وين وصلنا
-
-نسخة تجريبية (0.3) على سيرفر حقيقي في Supabase:
-
-- عيلة جديدة أو انضمام برمز دعوة، بدون إيميل ولا كلمة سر
-- مواقع العيلة مباشرة، والتطبيق مفتوح أو بالخلفية
-- أماكن مشتركة بلا حد، مع رسالة وصول وخروج داخل التطبيق
-- زر «وينكم؟» وردود سريعة
-- زر النجدة
+- مواقع العائلة مباشرة، والتطبيق مفتوح أو على تطبيق ثاني
+- محادثة للعائلة: ردود، وتفاعلات، وإرسال المكان، ومن شاف الرسالة
+- مكالمات صوتية من جوال لجوال، واتصال عادي أو واتساب بضغطة
+- زر «وينكم؟» وردود جاهزة
+- أماكن بلا حد، لكل مكان رمزه ولونه وتنبيهاته
+- زر النجدة، مع إلغاء
 - سجل آخر 30 يوم
-- وقف المشاركة ساعة
+- رمز رجوع: ترجع لعائلتك بنفس اسمك وسجلك لو حذفت التطبيق أو غيّرت جوالك
+- مشرف للعائلة، ووقف المشاركة متى ما تبي
+- عربي وإنجليزي، ونهاري وليلي
 
-لسا ناقص: الإشعارات والتطبيق مسكّر. لحد ما تجهز، النداءات بتوصل بس للي التطبيق شغّال عنده.
+النسخة الحالية 0.4 تجريبية. الناقص: الإشعارات والتطبيق مسكّر. لين تجهز، التنبيهات توصل بس للي التطبيق شغّال عنده.
 
-السيرفر وقوانين الخصوصية بمجلد `supabase`.
+السيرفر وقوانين الخصوصية في مجلد `supabase`.
 
-## كيف تشغّله
+</div>
+
+## Building
+
+Every push builds the Android app and a web version with GitHub Actions. To run it yourself:
 
 ```bash
-flutter create --org com.sirbna --project-name sirbna --platforms android .
+flutter create --org com.sirbna --project-name sirbna --platforms android,web .
+python3 tool/prepare_android.py
 flutter pub get
 flutter run
 ```
 
-كل رفعة على GitHub بتبني ملف APK من تبويب Actions.
+Every word the app shows is in `lib/l10n/strings.dart`, in Arabic and English.
 
-الخط Alexandria برخصة OFL، والخرائط من OpenFreeMap وOpenMapTiles وبيانات OpenStreetMap.
+Calls connect phone to phone with public STUN servers. Some mobile networks block that. To support them, add a TURN server to `private.settings` in the database. The app picks it up without a new version.
 
-</div>
+The Alexandria font is under the OFL license. Maps are from OpenFreeMap and OpenMapTiles, with OpenStreetMap data. The sounds were made for this app.

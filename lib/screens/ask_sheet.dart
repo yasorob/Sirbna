@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 
 import '../app.dart';
+import '../brand/looks.dart';
 import '../data/models.dart';
+import '../l10n/strings.dart';
 import '../theme.dart';
 import '../widgets/member_pin.dart';
 
@@ -18,6 +20,7 @@ class _AskSheet extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final store = StoreScope.of(context);
+    final s = S.of(context);
     final text = Theme.of(context).textTheme;
     return SafeArea(
       child: Padding(
@@ -26,23 +29,23 @@ class _AskSheet extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text('سألنا العيلة: وينكم؟', style: text.titleLarge),
+            Text(s.asked, style: text.titleLarge),
             Text(
-              'طلع لهم سؤالك، ويختارون الرد بضغطة. الردود تظهر هنا أول ما توصل.',
-              style: text.bodyMedium?.copyWith(color: SirbnaColors.slate),
+              s.askedNote,
+              style: text.bodyMedium?.copyWith(color: context.palette.muted),
             ),
             const SizedBox(height: 12),
             for (final (i, member) in store.members.indexed)
               if (!member.isMe)
                 _Answer(
                   member: member,
-                  color: memberColor(i),
+                  color: lookColor(member.color, i),
                   reply: store.replies[member.id]?.text,
                 ),
             const SizedBox(height: 14),
             FilledButton(
               onPressed: () => Navigator.pop(context),
-              child: const Text('تمام'),
+              child: Text(s.ok),
             ),
           ],
         ),
@@ -64,6 +67,8 @@ class _Answer extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final s = S.of(context);
+    final palette = context.palette;
     final text = Theme.of(context).textTheme;
     final answered = reply != null;
     return Padding(
@@ -77,13 +82,13 @@ class _Answer extends StatelessWidget {
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
               decoration: BoxDecoration(
-                color: answered ? SirbnaColors.tealDark : SirbnaColors.mist,
+                color: answered ? palette.accent : palette.card,
                 borderRadius: BorderRadius.circular(14),
               ),
               child: Text(
-                reply ?? 'ننتظر الرد...',
+                answered ? s.quick(reply!) : s.waiting,
                 style: text.bodyMedium?.copyWith(
-                  color: answered ? Colors.white : SirbnaColors.slate,
+                  color: answered ? palette.onAccent : palette.muted,
                   fontWeight: answered ? FontWeight.w600 : FontWeight.w400,
                 ),
               ),

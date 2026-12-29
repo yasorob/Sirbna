@@ -2,8 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 
+import '../brand/looks.dart';
 import '../data/family_store.dart';
 import '../data/models.dart';
+import '../l10n/strings.dart';
 import '../theme.dart';
 import 'member_pin.dart';
 
@@ -13,16 +15,18 @@ import 'member_pin.dart';
 /// are that close share one pin with both names. So do pins that would cover
 /// each other, until the map is zoomed in.
 class MemberLayer extends StatelessWidget {
-  const MemberLayer({super.key, required this.store});
+  const MemberLayer({super.key, required this.store, this.onTap});
 
   /// In meters.
   static const sameSpot = 40.0;
   static const _distance = Distance();
 
   final FamilyStore store;
+  final ValueChanged<List<Member>>? onTap;
 
   @override
   Widget build(BuildContext context) {
+    final s = S.of(context);
     final camera = MapCamera.of(context);
     final groups = <_Group>[];
     for (final (i, member) in store.members.indexed) {
@@ -37,7 +41,7 @@ class MemberLayer extends StatelessWidget {
             _distance.as(LengthUnit.Meter, g.position, position) < sameSpot;
       }).firstOrNull;
       if (near == null) {
-        groups.add(_Group(position, spot, memberColor(i), [member]));
+        groups.add(_Group(position, spot, lookColor(member.color, i), [member]));
       } else {
         near.members.add(member);
       }
@@ -49,12 +53,21 @@ class MemberLayer extends StatelessWidget {
             point: group.center(store),
             width: MemberPin.width,
             height: MemberPin.height,
-            child: IgnorePointer(
+            child: GestureDetector(
+              onTap: onTap == null ? null : () => onTap!(group.members),
               child: MemberPin(
                 mark: group.members.length == 1
-                    ? group.members.single.initials
-                    : '${group.members.length}',
-                label: group.label,
+                    ? PersonMark(
+                        avatar: group.members.single.avatar,
+                        initials: group.members.single.initials,
+                        size: 20,
+                      )
+                    : PersonMark(
+                        avatar: null,
+                        initials: '${group.members.length}',
+                        size: 20,
+                      ),
+                label: group.label(s),
                 color: group.members.length == 1
                     ? group.color
                     : SirbnaColors.tealDark,
@@ -85,15 +98,13 @@ class _Group {
     return LatLng(lat / members.length, lng / members.length);
   }
 
-  String get label {
-    if (members.length == 1) {
-      return members.single.isMe ? 'أنا' : members.single.name;
-    }
+  String label(S s) {
     final names = [
       for (final m in members)
-        if (m.isMe) 'أنا' else m.name,
+        if (m.isMe) s.me else m.name,
     ];
-    if (names.length == 2) return '${names[0]} و${names[1]}';
-    return '${names[0]} و${names[1]} +${names.length - 2}';
+    if (names.length == 1) return names.single;
+    final first = s.and(names[0], names[1]);
+    return names.length == 2 ? first : '$first +${names.length - 2}';
   }
 }

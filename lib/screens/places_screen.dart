@@ -1,98 +1,97 @@
 import 'package:flutter/material.dart';
+import 'package:latlong2/latlong.dart';
 
 import '../app.dart';
+import '../brand/looks.dart';
 import '../data/family_store.dart';
 import '../data/models.dart';
+import '../l10n/strings.dart';
 import '../theme.dart';
+import '../widgets/base_map.dart';
 import '../widgets/brand_header.dart';
-import '../widgets/place_icon.dart';
 import '../widgets/run_or_explain.dart';
-import 'add_place_screen.dart';
+import 'place_editor.dart';
 
 class PlacesScreen extends StatelessWidget {
   const PlacesScreen({super.key});
 
-  Future<void> _confirmRemove(
-    BuildContext context,
-    FamilyStore store,
-    Place place,
-  ) async {
-    final remove = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text('تحذف «${place.name}»؟'),
-        content: const Text('بتوقف تنبيهات الوصول والخروج لهالمكان.'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: const Text('إلغاء'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: const Text('حذف'),
-          ),
-        ],
-      ),
-    );
-    if (!(remove ?? false) || !context.mounted) return;
-    await runOrExplain(
+  void _edit(BuildContext context, Place place) => Navigator.of(context).push(
+        MaterialPageRoute<void>(builder: (_) => PlaceEditor(place: place)),
+      );
+
+  void _add(BuildContext context, FamilyStore store, [String? icon, String? name]) {
+    final LatLng center =
+        store.myPosition ?? store.me?.position ?? defaultCenter;
+    _edit(
       context,
-      () => store.repository.removePlace(place.id),
+      Place(id: '', name: name ?? '', center: center, icon: icon),
     );
   }
 
-  String _whoIsThere(FamilyStore store, Place place) {
+  String _line(S s, FamilyStore store, Place place) {
     final names = [
       for (final m in store.members)
         if (store.placeOf(m)?.id == place.id) m.name,
     ];
-    if (names.isEmpty) {
-      return place.alerts ? 'ما في أحد هنا الحين' : 'بدون تنبيه';
-    }
-    return 'هنا الحين: ${names.join('، ')}';
+    if (names.isNotEmpty) return s.hereNow(names.join(s.en ? ', ' : '، '));
+    return place.alerts ? s.alertOn(place.alertOn) : s.noAlert;
   }
 
   @override
   Widget build(BuildContext context) {
     final store = StoreScope.of(context);
+    final s = S.of(context);
+    final palette = context.palette;
     final text = Theme.of(context).textTheme;
     return Column(
       children: [
-        const BrandHeader(
-          title: 'الأماكن',
-          subtitle: 'نبلّغكم لما أحد يوصل أو يطلع.',
-        ),
+        BrandHeader(title: s.places, subtitle: s.placesNote),
         Expanded(
-          child: store.places.isEmpty
-              ? Center(
-                  child: Padding(
-                    padding: const EdgeInsets.all(36),
-                    child: Text(
-                      'ابدؤوا بالبيت: أول ما يوصله أحد، يوصلكم خبر.',
-                      textAlign: TextAlign.center,
-                      style: text.bodyLarge
-                          ?.copyWith(color: SirbnaColors.slate),
-                    ),
-                  ),
-                )
-              : ListView(
-                  padding: const EdgeInsets.fromLTRB(16, 18, 16, 8),
+          child: ListView(
+            padding: const EdgeInsets.fromLTRB(16, 18, 16, 8),
+            children: [
+              if (store.places.isEmpty) ...[
+                const SizedBox(height: 20),
+                Text(
+                  s.placesEmpty,
+                  textAlign: TextAlign.center,
+                  style: text.bodyLarge?.copyWith(color: palette.muted),
+                ),
+                const SizedBox(height: 20),
+                Wrap(
+                  alignment: WrapAlignment.center,
+                  spacing: 10,
+                  runSpacing: 10,
                   children: [
-                    for (final place in store.places)
-                      Container(
-                        margin: const EdgeInsets.only(bottom: 10),
+                    for (final (icon, name) in s.placeIdeas)
+                      ActionChip(
+                        avatar: Icon(placeIcons[icon], color: palette.accent),
+                        label: Text(name),
+                        backgroundColor: palette.soft,
+                        side: BorderSide.none,
+                        onPressed: () => _add(context, store, icon, name),
+                      ),
+                  ],
+                ),
+              ],
+              for (final place in store.places)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 10),
+                  child: Material(
+                    color: palette.card,
+                    borderRadius: BorderRadius.circular(20),
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(20),
+                      onTap: () => _edit(context, place),
+                      child: Padding(
                         padding: const EdgeInsets.all(14),
-                        decoration: BoxDecoration(
-                          color: SirbnaColors.mist,
-                          borderRadius: BorderRadius.circular(20),
-                        ),
                         child: Row(
                           children: [
                             CircleAvatar(
-                              radius: 23,
-                              backgroundColor: SirbnaColors.breeze,
-                              foregroundColor: SirbnaColors.tealDark,
-                              child: Icon(placeIcon(place.name)),
+                              radius: 24,
+                              backgroundColor: lookColor(place.color, 0),
+                              foregroundColor: Colors.white,
+                              child: Icon(placeIcon(place)),
                             ),
                             const SizedBox(width: 12),
                             Expanded(
@@ -101,45 +100,38 @@ class PlacesScreen extends StatelessWidget {
                                 children: [
                                   Text(place.name, style: text.titleMedium),
                                   Text(
-                                    _whoIsThere(store, place),
+                                    _line(s, store, place),
                                     style: text.bodySmall,
                                   ),
                                 ],
                               ),
                             ),
-                            IconButton(
-                              tooltip: 'حذف ${place.name}',
-                              color: SirbnaColors.slate,
-                              icon: const Icon(Icons.delete_outline_rounded),
-                              onPressed: () =>
-                                  _confirmRemove(context, store, place),
-                            ),
                             Semantics(
-                              label: 'تنبيهات ${place.name}',
+                              label: s.alertsFor(place.name),
                               child: Switch(
                                 value: place.alerts,
-                                activeTrackColor: SirbnaColors.tealDark,
                                 onChanged: (on) => runOrExplain(
                                   context,
                                   () => store.repository
-                                      .setPlaceAlerts(place.id, on),
+                                      .savePlace(place.withAlerts(on)),
                                 ),
                               ),
                             ),
                           ],
                         ),
                       ),
-                  ],
+                    ),
+                  ),
                 ),
+            ],
+          ),
         ),
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 14),
           child: FilledButton.icon(
-            onPressed: () => Navigator.of(context).push(
-              MaterialPageRoute<void>(builder: (_) => const AddPlaceScreen()),
-            ),
+            onPressed: () => _add(context, store),
             icon: const Icon(Icons.add_location_alt_rounded),
-            label: const Text('أضف مكان'),
+            label: Text(s.addPlace),
           ),
         ),
       ],

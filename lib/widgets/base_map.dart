@@ -9,16 +9,13 @@ import '../theme.dart';
 /// Riyadh, until the phone knows where it is.
 const defaultCenter = LatLng(24.7136, 46.6753);
 
-/// Behind the map while it loads. The same color as the map's land.
-const mapBackground = Color(0xFFEDF5F4);
-
 const maxMapZoom = 19.0;
 
 /// The streets, in the brand's colors.
 ///
 /// The map data comes from OpenFreeMap: free, without a key or a limit. It is
-/// drawn on the phone from assets/map_style.json, so it stays sharp on every
-/// screen and at every zoom. If it can't be loaded, OpenStreetMap's pictures
+/// drawn on the phone from assets/map_style.json (or its night version), so it
+/// stays sharp on every screen and at every zoom. If it can't be loaded, OpenStreetMap's pictures
 /// take its place.
 class BrandTiles extends StatefulWidget {
   const BrandTiles({super.key});
@@ -27,11 +24,14 @@ class BrandTiles extends StatefulWidget {
   @visibleForTesting
   static bool hidden = false;
 
-  static Future<vt.Style>? _style;
+  /// One day and one night style for all maps, kept until the app closes.
+  static final _styles = <Brightness, Future<vt.Style>>{};
 
-  /// One style for all maps, kept until the app closes.
-  static Future<vt.Style> _load() => _style ??= const vt.StyleReader(
-        uri: 'asset://assets/map_style.json',
+  static Future<vt.Style> _load(Brightness time) =>
+      _styles[time] ??= vt.StyleReader(
+        uri: time == Brightness.dark
+            ? 'asset://assets/map_style_dark.json'
+            : 'asset://assets/map_style.json',
       ).read();
 
   @override
@@ -40,20 +40,24 @@ class BrandTiles extends StatefulWidget {
 
 class _BrandTilesState extends State<BrandTiles> {
   vt.Style? _style;
+  Brightness? _time;
   bool _failed = false;
 
   @override
-  void initState() {
-    super.initState();
-    if (!BrandTiles.hidden) _read();
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final time = Theme.of(context).brightness;
+    if (BrandTiles.hidden || time == _time) return;
+    _time = time;
+    _read(time);
   }
 
-  Future<void> _read() async {
+  Future<void> _read(Brightness time) async {
     try {
-      final style = await BrandTiles._load();
-      if (mounted) setState(() => _style = style);
+      final style = await BrandTiles._load(time);
+      if (mounted && time == _time) setState(() => _style = style);
     } on Object {
-      BrandTiles._style = null; // The next map tries again.
+      BrandTiles._styles.remove(time)?.ignore(); // The next map tries again.
       if (mounted) setState(() => _failed = true);
     }
   }
@@ -63,6 +67,7 @@ class _BrandTilesState extends State<BrandTiles> {
     final style = _style;
     if (style != null) {
       return vt.VectorTileLayer(
+        key: ValueKey(style),
         theme: style.theme,
         tileProviders: style.providers,
       );
@@ -87,15 +92,15 @@ class MapCredit extends StatelessWidget {
       padding: const EdgeInsets.all(6),
       child: DecoratedBox(
         decoration: BoxDecoration(
-          color: Colors.white.withValues(alpha: 0.8),
+          color: context.palette.surface.withValues(alpha: 0.8),
           borderRadius: BorderRadius.circular(8),
         ),
-        child: const Padding(
-          padding: EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
           child: Text(
             'OpenFreeMap © OpenMapTiles © OpenStreetMap',
             textDirection: TextDirection.ltr,
-            style: TextStyle(fontSize: 9.5, color: SirbnaColors.slate),
+            style: TextStyle(fontSize: 9.5, color: context.palette.muted),
           ),
         ),
       ),

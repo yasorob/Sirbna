@@ -2,21 +2,33 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:sirbna/app.dart';
+import 'package:sirbna/data/alert_player.dart';
+import 'package:sirbna/data/app_settings.dart';
+import 'package:sirbna/data/call_controller.dart';
 import 'package:sirbna/data/family_repository.dart';
 import 'package:sirbna/data/family_store.dart';
 import 'package:sirbna/data/models.dart';
+import 'package:sirbna/l10n/strings.dart';
+import 'package:sirbna/screens/account_screen.dart';
+import 'package:sirbna/screens/call_screen.dart';
+import 'package:sirbna/screens/intro_screen.dart';
 import 'package:sirbna/screens/invite_screen.dart';
 import 'package:sirbna/screens/shell_screen.dart';
 import 'package:sirbna/screens/sos_alert_screen.dart';
-import 'package:sirbna/screens/sos_screen.dart';
+import 'package:sirbna/screens/welcome_screen.dart';
 import 'package:sirbna/widgets/base_map.dart';
 import 'package:sirbna/widgets/member_pin.dart';
 
 import 'fakes.dart';
 
 void main() {
+  const s = S(false);
   late FakeRepository repository;
   late FamilyStore store;
+  late AppSettings settings;
+  late FakeAlerts alerts;
+  late FakeEngine engine;
+  late CallController calls;
 
   setUp(() {
     BrandTiles.hidden = true;
@@ -26,26 +38,42 @@ void main() {
       location: FakeLocation(),
       seenAlerts: MemorySeenAlerts(),
     );
+    settings = AppSettings()
+      ..language = 'ar'
+      ..seenIntro = true;
+    alerts = FakeAlerts();
+    engine = FakeEngine();
+    calls = CallController(repository: repository, newEngine: () => engine);
   });
 
-  Member person(String id, {bool isMe = false, LatLng? at}) => Member(
+  Member person(
+    String id, {
+    bool isMe = false,
+    bool isAdmin = false,
+    LatLng? at,
+    String? phone,
+  }) =>
+      Member(
         id: id,
         name: id,
         position: at,
         updatedAt: at == null ? null : DateTime.now(),
         isMe: isMe,
+        isAdmin: isAdmin,
+        phone: phone,
       );
 
   FamilyMessage message(
     MessageKind kind, {
+    int id = 1,
     String? text,
     bool isMine = false,
   }) =>
       FamilyMessage(
-        id: 1,
+        id: id,
         kind: kind,
-        memberId: 'سارة',
-        memberName: 'سارة',
+        memberId: isMine ? 'نورة' : 'سارة',
+        memberName: isMine ? 'نورة' : 'سارة',
         at: DateTime.now(),
         text: text,
         isMine: isMine,
@@ -62,9 +90,25 @@ void main() {
     tester.view.physicalSize = const Size(1080, 2200);
     tester.view.devicePixelRatio = 2.75;
     addTearDown(tester.view.reset);
-    if (inFamily) await repository.createFamily('عيلتنا', 'نورة');
+    if (inFamily) await repository.createFamily('عائلتنا', 'نورة');
     await store.load();
-    await tester.pumpWidget(SirbnaApp(store: store));
+    await tester.pumpWidget(
+      SirbnaApp(
+        store: store,
+        settings: settings,
+        calls: calls,
+        alerts: alerts,
+      ),
+    );
+    await settle(tester);
+  }
+
+  Future<void> addFamily(WidgetTester tester, {bool admin = false}) async {
+    repository.members.add([
+      person('نورة', isMe: true, isAdmin: admin),
+      person('سارة', phone: '0500000000'),
+    ]);
+    repository.chat.add([]);
     await settle(tester);
   }
 
@@ -72,18 +116,35 @@ void main() {
   Future<void> close(WidgetTester tester) async {
     await tester.pumpWidget(const SizedBox());
     store.dispose();
+    calls.dispose();
     await tester.pump(const Duration(minutes: 1));
   }
 
+  testWidgets('the first time starts with an introduction', (tester) async {
+    settings.seenIntro = false;
+    await open(tester, inFamily: false);
+    expect(find.byType(IntroScreen), findsOneWidget);
+    await tester.tap(find.text(s.next));
+    await settle(tester);
+    await tester.tap(find.text(s.next));
+    await settle(tester);
+    await tester.tap(find.text(s.start));
+    await settle(tester);
+    expect(find.byType(WelcomeScreen), findsOneWidget);
+    await close(tester);
+  });
+
   testWidgets('a new family needs both names, then opens', (tester) async {
     await open(tester, inFamily: false);
-    await tester.tap(find.text('ابدأ السرب'));
+    await tester.ensureVisible(find.text(s.startFlock));
+    await tester.tap(find.text(s.startFlock));
     await tester.pump();
-    expect(find.text('اكتب اسمك واسم العيلة'), findsOneWidget);
+    expect(find.text(s.needNames), findsOneWidget);
 
     await tester.enterText(find.byType(TextField).first, 'نورة');
-    await tester.enterText(find.byType(TextField).last, 'عيلتنا');
-    await tester.tap(find.text('ابدأ السرب'));
+    await tester.enterText(find.byType(TextField).last, 'عائلتنا');
+    await tester.ensureVisible(find.text(s.startFlock));
+    await tester.tap(find.text(s.startFlock));
     await settle(tester);
     expect(find.byType(ShellScreen), findsOneWidget);
     await close(tester);
@@ -91,18 +152,30 @@ void main() {
 
   testWidgets('a wrong invite code is explained', (tester) async {
     await open(tester, inFamily: false);
-    await tester.tap(find.text('عندي رمز'));
+    await tester.tap(find.text(s.haveInvite));
     await tester.pump();
     await tester.enterText(find.byType(TextField).first, 'سارة');
     await tester.enterText(find.byType(TextField).last, 'NOPE');
     repository.error = FamilyError.badCode;
-    await tester.tap(find.text('انضم للسرب'));
+    await tester.ensureVisible(find.text(s.joinFlock));
+    await tester.tap(find.text(s.joinFlock));
     await tester.pump();
     await tester.pump();
-    expect(
-      find.text(const FamilyException(FamilyError.badCode).message),
-      findsOneWidget,
-    );
+    expect(find.text(s.error(FamilyError.badCode)), findsOneWidget);
+    await close(tester);
+  });
+
+  testWidgets('a return code is all it takes to come back', (tester) async {
+    await open(tester, inFamily: false);
+    await tester.tap(find.text(s.comingBack));
+    await tester.pump();
+    expect(find.byType(TextField), findsOneWidget);
+    await tester.enterText(find.byType(TextField), '1234 abcd');
+    await tester.ensureVisible(find.text(s.returnToFlock));
+    await tester.tap(find.text(s.returnToFlock));
+    await settle(tester);
+    expect(repository.rejoinedWith, '1234 abcd');
+    expect(find.byType(ShellScreen), findsOneWidget);
     await close(tester);
   });
 
@@ -110,10 +183,10 @@ void main() {
     await open(tester);
     repository.members.add([person('نورة', isMe: true)]);
     await settle(tester);
-    await tester.tap(find.text('ادعُ العيلة'));
+    await tester.tap(find.text(s.inviteFamily));
     await settle(tester);
     expect(find.byType(InviteScreen), findsOneWidget);
-    expect(find.text('AB12CD34EF'), findsOneWidget);
+    expect(find.text('AB12 CD34 EF'), findsOneWidget);
     await close(tester);
   });
 
@@ -136,28 +209,58 @@ void main() {
 
   testWidgets('asking shows each reply as it comes', (tester) async {
     await open(tester);
-    repository.members.add([
-      person('نورة', isMe: true),
-      person('سارة'),
-    ]);
+    await addFamily(tester);
+    await tester.tap(find.text(s.whereAreYou));
     await settle(tester);
-    await tester.tap(find.text('وينكم؟'));
+    expect(find.text(s.waiting), findsOneWidget);
+    repository.chat.add([message(MessageKind.reply, text: '#work')]);
     await settle(tester);
-    expect(find.text('ننتظر الرد...'), findsOneWidget);
-    repository.messages.add(message(MessageKind.reply, text: 'بالدوام'));
-    await settle(tester);
-    expect(find.text('ننتظر الرد...'), findsNothing);
+    expect(find.text(s.waiting), findsNothing);
     expect(find.text('بالدوام'), findsWidgets);
     await close(tester);
   });
 
   testWidgets('answers a question from the family', (tester) async {
     await open(tester);
-    repository.messages.add(message(MessageKind.ask));
+    await addFamily(tester);
+    repository.chat.add([message(MessageKind.ask)]);
     await settle(tester);
     await tester.tap(find.text('بالبيت'));
     await settle(tester);
-    expect(repository.replies, ['بالبيت']);
+    expect(repository.replies, ['#home']);
+    await close(tester);
+  });
+
+  testWidgets('writes and reacts in the chat', (tester) async {
+    await open(tester);
+    await addFamily(tester);
+    await tester.tap(find.text(s.chat));
+    await settle(tester);
+    expect(find.text(s.chatEmpty), findsOneWidget);
+    await tester.enterText(find.byType(TextField), 'السلام عليكم');
+    await tester.tap(find.byIcon(Icons.send_rounded));
+    await settle(tester);
+    expect(repository.written, ['السلام عليكم']);
+
+    repository.chat.add([message(MessageKind.text, id: 5, text: 'وعليكم السلام')]);
+    await settle(tester);
+    expect(repository.read, [5]);
+    await tester.longPress(find.text('وعليكم السلام'));
+    await settle(tester);
+    await tester.tap(find.text('❤️'));
+    await settle(tester);
+    expect(repository.reacted, [(5, '❤️')]);
+    await close(tester);
+  });
+
+  testWidgets('a message shows a badge until the chat opens', (tester) async {
+    await open(tester);
+    await addFamily(tester);
+    repository.chat.add([message(MessageKind.text, id: 5, text: 'وينك؟')]);
+    await settle(tester);
+    expect(find.text('سارة: وينك؟'), findsOneWidget);
+    expect(alerts.shown.single.$1, AlertKind.chat);
+    expect(find.widgetWithText(Badge, '1'), findsOneWidget);
     await close(tester);
   });
 
@@ -168,6 +271,7 @@ void main() {
     repository.events.add([
       FamilyEvent(
         id: 1,
+        memberId: 'سارة',
         memberName: 'سارة',
         placeName: 'البيت',
         type: EventType.arrived,
@@ -177,19 +281,20 @@ void main() {
     await settle(tester);
     await tester.tap(find.text('الحمد لله على السلامة'));
     await settle(tester);
-    expect(repository.replies, ['الحمد لله على السلامة']);
+    expect(repository.replies, ['#safe']);
     await close(tester);
   });
 
   testWidgets('a closed call for help does not come back', (tester) async {
     await open(tester);
     final call = message(MessageKind.sos);
-    repository.calls.add([call]);
+    repository.sosCalls.add([call]);
     await settle(tester);
-    expect(find.text('نداء نجدة من سارة'), findsOneWidget);
-    await tester.tap(find.text('شفته، سكّر التنبيه'));
+    expect(find.text(s.sosFrom('سارة')), findsOneWidget);
+    expect(alerts.shown.single.$1, AlertKind.sos);
+    await tester.tap(find.text(s.sosSeen));
     await settle(tester);
-    repository.calls.add([call]);
+    repository.sosCalls.add([call]);
     await settle(tester);
     expect(find.byType(SosAlertScreen), findsNothing);
     await close(tester);
@@ -197,20 +302,20 @@ void main() {
 
   testWidgets('a cancelled call for help turns calm', (tester) async {
     await open(tester);
-    repository.calls.add([message(MessageKind.sos)]);
+    repository.sosCalls.add([message(MessageKind.sos)]);
     await settle(tester);
-    repository.calls.add([]);
+    repository.sosCalls.add([]);
     await settle(tester);
-    expect(find.text('نداء نجدة من سارة'), findsNothing);
-    expect(find.text('انتهى نداء سارة'), findsOneWidget);
+    expect(find.text(s.sosFrom('سارة')), findsNothing);
+    expect(find.text(s.sosOver('سارة')), findsOneWidget);
     await close(tester);
   });
 
   testWidgets('the emergency button needs a three second hold', (tester) async {
     await open(tester);
-    await tester.pumpWidget(
-      StoreScope(store: store, child: const MaterialApp(home: SosScreen())),
-    );
+    await addFamily(tester);
+    await tester.tap(find.byIcon(Icons.sos));
+    await settle(tester);
     final button = tester.getCenter(find.byIcon(Icons.sos));
     final short = await tester.startGesture(button);
     await tester.pump(const Duration(milliseconds: 200));
@@ -226,9 +331,94 @@ void main() {
     expect(repository.sos, hasLength(1));
     await long.up();
 
-    repository.calls.add([message(MessageKind.sos, isMine: true)]);
+    repository.sosCalls.add([message(MessageKind.sos, isMine: true)]);
     await settle(tester);
-    expect(find.text('أنا بخير، ألغِ النداء'), findsOneWidget);
+    expect(find.text(s.sosCancel), findsOneWidget);
+    await close(tester);
+  });
+
+  testWidgets('a call rings, connects and ends', (tester) async {
+    await open(tester);
+    await addFamily(tester);
+    repository.calls.add([
+      CallInfo(
+        id: 'c',
+        callerId: 'سارة',
+        calleeId: 'نورة',
+        status: CallStatus.ringing,
+        at: DateTime.now(),
+        isIncoming: true,
+        offer: 'offer',
+      ),
+    ]);
+    await settle(tester);
+    expect(find.byType(CallScreen), findsOneWidget);
+    expect(alerts.ringing, isTrue);
+    await tester.tap(find.byIcon(Icons.call_rounded));
+    await settle(tester);
+    expect(alerts.ringing, isFalse);
+    engine.emit(EngineState.connected);
+    await settle(tester);
+    expect(find.textContaining('00:0'), findsOneWidget);
+    await tester.tap(find.byIcon(Icons.call_end_rounded));
+    await settle(tester);
+    expect(find.text(s.callEnded), findsOneWidget);
+    await tester.tap(find.text(s.ok));
+    await settle(tester);
+    expect(find.byType(CallScreen), findsNothing);
+    expect(find.byType(ShellScreen), findsOneWidget);
+    await close(tester);
+  });
+
+  testWidgets('only an admin sees how to remove someone', (tester) async {
+    await open(tester);
+    await addFamily(tester);
+    await tester.tap(find.text('سارة'));
+    await settle(tester);
+    expect(find.text(s.makeReturnCode), findsOneWidget);
+    expect(find.text(s.removeFromFamily), findsNothing);
+    await addFamily(tester, admin: true);
+    expect(find.text(s.removeFromFamily), findsOneWidget);
+    await close(tester);
+  });
+
+  testWidgets('a place is saved with its icon and color', (tester) async {
+    await open(tester);
+    await addFamily(tester);
+    await tester.tap(find.text(s.places));
+    await settle(tester);
+    await tester.tap(find.widgetWithText(ActionChip, 'المدرسة'));
+    await settle(tester);
+    await tester.tap(find.text(s.savePlace));
+    await settle(tester);
+    expect(repository.saved.single.name, 'المدرسة');
+    expect(repository.saved.single.icon, 'school');
+    await close(tester);
+  });
+
+  testWidgets('language and night mode change right away', (tester) async {
+    await open(tester);
+    await addFamily(tester);
+    await tester.tap(find.text(s.account));
+    await settle(tester);
+    final list = find.descendant(
+      of: find.byType(AccountScreen),
+      matching: find.byType(Scrollable),
+    );
+    await tester.scrollUntilVisible(
+      find.text('English'),
+      200,
+      scrollable: list.first,
+    );
+    await settle(tester);
+    await tester.tap(find.text(s.dark));
+    await settle(tester);
+    await tester.tap(find.text('English'));
+    await settle(tester);
+    expect(find.text('Appearance'), findsOneWidget);
+    final context = tester.element(find.byType(AccountScreen));
+    expect(Theme.of(context).brightness, Brightness.dark);
+    expect(Directionality.of(context), TextDirection.ltr);
     await close(tester);
   });
 }

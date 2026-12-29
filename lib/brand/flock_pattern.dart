@@ -1,20 +1,22 @@
 import 'package:flutter/material.dart';
 
 import '../theme.dart';
+import 'bird.dart';
 
 /// The brand pattern: the bird from the pin, repeated as a flock. A rare gold
 /// bird stands for the person who has just arrived.
 class FlockPattern extends StatelessWidget {
   const FlockPattern({
     super.key,
-    this.color = const Color(0xFF1F9C93),
+    this.color,
     this.scale = 0.62,
     this.gold = false,
     this.quiet,
     this.child,
   });
 
-  final Color color;
+  /// Defaults to the pattern on the theme's header color.
+  final Color? color;
   final double scale;
 
   /// Off where text lies on top, so that it stays easy to read.
@@ -26,18 +28,17 @@ class FlockPattern extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => ClipRect(
-        child: CustomPaint(painter: _FlockPainter(color, scale, gold, quiet), child: child),
+        child: CustomPaint(
+          painter: _FlockPainter(
+            color ?? context.palette.headerBird,
+            scale,
+            gold,
+            quiet,
+          ),
+          child: child,
+        ),
       );
 }
-
-/// Drawn in a 100 x 60 box.
-Path _birdPath() => Path()
-  ..moveTo(50, 60)
-  ..cubicTo(44, 34, 26, 14, 0, 8)
-  ..cubicTo(24, 0, 42, 8, 50, 24)
-  ..cubicTo(58, 8, 76, 0, 100, 8)
-  ..cubicTo(74, 14, 56, 34, 50, 60)
-  ..close();
 
 class _FlockPainter extends CustomPainter {
   _FlockPainter(this.color, this.scale, this.withGold, this.quiet);
@@ -49,7 +50,7 @@ class _FlockPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    final bird = _birdPath();
+    final bird = birdPath();
     final plain = Paint()..color = color;
     final gold = Paint()..color = SirbnaColors.gold;
     final empty = quiet?.call(size);

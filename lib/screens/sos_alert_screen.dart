@@ -4,9 +4,10 @@ import 'package:flutter_map/flutter_map.dart';
 import '../app.dart';
 import '../brand/sirbna_logo.dart';
 import '../data/models.dart';
+import '../l10n/strings.dart';
 import '../theme.dart';
 import '../widgets/base_map.dart';
-import '../widgets/time_label.dart';
+import '../widgets/open_link.dart';
 
 /// Someone in the family pressed the emergency button. Turns calm by itself
 /// when they cancel it.
@@ -20,7 +21,8 @@ class SosAlertScreen extends StatelessWidget {
     final store = StoreScope.of(context);
     final cancelled = !store.activeSos.any((m) => m.id == message.id);
     final position = message.position;
-    final ago = agoLabel(message.at, store.now);
+    final s = S.of(context);
+    final ago = s.ago(message.at, store.now);
     final text = Theme.of(context).textTheme;
     final color = cancelled ? SirbnaColors.teal : SirbnaColors.danger;
     return Scaffold(
@@ -38,16 +40,16 @@ class SosAlertScreen extends StatelessWidget {
               ),
               Text(
                 cancelled
-                    ? 'انتهى نداء ${message.memberName}'
-                    : 'نداء نجدة من ${message.memberName}',
+                    ? s.sosOver(message.memberName)
+                    : s.sosFrom(message.memberName),
                 textAlign: TextAlign.center,
                 style: text.headlineSmall?.copyWith(color: Colors.white),
               ),
               Text(
                 cancelled
-                    ? 'النداء ما عاد شغّال. تطمّن عليهم باتصال.'
+                    ? s.sosOverNote
                     : position == null
-                        ? '$ago. المكان مو معروف.'
+                        ? '$ago. ${s.placeUnknown}'
                         : ago,
                 textAlign: TextAlign.center,
                 style: text.bodyLarge?.copyWith(color: Colors.white),
@@ -65,7 +67,7 @@ class SosAlertScreen extends StatelessWidget {
                                 initialCenter: position,
                                 initialZoom: 17,
                                 maxZoom: maxMapZoom,
-                                backgroundColor: mapBackground,
+                                backgroundColor: context.palette.map,
                               ),
                               children: [
                                 const BrandTiles(),
@@ -96,11 +98,25 @@ class SosAlertScreen extends StatelessWidget {
                       ),
               ),
               const SizedBox(height: 16),
+              if (store.memberById(message.memberId)?.phone
+                  case final phone? when !cancelled)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 10),
+                  child: FilledButton.icon(
+                    style: FilledButton.styleFrom(
+                      backgroundColor: SirbnaColors.navy,
+                      foregroundColor: Colors.white,
+                    ),
+                    onPressed: () => openLink(context, phoneLink(phone)),
+                    icon: const Icon(Icons.call_rounded),
+                    label: Text(s.phoneCall),
+                  ),
+                ),
               if (!cancelled)
                 Padding(
                   padding: const EdgeInsets.only(bottom: 12),
                   child: Text(
-                    'اتصلوا الحين. لو في خطر، اتصلوا بالطوارئ.',
+                    s.sosCallNow,
                     textAlign: TextAlign.center,
                     style: text.titleMedium?.copyWith(color: Colors.white),
                   ),
@@ -111,7 +127,7 @@ class SosAlertScreen extends StatelessWidget {
                   foregroundColor: color,
                 ),
                 onPressed: () => Navigator.pop(context),
-                child: Text(cancelled ? 'الحمد لله' : 'شفته، سكّر التنبيه'),
+                child: Text(cancelled ? s.thankGod : s.sosSeen),
               ),
             ],
           ),

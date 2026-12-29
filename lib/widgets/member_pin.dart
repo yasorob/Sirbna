@@ -1,20 +1,11 @@
 import 'package:flutter/material.dart';
 
+import '../brand/looks.dart';
 import '../brand/sirbna_logo.dart';
 import '../data/models.dart';
 import '../theme.dart';
 
-const _memberColors = [
-  SirbnaColors.teal,
-  SirbnaColors.navy,
-  Color(0xFF7A3E8E),
-  Color(0xFFB4462F),
-  Color(0xFF2F62B5),
-];
-
-Color memberColor(int index) => _memberColors[index % _memberColors.length];
-
-/// The brand pin with a letter or a number in it, and a name under its tip.
+/// The brand pin with a person's mark or a number in it, and a name under its tip.
 ///
 /// The tip is at the exact center of the box, so a marker centered on a
 /// location points right at it.
@@ -30,7 +21,8 @@ class MemberPin extends StatelessWidget {
   static const height = 164.0;
   static const _pinHeight = 78.0;
 
-  final String mark;
+  /// What sits in the pin's head.
+  final Widget mark;
   final String label;
   final Color color;
 
@@ -59,15 +51,7 @@ class MemberPin extends StatelessWidget {
                 ),
                 Positioned(
                   top: 10,
-                  child: Text(
-                    mark,
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 20,
-                      fontWeight: FontWeight.w700,
-                      height: 1.5,
-                    ),
-                  ),
+                  child: mark,
                 ),
               ],
             ),
@@ -79,7 +63,7 @@ class MemberPin extends StatelessWidget {
             constraints: const BoxConstraints(maxWidth: width),
             padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 2),
             decoration: BoxDecoration(
-              color: Colors.white,
+              color: context.palette.surface,
               borderRadius: BorderRadius.circular(12),
               boxShadow: const [
                 BoxShadow(color: Color(0x2612304A), blurRadius: 8),
@@ -115,21 +99,27 @@ class _GroundDot extends StatelessWidget {
       );
 }
 
-/// The round letter used in lists.
+/// A person in a circle, for lists and chat.
 class MemberAvatar extends StatelessWidget {
-  const MemberAvatar({super.key, required this.member, required this.color});
+  const MemberAvatar({
+    super.key,
+    required this.member,
+    required this.color,
+    this.radius = 22,
+  });
 
   final Member member;
   final Color color;
+  final double radius;
 
   @override
   Widget build(BuildContext context) => CircleAvatar(
-        radius: 22,
+        radius: radius,
         backgroundColor: color,
-        foregroundColor: Colors.white,
-        child: Text(
-          member.initials,
-          style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+        child: PersonMark(
+          avatar: member.avatar,
+          initials: member.initials,
+          size: radius * 0.72,
         ),
       );
 }

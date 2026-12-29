@@ -36,6 +36,7 @@ jobs:
       # Adds the standard platform files. Files already in the repo are kept.
       - name: Generate platform files
         run: flutter create --org com.sirbna --project-name sirbna --platforms android,web .
+      - run: python3 tool/prepare_android.py
       - run: flutter pub get
       - run: flutter analyze --no-fatal-infos
       - run: flutter test --exclude-tags screens

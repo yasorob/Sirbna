@@ -1,7 +1,7 @@
 name: sirbna
 description: Sirbna is a free family location app.
 publish_to: none
-version: 0.3.0+3
+version: 0.4.0+4
 
 environment:
   sdk: '>=3.9.0 <4.0.0'
@@ -12,13 +12,18 @@ dependencies:
     sdk: flutter
   flutter_localizations:
     sdk: flutter
+  audioplayers: ^6.5.0
   battery_plus: ^7.0.0
+  flutter_local_notifications: ^23.0.0
   flutter_map: ^8.2.0
   flutter_map_vector_tiles: ^2.12.0
+  flutter_webrtc: ^1.4.0
   geolocator: ^14.0.0
   latlong2: ^0.9.1
   shared_preferences: ^2.5.0
   supabase_flutter: ^2.18.0
+  url_launcher: ^6.3.0
+  wakelock_plus: ^1.3.0
 
 dev_dependencies:
   flutter_test:
@@ -30,6 +35,8 @@ flutter:
   assets:
     - assets/fonts/OFL.txt
     - assets/map_style.json
+    - assets/map_style_dark.json
+    - assets/sounds/
   fonts:
     - family: Alexandria
       fonts:

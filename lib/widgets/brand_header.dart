@@ -10,11 +10,13 @@ class BrandHeader extends StatelessWidget {
     required this.title,
     this.subtitle,
     this.canGoBack = false,
+    this.trailing,
   });
 
   final String title;
   final String? subtitle;
   final bool canGoBack;
+  final Widget? trailing;
 
   @override
   Widget build(BuildContext context) {
@@ -23,7 +25,7 @@ class BrandHeader extends StatelessWidget {
     return ClipRRect(
       borderRadius: const BorderRadius.vertical(bottom: Radius.circular(28)),
       child: ColoredBox(
-        color: SirbnaColors.teal,
+        color: context.palette.header,
         child: FlockPattern(
           child: SafeArea(
             bottom: false,
@@ -35,9 +37,19 @@ class BrandHeader extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     if (canGoBack) const BackButton(color: Colors.white),
-                    Text(
-                      title,
-                      style: text.headlineSmall?.copyWith(color: Colors.white),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            title,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: text.headlineSmall
+                                ?.copyWith(color: Colors.white),
+                          ),
+                        ),
+                        ?trailing,
+                      ],
                     ),
                     if (subtitle != null)
                       Text(
