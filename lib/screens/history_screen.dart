@@ -1,12 +1,14 @@
 import 'package:flutter/material.dart';
 
 import '../app.dart';
+import '../brand/flight.dart';
 import '../brand/looks.dart';
 import '../data/family_store.dart';
 import '../data/models.dart';
 import '../l10n/strings.dart';
 import '../theme.dart';
 import '../widgets/brand_header.dart';
+import '../widgets/layout.dart';
 import '../widgets/member_pin.dart';
 
 class HistoryScreen extends StatefulWidget {
@@ -65,17 +67,8 @@ class _HistoryScreenState extends State<HistoryScreen> {
           ),
         Expanded(
           child: events.isEmpty
-              ? Center(
-                  child: Padding(
-                    padding: const EdgeInsets.all(36),
-                    child: Text(
-                      s.historyEmpty,
-                      textAlign: TextAlign.center,
-                      style: text.bodyLarge?.copyWith(color: palette.muted),
-                    ),
-                  ),
-                )
-              : ListView.builder(
+              ? EmptyFlight(text: s.historyEmpty)
+              : Narrow(child: ListView.builder(
                   padding: const EdgeInsets.fromLTRB(18, 8, 18, 24),
                   itemCount: events.length + 1,
                   itemBuilder: (context, i) {
@@ -109,7 +102,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
                       ],
                     );
                   },
-                ),
+                )),
         ),
       ],
     );
@@ -130,7 +123,7 @@ class _EventRow extends StatelessWidget {
     final arrived = event.type == EventType.arrived;
     final index = store.members.indexWhere((m) => m.id == event.memberId);
     final member = index < 0 ? null : store.members[index];
-    return Padding(
+    final row = Padding(
       padding: const EdgeInsets.symmetric(vertical: 7),
       child: Row(
         children: [
@@ -188,6 +181,21 @@ class _EventRow extends StatelessWidget {
           ),
         ],
       ),
+    );
+    // The day as one path, from stop to stop.
+    return Stack(
+      children: [
+        PositionedDirectional(
+          start: 19,
+          top: 0,
+          bottom: 0,
+          child: ColoredBox(
+            color: palette.soft,
+            child: const SizedBox(width: 2),
+          ),
+        ),
+        row,
+      ],
     );
   }
 }

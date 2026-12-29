@@ -10,6 +10,7 @@ import '../data/call_controller.dart';
 import '../data/family_repository.dart';
 import '../l10n/strings.dart';
 import '../theme.dart';
+import '../widgets/layout.dart';
 import '../widgets/member_pin.dart';
 import '../widgets/open_link.dart';
 
@@ -97,37 +98,21 @@ class _CallScreenState extends State<CallScreen> {
         phone != null &&
         calls.result != CallResult.ended &&
         calls.result != CallResult.declined;
-    return PopScope(
-      canPop: !calls.isBusy,
-      onPopInvokedWithResult: (didPop, _) {
-        if (!didPop) return;
-        _closing = true;
-        calls.close();
-      },
-      child: Scaffold(
-        backgroundColor: SirbnaColors.navy,
-        body: FlockPattern(
-          color: const Color(0xFF1B4360),
-          scale: 0.8,
-          child: SafeArea(
-            child: SizedBox(
-              width: double.infinity,
-              child: Padding(
-                padding: const EdgeInsets.all(24),
-                child: Column(
+    final small = isShort(context);
+    final person = Column(
+                  mainAxisSize: MainAxisSize.min,
                   children: [
-                    const Spacer(),
                     if (other != null)
                       CircleAvatar(
-                        radius: 66,
+                        radius: small ? 50 : 66,
                         backgroundColor: Colors.white,
                         child: MemberAvatar(
                           member: other,
                           color: lookColor(other.color, index),
-                          radius: 60,
+                          radius: small ? 45 : 60,
                         ),
                       ),
-                    const SizedBox(height: 20),
+                    SizedBox(height: small ? 8 : 20),
                     Text(
                       other?.name ?? '',
                       style: text.headlineSmall?.copyWith(color: Colors.white),
@@ -139,7 +124,13 @@ class _CallScreenState extends State<CallScreen> {
                       style: text.bodyLarge
                           ?.copyWith(color: SirbnaColors.tealLight),
                     ),
-                    const Spacer(flex: 2),
+                  ],
+    );
+    final controls = Narrow(
+      width: 440,
+      child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
                     if (!over && calls.phase != CallPhase.incoming)
                       Padding(
                         padding: const EdgeInsets.only(bottom: 22),
@@ -213,8 +204,39 @@ class _CallScreenState extends State<CallScreen> {
                               ],
                       ),
                   ],
-                ),
-              ),
+      ),
+    );
+    return PopScope(
+      canPop: !calls.isBusy,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) return;
+        _closing = true;
+        calls.close();
+      },
+      child: Scaffold(
+        backgroundColor: SirbnaColors.navy,
+        body: FlockPattern(
+          color: const Color(0xFF1B4360),
+          scale: 0.8,
+          child: SafeArea(
+            child: Padding(
+              padding: EdgeInsets.all(small ? 14 : 24),
+              child: isWide(context)
+                  ? Row(
+                      children: [
+                        Expanded(child: SpreadColumn(children: [person])),
+                        const SizedBox(width: 16),
+                        Expanded(child: SpreadColumn(children: [controls])),
+                      ],
+                    )
+                  : Column(
+                      children: [
+                        const Spacer(),
+                        person,
+                        const Spacer(flex: 2),
+                        controls,
+                      ],
+                    ),
             ),
           ),
         ),

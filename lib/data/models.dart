@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:latlong2/latlong.dart';
 
 /// The family this phone belongs to, with the code that lets others in.
@@ -28,6 +30,7 @@ class Member {
     this.pausedUntil,
     this.color,
     this.avatar,
+    this.photo,
     this.phone,
     this.lastRead = 0,
   });
@@ -51,6 +54,9 @@ class Member {
   final int? color;
   final String? avatar;
 
+  /// A small square JPEG. Shown instead of the icon.
+  final Uint8List? photo;
+
   final String? phone;
 
   /// The newest chat message this person has seen.
@@ -72,6 +78,7 @@ class Member {
         pausedUntil: until,
         color: color,
         avatar: avatar,
+        photo: photo,
         phone: phone,
         lastRead: lastRead,
       );

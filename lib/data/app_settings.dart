@@ -37,6 +37,14 @@ class AppSettings extends ChangeNotifier {
   bool get seenIntro => _read<bool>('seen_intro') ?? false;
   set seenIntro(bool value) => _write('seen_intro', value);
 
+  /// The first steps on the page about me: whether the return code was seen,
+  /// and whether the list was closed.
+  bool get seenReturnCode => _read<bool>('seen_return_code') ?? false;
+  set seenReturnCode(bool value) => _write('seen_return_code', value);
+
+  bool get hideSteps => _read<bool>('hide_steps') ?? false;
+  set hideSteps(bool value) => _write('hide_steps', value);
+
   bool get placeAlerts => _read<bool>('place_alerts') ?? true;
   set placeAlerts(bool value) => _write('place_alerts', value);
 

@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:latlong2/latlong.dart';
 
 import 'models.dart';
@@ -6,8 +8,10 @@ enum FamilyError {
   offline,
   badCode,
   familyFull,
+  nameTaken,
   tooSoon,
   adminOnly,
+  lastAdmin,
   busy,
   callOver,
   other,
@@ -53,6 +57,9 @@ abstract class FamilyRepository {
     required String? avatar,
     required String? phone,
   });
+
+  /// This person's own photo, as a small JPEG. Null takes it away.
+  Future<void> setPhoto(Uint8List? jpeg);
 
   /// The code this person keeps, to come back with.
   Future<String> myReturnCode();

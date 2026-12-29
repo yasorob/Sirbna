@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../brand/flock_pattern.dart';
 import '../theme.dart';
+import 'layout.dart';
 
 /// The teal top of a page, with the flock behind its title.
 class BrandHeader extends StatelessWidget {
@@ -21,7 +22,8 @@ class BrandHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
-    final subtitle = this.subtitle;
+    final short = isShort(context);
+    final subtitle = short ? null : this.subtitle;
     return ClipRRect(
       borderRadius: const BorderRadius.vertical(bottom: Radius.circular(28)),
       child: ColoredBox(
@@ -30,15 +32,20 @@ class BrandHeader extends StatelessWidget {
           child: SafeArea(
             bottom: false,
             child: Padding(
-              padding: EdgeInsets.fromLTRB(22, canGoBack ? 4 : 20, 22, 22),
+              padding: short
+                  ? const EdgeInsets.fromLTRB(22, 6, 22, 8)
+                  : EdgeInsets.fromLTRB(22, canGoBack ? 4 : 20, 22, 22),
               child: SizedBox(
                 width: double.infinity,
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    if (canGoBack) const BackButton(color: Colors.white),
+                    if (canGoBack && !short)
+                      const BackButton(color: Colors.white),
                     Row(
                       children: [
+                        if (canGoBack && short)
+                          const BackButton(color: Colors.white),
                         Expanded(
                           child: Text(
                             title,

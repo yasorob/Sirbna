@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 
@@ -66,7 +68,7 @@ class _Root extends StatelessWidget {
     return switch (store.status) {
       StoreStatus.loading =>
         const Scaffold(body: Center(child: CircularProgressIndicator())),
-      StoreStatus.offline => _Offline(onRetry: store.load),
+      StoreStatus.offline => _Offline(store: store),
       StoreStatus.noFamily => AppScope.of(context).seenIntro
           ? const WelcomeScreen()
           : const IntroScreen(),
@@ -75,10 +77,33 @@ class _Root extends StatelessWidget {
   }
 }
 
-class _Offline extends StatelessWidget {
-  const _Offline({required this.onRetry});
+class _Offline extends StatefulWidget {
+  const _Offline({required this.store});
 
-  final VoidCallback onRetry;
+  final FamilyStore store;
+
+  @override
+  State<_Offline> createState() => _OfflineState();
+}
+
+class _OfflineState extends State<_Offline> {
+  /// Opens by itself once the connection is back.
+  late final _retry = Timer.periodic(
+    const Duration(seconds: 6),
+    (_) => widget.store.load(quietly: true),
+  );
+
+  @override
+  void initState() {
+    super.initState();
+    _retry.isActive;
+  }
+
+  @override
+  void dispose() {
+    _retry.cancel();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -96,7 +121,7 @@ class _Offline extends StatelessWidget {
                 style: const TextStyle(fontSize: 18, height: 1.6),
               ),
               const SizedBox(height: 18),
-              FilledButton(onPressed: onRetry, child: Text(s.retry)),
+              FilledButton(onPressed: widget.store.load, child: Text(s.retry)),
             ],
           ),
         ),

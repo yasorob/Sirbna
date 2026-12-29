@@ -12,6 +12,8 @@ import '../widgets/code_card.dart';
 import '../widgets/member_pin.dart';
 import '../widgets/open_link.dart';
 import '../widgets/run_or_explain.dart';
+import 'profile_screen.dart';
+import 'shell_screen.dart';
 
 /// Where someone is, in a few words.
 String whereabouts(S s, FamilyStore store, Member member) {
@@ -26,17 +28,69 @@ String whereabouts(S s, FamilyStore store, Member member) {
 }
 
 /// Everything about one person, and everything to do with them.
-Future<void> showMemberSheet(BuildContext context, String memberId) =>
-    showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      builder: (_) => _MemberSheet(memberId: memberId),
-    );
+Future<void> showMemberSheet(BuildContext context, String memberId) {
+  final shell = ShellScreen.around(context);
+  return showModalBottomSheet<void>(
+    context: context,
+    isScrollControlled: true,
+    builder: (_) => _MemberSheet(memberId: memberId, shell: shell),
+  );
+}
+
+/// The people under one pin, to pick from.
+Future<void> showPeopleSheet(BuildContext context, List<Member> people) async {
+  final picked = await showModalBottomSheet<String>(
+    context: context,
+    isScrollControlled: true,
+    builder: (context) {
+      final store = StoreScope.of(context);
+      final s = S.of(context);
+      final text = Theme.of(context).textTheme;
+      return SafeArea(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(12, 22, 12, 12),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 10),
+                child: Text(s.sameSpot, style: text.titleLarge),
+              ),
+              for (final (i, member) in store.members.indexed)
+                if (people.any((p) => p.id == member.id))
+                  ListTile(
+                    leading: MemberAvatar(
+                      member: member,
+                      color: lookColor(member.color, i),
+                    ),
+                    title: Text(
+                      member.isMe ? s.mine(member.name) : member.name,
+                      style: text.titleMedium,
+                    ),
+                    subtitle: Text(
+                      whereabouts(s, store, member),
+                      style: text.bodySmall,
+                    ),
+                    onTap: () => Navigator.pop(context, member.id),
+                  ),
+            ],
+          ),
+        ),
+      );
+    },
+  );
+  if (picked != null && context.mounted) {
+    await showMemberSheet(context, picked);
+  }
+}
 
 class _MemberSheet extends StatelessWidget {
-  const _MemberSheet({required this.memberId});
+  const _MemberSheet({required this.memberId, required this.shell});
 
   final String memberId;
+
+  /// Null on a page that isn't one of the tabs.
+  final ShellScreenState? shell;
 
   Future<void> _remove(
     BuildContext context,
@@ -45,29 +99,38 @@ class _MemberSheet extends StatelessWidget {
   ) async {
     final s = S.of(context);
     final navigator = Navigator.of(context);
-    final sure = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text(s.removeQuestion(member.name)),
-        content: Text(s.removeNote),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: Text(s.cancel),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: Text(s.removeFromFamily),
-          ),
-        ],
-      ),
+    final sure = await askFirst(
+      context,
+      title: s.removeQuestion(member.name),
+      note: s.removeNote,
+      yes: s.removeFromFamily,
     );
-    if (!(sure ?? false) || !context.mounted) return;
+    if (!sure || !context.mounted) return;
     final done = await runOrExplain(
       context,
       () => store.repository.removeMember(member.id),
     );
     if (done) navigator.pop();
+  }
+
+  Future<void> _setAdmin(
+    BuildContext context,
+    FamilyStore store,
+    Member member,
+  ) async {
+    final s = S.of(context);
+    final sure = member.isAdmin ||
+        await askFirst(
+          context,
+          title: s.makeAdminQuestion(member.name),
+          note: s.adminCanNote,
+          yes: s.makeAdmin,
+        );
+    if (!sure || !context.mounted) return;
+    await runOrExplain(
+      context,
+      () => store.repository.setAdmin(member.id, !member.isAdmin),
+    );
   }
 
   Future<void> _returnCode(
@@ -150,7 +213,7 @@ class _MemberSheet extends StatelessWidget {
                           ),
                           if (member.isAdmin) ...[
                             const SizedBox(width: 8),
-                            _Tag(text: s.admin),
+                            Tag(text: s.admin),
                           ],
                         ],
                       ),
@@ -166,8 +229,29 @@ class _MemberSheet extends StatelessWidget {
                 ),
               ],
             ),
+            if (position != null && shell != null) ...[
+              const SizedBox(height: 12),
+              ListTile(
+                leading: const Icon(Icons.map_rounded),
+                title: Text(s.showOnMap),
+                onTap: () {
+                  Navigator.pop(context);
+                  shell?.showMember(member.id);
+                },
+              ),
+            ],
+            if (member.isMe)
+              ListTile(
+                leading: const Icon(Icons.photo_camera_rounded),
+                title: Text(s.profile),
+                onTap: () => Navigator.of(context).pushReplacement(
+                  MaterialPageRoute<void>(
+                    builder: (_) => const ProfileScreen(),
+                  ),
+                ),
+              ),
             if (!alone) ...[
-              const SizedBox(height: 18),
+              const SizedBox(height: 10),
               Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -223,10 +307,7 @@ class _MemberSheet extends StatelessWidget {
                 ListTile(
                   leading: const Icon(Icons.shield_outlined),
                   title: Text(member.isAdmin ? s.removeAdmin : s.makeAdmin),
-                  onTap: () => runOrExplain(
-                    context,
-                    () => store.repository.setAdmin(member.id, !member.isAdmin),
-                  ),
+                  onTap: () => _setAdmin(context, store, member),
                 ),
                 ListTile(
                   leading: const Icon(Icons.person_remove_rounded),
@@ -244,8 +325,8 @@ class _MemberSheet extends StatelessWidget {
   }
 }
 
-class _Tag extends StatelessWidget {
-  const _Tag({required this.text});
+class Tag extends StatelessWidget {
+  const Tag({super.key, required this.text});
 
   final String text;
 

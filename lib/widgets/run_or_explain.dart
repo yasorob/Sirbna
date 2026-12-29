@@ -28,3 +28,31 @@ Future<bool> runOrExplain(
     return false;
   }
 }
+
+/// Asks before something that others will notice or that can't be undone.
+Future<bool> askFirst(
+  BuildContext context, {
+  required String title,
+  required String note,
+  required String yes,
+}) async {
+  final answer = await showDialog<bool>(
+    context: context,
+    builder: (context) => AlertDialog(
+      scrollable: true,
+      title: Text(title),
+      content: Text(note),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context, false),
+          child: Text(S.of(context).cancel),
+        ),
+        TextButton(
+          onPressed: () => Navigator.pop(context, true),
+          child: Text(yes),
+        ),
+      ],
+    ),
+  );
+  return answer ?? false;
+}

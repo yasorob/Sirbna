@@ -8,6 +8,7 @@ import '../data/family_repository.dart';
 import '../l10n/strings.dart';
 import '../theme.dart';
 import '../widgets/language_button.dart';
+import '../widgets/layout.dart';
 
 enum _Way { create, join, comeBack }
 
@@ -73,6 +74,8 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
   Widget build(BuildContext context) {
     final removed = StoreScope.of(context).wasRemoved;
     final s = S.of(context);
+    final wide = isWide(context);
+    final logoAtRight = Directionality.of(context) == TextDirection.rtl;
     return Scaffold(
       backgroundColor: context.palette.header,
       body: FlockPattern(
@@ -80,15 +83,39 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
         scale: 0.8,
         // The logo and the line under it.
         quiet: (size) => Rect.fromCenter(
-          center: Offset(
-            size.width / 2,
-            MediaQuery.paddingOf(context).top + 160,
-          ),
+          center: wide
+              ? Offset(size.width * (logoAtRight ? 0.75 : 0.25), size.height / 2)
+              : Offset(
+                  size.width / 2,
+                  MediaQuery.paddingOf(context).top + 160,
+                ),
           width: 300,
           height: 240,
         ),
         child: SafeArea(
-          child: LayoutBuilder(
+          child: wide
+              ? Row(
+                  children: [
+                    Expanded(
+                      child: SpreadColumn(
+                        children: [
+                          const LanguageButton(color: Colors.white),
+                          _logo(s, 200),
+                          const SizedBox(height: 30),
+                        ],
+                      ),
+                    ),
+                    Expanded(
+                      child: Center(
+                        child: SingleChildScrollView(
+                          padding: const EdgeInsets.all(16),
+                          child: _form(s, removed),
+                        ),
+                      ),
+                    ),
+                  ],
+                )
+              : LayoutBuilder(
             builder: (context, box) => SingleChildScrollView(
               padding: const EdgeInsets.fromLTRB(20, 4, 20, 20),
               child: ConstrainedBox(
@@ -103,22 +130,7 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                           child: LanguageButton(color: Colors.white),
                         ),
                         const SizedBox(height: 22),
-                        const SirbnaLogo(
-                          width: 240,
-                          pinColor: Colors.white,
-                          wordColor: Colors.white,
-                        ),
-                        const SizedBox(height: 22),
-                        Text(
-                          s.tagline,
-                          textAlign: TextAlign.center,
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 20,
-                            fontWeight: FontWeight.w600,
-                            height: 1.6,
-                          ),
-                        ),
+                        _logo(s, 240),
                         const SizedBox(height: 40),
                       ],
                     ),
@@ -132,6 +144,27 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
       ),
     );
   }
+
+  Widget _logo(S s, double width) => Column(
+        children: [
+          SirbnaLogo(
+            width: width,
+            pinColor: Colors.white,
+            wordColor: Colors.white,
+          ),
+          const SizedBox(height: 22),
+          Text(
+            s.tagline,
+            textAlign: TextAlign.center,
+            style: const TextStyle(
+              color: Colors.white,
+              fontSize: 20,
+              fontWeight: FontWeight.w600,
+              height: 1.6,
+            ),
+          ),
+        ],
+      );
 
   Widget _form(S s, bool removed) {
     final text = Theme.of(context).textTheme;

@@ -56,6 +56,10 @@ class MemberLayer extends StatelessWidget {
             child: GestureDetector(
               onTap: onTap == null ? null : () => onTap!(group.members),
               child: MemberPin(
+                photo: group.members.length == 1
+                    ? group.members.single.photo
+                    : null,
+                isOld: group.members.every(store.isStale),
                 mark: group.members.length == 1
                     ? PersonMark(
                         avatar: group.members.single.avatar,
@@ -67,7 +71,11 @@ class MemberLayer extends StatelessWidget {
                         initials: '${group.members.length}',
                         size: 20,
                       ),
-                label: group.label(s),
+                label: group.members.length == 1 &&
+                        store.isStale(group.members.single)
+                    ? '${group.label(s)} · '
+                        '${s.ago(group.members.single.updatedAt!, store.now)}'
+                    : group.label(s),
                 color: group.members.length == 1
                     ? group.color
                     : SirbnaColors.tealDark,

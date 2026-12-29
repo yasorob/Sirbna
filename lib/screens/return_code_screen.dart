@@ -6,6 +6,7 @@ import '../l10n/strings.dart';
 import '../theme.dart';
 import '../widgets/brand_header.dart';
 import '../widgets/code_card.dart';
+import '../widgets/layout.dart';
 
 /// The code that brings this person back after deleting the app.
 class ReturnCodeScreen extends StatefulWidget {
@@ -29,7 +30,9 @@ class _ReturnCodeScreenState extends State<ReturnCodeScreen> {
     final repository = StoreScope.read(context).repository;
     try {
       final code = await repository.myReturnCode();
-      if (mounted) setState(() => _code = code);
+      if (!mounted) return;
+      setState(() => _code = code);
+      AppScope.read(context).seenReturnCode = true;
     } on FamilyException catch (e) {
       if (mounted) setState(() => _error = e.error);
     }
@@ -46,7 +49,7 @@ class _ReturnCodeScreenState extends State<ReturnCodeScreen> {
         children: [
           BrandHeader(title: s.myReturnCode, canGoBack: true),
           Expanded(
-            child: ListView(
+            child: Narrow(child: ListView(
               padding: const EdgeInsets.all(20),
               children: [
                 Text(s.myReturnNote, style: text.bodyLarge),
@@ -76,7 +79,7 @@ class _ReturnCodeScreenState extends State<ReturnCodeScreen> {
                       ?.copyWith(color: context.palette.muted),
                 ),
               ],
-            ),
+            )),
           ),
         ],
       ),

@@ -1,4 +1,6 @@
 import 'dart:async';
+import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:latlong2/latlong.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -28,6 +30,9 @@ class SupabaseFamilyRepository implements FamilyRepository {
 
   final _loading = <String>{};
   final _changedAgain = <String>{};
+
+  /// Each person's photo, and which one it is. Read once, not on every move.
+  final _photos = <String, (String, Uint8List?)>{};
   int _chatLines = _chatPage;
   RealtimeChannel? _channel;
   String? _familyId;
@@ -128,6 +133,12 @@ class SupabaseFamilyRepository implements FamilyRepository {
   }
 
   @override
+  Future<void> setPhoto(Uint8List? jpeg) async {
+    await _call('set_photo', {'photo': jpeg == null ? null : base64Encode(jpeg)});
+    await _reload('members', _loadMembers);
+  }
+
+  @override
   Future<String> myReturnCode() => _get('my_return_code');
 
   @override
@@ -206,6 +217,7 @@ class SupabaseFamilyRepository implements FamilyRepository {
     _channel = null;
     _familyId = null;
     _chatLines = _chatPage;
+    _photos.clear();
     if (channel != null) await _client.removeChannel(channel);
   }
 
@@ -239,6 +251,29 @@ class SupabaseFamilyRepository implements FamilyRepository {
         .from('members')
         .select()
         .order('joined_at', ascending: true);
+    _addMembers(rows);
+    final wanted = {
+      for (final row in rows)
+        if (row['photo_at'] case final String at
+            when _photos[row['id']]?.$1 != at)
+          row['id'] as String: at,
+    };
+    if (wanted.isEmpty) return;
+    final photos = await _client
+        .from('photos')
+        .select()
+        .inFilter('member_id', wanted.keys.toList());
+    final read = {
+      for (final photo in photos)
+        photo['member_id'] as String: base64Decode(photo['jpeg'] as String),
+    };
+    for (final MapEntry(key: id, value: at) in wanted.entries) {
+      _photos[id] = (at, read[id]);
+    }
+    _addMembers(rows);
+  }
+
+  void _addMembers(List<Map<String, dynamic>> rows) {
     if (_members.isClosed) return;
     _members.add([
       for (final row in rows)
@@ -253,6 +288,8 @@ class SupabaseFamilyRepository implements FamilyRepository {
           pausedUntil: _time(row['paused_until']),
           color: row['color'] as int?,
           avatar: row['avatar'] as String?,
+          // An older photo stays until the new one is here.
+          photo: row['photo_at'] == null ? null : _photos[row['id']]?.$2,
           phone: row['phone'] as String?,
           lastRead: row['last_read'] as int,
         ),
@@ -539,7 +576,9 @@ class SupabaseFamilyRepository implements FamilyRepository {
           'bad_code' => FamilyError.badCode,
           'family_full' => FamilyError.familyFull,
           'too_soon' => FamilyError.tooSoon,
+          'name_taken' => FamilyError.nameTaken,
           'admin_only' => FamilyError.adminOnly,
+          'last_admin' => FamilyError.lastAdmin,
           'busy' => FamilyError.busy,
           'call_over' => FamilyError.callOver,
           _ => FamilyError.other,

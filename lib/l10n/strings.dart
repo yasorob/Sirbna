@@ -27,6 +27,7 @@ class S {
   String get cancel => _('إلغاء', 'Cancel');
   String get save => _('حفظ', 'Save');
   String get delete => _('حذف', 'Delete');
+  String get close => _('سكّر', 'Close');
   String get next => _('التالي', 'Next');
   String get skip => _('تخطّي', 'Skip');
   String get copy => _('نسخ', 'Copy');
@@ -49,6 +50,14 @@ class S {
         FamilyError.familyFull => _(
             'العائلة وصلت 20 شخص، وهذا الحد الأقصى.',
             'The family has 20 people, which is the most it can have.',
+          ),
+        FamilyError.nameTaken => _(
+            'فيه شخص بنفس الاسم في العائلة. إذا هو أنت، لا تنضم من جديد: اطلب منهم رمز رجوع واختر «أرجع لعائلتي». وإذا لا، زيد على اسمك شي يفرّقكم.',
+            "Someone in this family already has that name. If it's you, don't join again: ask them for a return code and choose “I'm coming back”. If not, add something to your name to tell you apart.",
+          ),
+        FamilyError.lastAdmin => _(
+            'لازم يبقى مشرف واحد على الأقل. خلّ واحد ثاني مشرف أول.',
+            'The family needs at least one admin. Make someone else an admin first.',
           ),
         FamilyError.tooSoon => _(
             'بشويش، انتظر ثواني وحاول.',
@@ -348,6 +357,9 @@ class S {
       'renamed' => _('اسم العائلة صار «$about»', 'The family is now “$about”'),
       'return_code' =>
         _('رمز رجوع لـ$about طلّعه $who', '$who made a return code for $about'),
+      'admin_on' => _('الإشراف صار مع $about', '$about is now an admin'),
+      'admin_off' =>
+        _('$about ترك الإشراف', '$about is no longer an admin'),
       'battery' =>
         _('بطارية $who وصلت $about%', "$who's battery is at $about%"),
       _ => '',
@@ -371,6 +383,34 @@ class S {
         'If they deleted the app or changed phones',
       );
   String get makeAdmin => _('خلّه مشرف', 'Make admin');
+  String makeAdminQuestion(String name) =>
+      _('تعطي $name الإشراف؟', 'Make $name an admin?');
+  String get adminCan => _('وش يقدر يسوي المشرف؟', 'What can an admin do?');
+  String get adminCanNote => _(
+        'يغيّر اسم العائلة، ويخرج شخص منها، ويحذف أي رسالة، ويعطي الإشراف لغيره. ما يقدر يشوف مكان أحد موقّف المشاركة، ولا يشغّلها بداله.',
+        "Rename the family, remove someone, delete any message, and make others admins. An admin can't see where someone is while they have paused sharing, or turn it back on for them.",
+      );
+  String get onlyAdmin => _(
+        'أنت المشرف الوحيد. عشان تترك الإشراف، افتح اسم شخص ثاني وخلّه مشرف أول.',
+        "You're the only admin. To step down, open someone else's name and make them an admin first.",
+      );
+  String get stepDown => _('اترك الإشراف', 'Step down as admin');
+  String get stepDownQuestion => _('تترك الإشراف؟', 'Step down as admin?');
+  String get stepDownNote => _(
+        'تبقى في العائلة مثل ما أنت. وإذا بغيته يرجع لك، يرجّعه لك مشرف ثاني.',
+        'You stay in the family as you are. Another admin can make you one again.',
+      );
+  String get manageFamily => _('إدارة العائلة', 'Manage the family');
+  String people(int count) => switch (count) {
+        1 => _('شخص واحد', '1 person'),
+        2 => _('شخصين', '2 people'),
+        <= 10 => _('$count أشخاص', '$count people'),
+        _ => _('$count شخص', '$count people'),
+      };
+  String get sameSpot => _('في نفس المكان', 'In the same spot');
+  String get showOnMap => _('عرض على الخريطة', 'Show on the map');
+  String together(String place) =>
+      _('السرب كله هنا: $place', 'The whole flock is here: $place');
   String get removeAdmin => _('شيل الإشراف', 'Remove as admin');
   String get removeFromFamily => _('إخراج من العائلة', 'Remove from family');
   String removeQuestion(String name) =>
@@ -399,6 +439,26 @@ class S {
         'كذا تظهر لعائلتك على الخريطة وفي المحادثة.',
         'How your family sees you on the map and in chat.',
       );
+  String get addPhoto => _('أضف صورتك', 'Add your photo');
+  String get changePhoto => _('غيّر الصورة', 'Change the photo');
+  String get removePhoto => _('شيل الصورة', 'Remove the photo');
+  String get takePhoto => _('التقط صورة', 'Take a photo');
+  String get fromGallery => _('اختر من الصور', 'Choose from your photos');
+  String get framePhoto => _('ظبّط صورتك', 'Frame your photo');
+  String get framePhotoNote => _(
+        'حرّكها بأصبعك، وكبّرها بأصبعين. ما يشوفها غير عائلتك.',
+        'Drag to move it, pinch to zoom. Only your family sees it.',
+      );
+  String get usePhoto => _('استخدمها', 'Use this photo');
+  String get photoFailed => _(
+        'ما قدرنا نفتح الصورة. اسمح للتطبيق بالكاميرا والصور، أو جرّب صورة ثانية.',
+        "Couldn't open the photo. Allow the camera and photos, or try another picture.",
+      );
+  String get firstSteps => _('كمّل سربك', 'Finish setting up');
+  String get stepPhoto => _('أضف صورتك', 'Add your photo');
+  String get stepInvite => _('ادعُ أول شخص من عائلتك', 'Invite your first person');
+  String get stepPlace => _('احفظ البيت أو المدرسة', 'Save home or school');
+  String get stepReturn => _('احفظ رمز الرجوع', 'Keep your return code');
   String get letters => _('حروف', 'Letters');
   String get phone => _('رقم الجوال (اختياري)', 'Phone number (optional)');
   String get phoneNote => _(
@@ -454,6 +514,10 @@ class S {
   String get leaveNote => _(
         'نحذف مكانك وسجلك ورسائلك، وما ينفع بعدها رمز الرجوع. تغيّر جوالك بس؟ لا تطلع، استخدم رمز الرجوع.',
         "Your location, history and messages are erased, and your return code stops working. Just changing phones? Don't leave, use your return code.",
+      );
+  String leaveAdmin(String name) => _(
+        'أنت المشرف الوحيد، فيصير الإشراف مع $name.',
+        "You're the only admin, so $name becomes the admin.",
       );
   String get leaveLast => _(
         'أنت آخر واحد، فتنحذف العائلة كلها.',
@@ -604,6 +668,14 @@ class S {
           ),
         ),
         (
+          IconKey.admin,
+          adminCan,
+          _(
+            '$adminCanNote إذا طلع المشرف الوحيد، ينتقل الإشراف لأقدم شخص في العائلة.',
+            '$adminCanNote If the only admin leaves, whoever has been in the family the longest takes over.',
+          ),
+        ),
+        (
           IconKey.call,
           _('المكالمات', 'Calls'),
           _(
@@ -631,7 +703,7 @@ class S {
 }
 
 /// Which icon a help topic shows.
-enum IconKey { ask, sos, comeBack, call, gps, bell }
+enum IconKey { ask, sos, comeBack, admin, call, gps, bell }
 
 /// "14:05", the same in both languages.
 String clock(DateTime at) => '${at.hour.toString().padLeft(2, '0')}:'

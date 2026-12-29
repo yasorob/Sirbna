@@ -134,11 +134,42 @@ class FamilyStore extends ChangeNotifier {
     return null;
   }
 
+  /// Whether this person's location is too old to say where they are now.
+  bool isStale(Member member) {
+    final at = member.updatedAt;
+    return !member.isMe && at != null && _now().difference(at).inMinutes >= 30;
+  }
+
+  /// The place where the whole family is right now, if there is one.
+  Place? get togetherAt {
+    if (members.length < 2) return null;
+    Place? together;
+    for (final member in members) {
+      final place = isStale(member) ? null : placeOf(member);
+      if (place == null || (together != null && place.id != together.id)) {
+        return null;
+      }
+      together = place;
+    }
+    return together;
+  }
+
+  /// Who becomes the admin if I leave. Null when that changes nothing.
+  Member? get nextAdmin {
+    if (!(me?.isAdmin ?? false)) return null;
+    final others = members.where((m) => !m.isMe);
+    if (others.any((m) => m.isAdmin)) return null;
+    return others.firstOrNull;
+  }
+
   // The family ----------------------------------------------------------------
 
-  Future<void> load() async {
-    status = StoreStatus.loading;
-    _notify();
+  /// [quietly] keeps the page that is on the screen while it tries.
+  Future<void> load({bool quietly = false}) async {
+    if (!quietly) {
+      status = StoreStatus.loading;
+      _notify();
+    }
     try {
       _setFamily(await repository.currentFamily());
     } on FamilyException {

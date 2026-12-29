@@ -10,6 +10,7 @@ import '../data/models.dart';
 import '../l10n/strings.dart';
 import '../theme.dart';
 import '../widgets/base_map.dart';
+import '../widgets/layout.dart';
 import '../widgets/look_picker.dart';
 import '../widgets/run_or_explain.dart';
 
@@ -27,6 +28,9 @@ class PlaceEditor extends StatefulWidget {
 }
 
 class _PlaceEditorState extends State<PlaceEditor> {
+  /// Keep the map and the fields as they are when the phone is turned.
+  final _mapKey = GlobalKey();
+  final _fields = GlobalKey();
   final _map = MapController();
   late final _name = TextEditingController(text: widget.place.name);
   late LatLng _center = widget.place.center;
@@ -115,24 +119,9 @@ class _PlaceEditorState extends State<PlaceEditor> {
     final text = Theme.of(context).textTheme;
     final color = lookColors[_color % lookColors.length];
     final height = MediaQuery.sizeOf(context).height;
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(_isNew ? s.newPlace : s.editPlace),
-        actions: [
-          if (!_isNew)
-            IconButton(
-              tooltip: s.delete,
-              color: palette.danger,
-              icon: const Icon(Icons.delete_outline_rounded),
-              onPressed: _saving ? null : _delete,
-            ),
-        ],
-      ),
-      body: Column(
-        children: [
-          SizedBox(
-            height: (height * 0.34).clamp(180, 380),
-            child: Stack(
+    final map = KeyedSubtree(
+      key: _mapKey,
+      child: Stack(
               alignment: Alignment.center,
               children: [
                 FlutterMap(
@@ -189,7 +178,10 @@ class _PlaceEditorState extends State<PlaceEditor> {
                 const Positioned(bottom: 0, left: 0, child: MapCredit()),
               ],
             ),
-          ),
+    );
+    final fields = Column(
+      key: _fields,
+      children: [
           Expanded(
             child: ListView(
               padding: const EdgeInsets.fromLTRB(18, 14, 18, 18),
@@ -278,8 +270,34 @@ class _PlaceEditorState extends State<PlaceEditor> {
               ),
             ),
           ),
+      ],
+    );
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(_isNew ? s.newPlace : s.editPlace),
+        actions: [
+          if (!_isNew)
+            IconButton(
+              tooltip: s.delete,
+              color: palette.danger,
+              icon: const Icon(Icons.delete_outline_rounded),
+              onPressed: _saving ? null : _delete,
+            ),
         ],
       ),
+      body: isWide(context)
+          ? Row(
+              children: [
+                Expanded(child: map),
+                Expanded(child: fields),
+              ],
+            )
+          : Column(
+              children: [
+                SizedBox(height: (height * 0.34).clamp(180, 380), child: map),
+                Expanded(child: fields),
+              ],
+            ),
     );
   }
 }

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:latlong2/latlong.dart';
 
 import '../app.dart';
+import '../brand/flight.dart';
 import '../brand/looks.dart';
 import '../data/family_store.dart';
 import '../data/models.dart';
@@ -9,6 +10,7 @@ import '../l10n/strings.dart';
 import '../theme.dart';
 import '../widgets/base_map.dart';
 import '../widgets/brand_header.dart';
+import '../widgets/layout.dart';
 import '../widgets/run_or_explain.dart';
 import 'place_editor.dart';
 
@@ -47,17 +49,11 @@ class PlacesScreen extends StatelessWidget {
       children: [
         BrandHeader(title: s.places, subtitle: s.placesNote),
         Expanded(
-          child: ListView(
+          child: Narrow(child: ListView(
             padding: const EdgeInsets.fromLTRB(16, 18, 16, 8),
             children: [
               if (store.places.isEmpty) ...[
-                const SizedBox(height: 20),
-                Text(
-                  s.placesEmpty,
-                  textAlign: TextAlign.center,
-                  style: text.bodyLarge?.copyWith(color: palette.muted),
-                ),
-                const SizedBox(height: 20),
+                EmptyFlight(text: s.placesEmpty),
                 Wrap(
                   alignment: WrapAlignment.center,
                   spacing: 10,
@@ -124,16 +120,16 @@ class PlacesScreen extends StatelessWidget {
                   ),
                 ),
             ],
-          ),
+          )),
         ),
-        Padding(
+        Narrow(child: Padding(
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 14),
           child: FilledButton.icon(
             onPressed: () => _add(context, store),
             icon: const Icon(Icons.add_location_alt_rounded),
             label: Text(s.addPlace),
           ),
-        ),
+        )),
       ],
     );
   }

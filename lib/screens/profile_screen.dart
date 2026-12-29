@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -6,11 +8,13 @@ import '../brand/flock_pattern.dart';
 import '../brand/looks.dart';
 import '../l10n/strings.dart';
 import '../theme.dart';
+import '../widgets/layout.dart';
 import '../widgets/look_picker.dart';
 import '../widgets/member_pin.dart';
+import '../widgets/photo_picker.dart';
 import '../widgets/run_or_explain.dart';
 
-/// My name, color, icon and phone number, with the pin they make.
+/// My name, photo, color, icon and phone number, with the pin they make.
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
 
@@ -24,7 +28,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
   late final _phone = TextEditingController(text: _me?.phone);
   late int _color;
   late String? _avatar = _me?.avatar;
+  late Uint8List? _photo = _me?.photo;
+  bool _newPhoto = false;
   String? _phoneError;
+
+  /// Keeps the fields as they are when the phone is turned.
+  final _fields = GlobalKey();
   bool _saving = false;
 
   @override
@@ -57,6 +66,15 @@ class _ProfileScreenState extends State<ProfileScreen> {
     return plus + western.replaceAll(RegExp('[^0-9]'), '');
   }
 
+  Future<void> _pickPhoto() async {
+    final photo = await pickPhoto(context);
+    if (photo == null || !mounted) return;
+    setState(() {
+      _photo = photo;
+      _newPhoto = true;
+    });
+  }
+
   Future<void> _save() async {
     final name = _name.text.trim();
     final phone = _digits(_phone.text);
@@ -70,12 +88,15 @@ class _ProfileScreenState extends State<ProfileScreen> {
     setState(() => _saving = true);
     final saved = await runOrExplain(
       context,
-      () => repository.updateProfile(
-        name: name,
-        color: _color,
-        avatar: _avatar,
-        phone: phone.isEmpty ? null : phone,
-      ),
+      () async {
+        await repository.updateProfile(
+          name: name,
+          color: _color,
+          avatar: _avatar,
+          phone: phone.isEmpty ? null : phone,
+        );
+        if (_newPhoto) await repository.setPhoto(_photo);
+      },
     );
     if (saved) {
       navigator.pop();
@@ -92,35 +113,50 @@ class _ProfileScreenState extends State<ProfileScreen> {
           padding: const EdgeInsets.only(top: 20, bottom: 10),
           child: Text(label, style: text.titleMedium),
         );
-    return Scaffold(
-      appBar: AppBar(title: Text(s.profile)),
-      body: Column(
-        children: [
-          ColoredBox(
-            color: context.palette.header,
-            child: FlockPattern(
-              child: SizedBox(
-                width: double.infinity,
-                height: 176,
-                child: Center(
-                  child: MemberPin(
-                    mark: PersonMark(
-                      avatar: _avatar,
-                      initials: _initials,
-                      size: 20,
-                    ),
-                    label: _name.text.trim(),
-                    color: lookColors[_color % lookColors.length],
-                  ),
-                ),
-              ),
+    final photo = _photo;
+    final preview = ColoredBox(
+      color: context.palette.header,
+      child: FlockPattern(
+        child: Center(
+          child: MemberPin(
+            photo: photo,
+            mark: PersonMark(
+              avatar: _avatar,
+              initials: _initials,
+              size: 20,
             ),
+            label: _name.text.trim(),
+            color: lookColors[_color % lookColors.length],
           ),
-          Expanded(
+        ),
+      ),
+    );
+    final fields = Column(
+      key: _fields,
+      children: [
+        Expanded(
+          child: Narrow(
             child: ListView(
               padding: const EdgeInsets.fromLTRB(18, 16, 18, 18),
               children: [
                 Text(s.profileNote, style: text.bodySmall),
+                const SizedBox(height: 14),
+                OutlinedButton.icon(
+                  onPressed: _saving ? null : _pickPhoto,
+                  icon: Icon(
+                    Icons.photo_camera_rounded,
+                    color: context.palette.accent,
+                  ),
+                  label: Text(photo == null ? s.addPhoto : s.changePhoto),
+                ),
+                if (photo != null)
+                  TextButton(
+                    onPressed: () => setState(() {
+                      _photo = null;
+                      _newPhoto = true;
+                    }),
+                    child: Text(s.removePhoto),
+                  ),
                 const SizedBox(height: 14),
                 TextField(
                   controller: _name,
@@ -133,14 +169,16 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   picked: _color,
                   onPick: (i) => setState(() => _color = i),
                 ),
-                title(s.icon),
-                IconPicker(
-                  icons: avatarIcons,
-                  picked: _avatar,
-                  letters: _initials,
-                  color: lookColors[_color % lookColors.length],
-                  onPick: (icon) => setState(() => _avatar = icon),
-                ),
+                if (photo == null) ...[
+                  title(s.icon),
+                  IconPicker(
+                    icons: avatarIcons,
+                    picked: _avatar,
+                    letters: _initials,
+                    color: lookColors[_color % lookColors.length],
+                    onPick: (icon) => setState(() => _avatar = icon),
+                  ),
+                ],
                 const SizedBox(height: 22),
                 TextField(
                   controller: _phone,
@@ -158,8 +196,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
               ],
             ),
           ),
-          SafeArea(
-            top: false,
+        ),
+        SafeArea(
+          top: false,
+          child: Narrow(
             child: Padding(
               padding: const EdgeInsets.fromLTRB(18, 8, 18, 14),
               child: FilledButton(
@@ -168,8 +208,24 @@ class _ProfileScreenState extends State<ProfileScreen> {
               ),
             ),
           ),
-        ],
-      ),
+        ),
+      ],
+    );
+    return Scaffold(
+      appBar: AppBar(title: Text(s.profile)),
+      body: isWide(context)
+          ? Row(
+              children: [
+                Expanded(flex: 2, child: preview),
+                Expanded(flex: 3, child: fields),
+              ],
+            )
+          : Column(
+              children: [
+                SizedBox(height: 176, width: double.infinity, child: preview),
+                Expanded(child: fields),
+              ],
+            ),
     );
   }
 }

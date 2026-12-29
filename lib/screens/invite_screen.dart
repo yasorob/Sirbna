@@ -7,6 +7,7 @@ import '../l10n/strings.dart';
 import '../theme.dart';
 import '../widgets/brand_header.dart';
 import '../widgets/code_card.dart';
+import '../widgets/layout.dart';
 import '../widgets/open_link.dart';
 import '../widgets/run_or_explain.dart';
 
@@ -48,7 +49,7 @@ class _InviteScreenState extends State<InviteScreen> {
         children: [
           BrandHeader(title: s.invite, canGoBack: true),
           Expanded(
-            child: ListView(
+            child: Narrow(child: ListView(
               padding: const EdgeInsets.all(20),
               children: [
                 Text(s.inviteNote, style: text.bodyLarge),
@@ -92,7 +93,7 @@ class _InviteScreenState extends State<InviteScreen> {
                   child: Text(s.newCode),
                 ),
               ],
-            ),
+            )),
           ),
         ],
       ),

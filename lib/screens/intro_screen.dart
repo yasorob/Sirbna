@@ -8,6 +8,7 @@ import '../brand/sirbna_logo.dart';
 import '../l10n/strings.dart';
 import '../theme.dart';
 import '../widgets/language_button.dart';
+import '../widgets/layout.dart';
 import '../widgets/member_pin.dart';
 
 /// Three short pages the first time the app opens.
@@ -43,10 +44,62 @@ class _IntroScreenState extends State<IntroScreen> {
     }
   }
 
+  Widget _content(BuildContext context, int i) {
+    final s = S.of(context);
+    final text = Theme.of(context).textTheme;
+    final picture = ClipRRect(
+      borderRadius: BorderRadius.circular(36),
+      child: ColoredBox(
+        color: context.palette.header,
+        child: FlockPattern(
+          scale: 0.8,
+          child: Center(
+            child: Padding(
+              padding: const EdgeInsets.all(8),
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: _pictures[i],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    final title = Text(
+      s.intro[i].$1,
+      textAlign: TextAlign.center,
+      style: text.headlineSmall,
+    );
+    final words = Text(
+      s.intro[i].$2,
+      textAlign: TextAlign.center,
+      style: text.bodyLarge?.copyWith(color: context.palette.muted),
+    );
+    if (isWide(context)) {
+      return Row(
+        children: [
+          Expanded(child: picture),
+          const SizedBox(width: 24),
+          Expanded(child: SpreadColumn(children: [
+            Column(children: [title, const SizedBox(height: 6), words]),
+          ])),
+        ],
+      );
+    }
+    return Column(
+      children: [
+        Expanded(child: picture),
+        const SizedBox(height: 26),
+        title,
+        const SizedBox(height: 6),
+        SizedBox(height: 112, child: SingleChildScrollView(child: words)),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final s = S.of(context);
-    final text = Theme.of(context).textTheme;
     return Scaffold(
       body: SafeArea(
         child: Column(
@@ -68,42 +121,7 @@ class _IntroScreenState extends State<IntroScreen> {
                 onPageChanged: (i) => setState(() => _page = i),
                 itemBuilder: (context, i) => Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 24),
-                  child: Column(
-                    children: [
-                      Expanded(
-                        child: ClipRRect(
-                          borderRadius: BorderRadius.circular(36),
-                          child: ColoredBox(
-                            color: context.palette.header,
-                            child: FlockPattern(
-                              scale: 0.8,
-                              child: Center(
-                                child: FittedBox(child: _pictures[i]),
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 26),
-                      Text(
-                        s.intro[i].$1,
-                        textAlign: TextAlign.center,
-                        style: text.headlineSmall,
-                      ),
-                      const SizedBox(height: 6),
-                      SizedBox(
-                        height: 112,
-                        child: SingleChildScrollView(
-                          child: Text(
-                            s.intro[i].$2,
-                            textAlign: TextAlign.center,
-                            style: text.bodyLarge
-                                ?.copyWith(color: context.palette.muted),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
+                  child: _content(context, i),
                 ),
               ),
             ),
@@ -121,13 +139,15 @@ class _IntroScreenState extends State<IntroScreen> {
                   ),
               ],
             ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(24, 12, 24, 20),
+            Narrow(child: Padding(
+              padding: isShort(context)
+                  ? const EdgeInsets.fromLTRB(24, 2, 24, 8)
+                  : const EdgeInsets.fromLTRB(24, 12, 24, 20),
               child: FilledButton(
                 onPressed: _next,
                 child: Text(_page == _pictures.length - 1 ? s.start : s.next),
               ),
-            ),
+            )),
           ],
         ),
       ),

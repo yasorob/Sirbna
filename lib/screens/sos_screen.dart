@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../app.dart';
 import '../l10n/strings.dart';
 import '../theme.dart';
+import '../widgets/layout.dart';
 import '../widgets/run_or_explain.dart';
 
 Future<void> openSos(BuildContext context) => Navigator.of(context).push(
@@ -79,22 +80,34 @@ class _SosScreenState extends State<SosScreen>
       ),
       body: SafeArea(
         child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: SizedBox(
-            width: double.infinity,
-            child: open ? _openCall(context) : _button(context),
+          padding: EdgeInsets.symmetric(
+            horizontal: 24,
+            vertical: isShort(context) ? 6 : 24,
           ),
+          child: open ? _openCall(context) : _button(context),
         ),
       ),
     );
   }
 
+  /// The picture above the words, or next to them on a phone's side.
+  Widget _layOut(Widget picture, List<Widget> words) => isWide(context)
+      ? Row(
+          children: [
+            Expanded(
+              child: Center(child: FittedBox(child: picture)),
+            ),
+            const SizedBox(width: 24),
+            Expanded(child: SpreadColumn(gap: 10, children: words)),
+          ],
+        )
+      : SpreadColumn(children: [picture, ...words]);
+
   Widget _openCall(BuildContext context) {
     final s = S.of(context);
-    return Column(
-      mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-      children: [
-        const Icon(Icons.campaign_rounded, size: 110, color: Colors.white),
+    return _layOut(
+      const Icon(Icons.campaign_rounded, size: 110, color: Colors.white),
+      [
         _Message(s.sosSent),
         _Notice(s.sosSentNote),
         FilledButton(
@@ -112,9 +125,7 @@ class _SosScreenState extends State<SosScreen>
 
   Widget _button(BuildContext context) {
     final s = S.of(context);
-    return Column(
-      mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-      children: [
+    return _layOut(
         Semantics(
           button: true,
           label: s.sosSend,
@@ -159,6 +170,7 @@ class _SosScreenState extends State<SosScreen>
             ),
           ),
         ),
+      [
         _Message(
           switch (_state) {
             _SosState.ready => s.sosHold,

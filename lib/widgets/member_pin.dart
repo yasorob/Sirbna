@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 
 import '../brand/looks.dart';
@@ -15,6 +17,8 @@ class MemberPin extends StatelessWidget {
     required this.mark,
     required this.label,
     required this.color,
+    this.photo,
+    this.isOld = false,
   });
 
   static const width = 150.0;
@@ -26,8 +30,15 @@ class MemberPin extends StatelessWidget {
   final String label;
   final Color color;
 
+  /// Fills the pin's head instead of the mark.
+  final Uint8List? photo;
+
+  /// Fades a pin that shows where someone was, not where they are.
+  final bool isOld;
+
   @override
   Widget build(BuildContext context) {
+    final photo = this.photo;
     return SizedBox(
       width: width,
       height: height,
@@ -40,7 +51,9 @@ class MemberPin extends StatelessWidget {
         ),
         Positioned(
           bottom: height / 2,
-          child: SizedBox(
+          child: Opacity(
+            opacity: isOld ? 0.55 : 1,
+            child: SizedBox(
             width: _pinHeight * 200 / 281,
             height: _pinHeight,
             child: Stack(
@@ -52,12 +65,16 @@ class MemberPin extends StatelessWidget {
                   solid: true,
                   raised: true,
                 ),
-                Positioned(
-                  top: 10,
-                  child: mark,
-                ),
+                if (photo == null)
+                  Positioned(top: 10, child: mark)
+                else
+                  Positioned(
+                    top: 4.5,
+                    child: PersonPhoto(photo: photo, size: 46.5),
+                  ),
               ],
             ),
+          ),
           ),
         ),
         Positioned(
@@ -117,7 +134,9 @@ class MemberAvatar extends StatelessWidget {
   final double radius;
 
   @override
-  Widget build(BuildContext context) => Container(
+  Widget build(BuildContext context) {
+    final photo = member.photo;
+    return Container(
         width: radius * 2,
         height: radius * 2,
         alignment: Alignment.center,
@@ -129,10 +148,34 @@ class MemberAvatar extends StatelessWidget {
               ? Border.all(color: Colors.white54, width: 1.2)
               : null,
         ),
-        child: PersonMark(
-          avatar: member.avatar,
-          initials: member.initials,
-          size: radius * 0.72,
+        // The person's color stays around the photo as a ring.
+        child: photo == null
+            ? PersonMark(
+                avatar: member.avatar,
+                initials: member.initials,
+                size: radius * 0.72,
+              )
+            : PersonPhoto(photo: photo, size: radius * 1.84),
+      );
+  }
+}
+
+class PersonPhoto extends StatelessWidget {
+  const PersonPhoto({super.key, required this.photo, required this.size});
+
+  final Uint8List photo;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) => ClipOval(
+        child: Image.memory(
+          photo,
+          width: size,
+          height: size,
+          fit: BoxFit.cover,
+          gaplessPlayback: true,
+          filterQuality: FilterQuality.medium,
+          errorBuilder: (_, __, ___) => SizedBox.square(dimension: size),
         ),
       );
 }

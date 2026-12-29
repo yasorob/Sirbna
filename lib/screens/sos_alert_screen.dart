@@ -7,6 +7,8 @@ import '../data/models.dart';
 import '../l10n/strings.dart';
 import '../theme.dart';
 import '../widgets/base_map.dart';
+import '../widgets/layout.dart';
+import '../widgets/member_pin.dart';
 import '../widgets/open_link.dart';
 
 /// Someone in the family pressed the emergency button. Turns calm by itself
@@ -21,18 +23,12 @@ class SosAlertScreen extends StatelessWidget {
     final store = StoreScope.of(context);
     final cancelled = !store.activeSos.any((m) => m.id == message.id);
     final position = message.position;
+    final photo = store.memberById(message.memberId)?.photo;
     final s = S.of(context);
     final ago = s.ago(message.at, store.now);
     final text = Theme.of(context).textTheme;
     final color = cancelled ? SirbnaColors.teal : SirbnaColors.danger;
-    return Scaffold(
-      backgroundColor: color,
-      body: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.all(20),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
+    final words = [
               Icon(
                 cancelled ? Icons.check_circle_rounded : Icons.sos,
                 size: 64,
@@ -54,9 +50,8 @@ class SosAlertScreen extends StatelessWidget {
                 textAlign: TextAlign.center,
                 style: text.bodyLarge?.copyWith(color: Colors.white),
               ),
-              const SizedBox(height: 16),
-              Expanded(
-                child: position == null
+    ];
+    final map = position == null
                     ? const SizedBox()
                     : ClipRRect(
                         borderRadius: BorderRadius.circular(24),
@@ -78,10 +73,25 @@ class SosAlertScreen extends StatelessWidget {
                                       width: 60,
                                       height: 80,
                                       alignment: Alignment.topCenter,
-                                      child: SirbnaPin(
-                                        height: 80,
-                                        color: color,
-                                        raised: true,
+                                      child: Stack(
+                                        alignment: Alignment.topCenter,
+                                        children: [
+                                          SirbnaPin(
+                                            height: 80,
+                                            color: color,
+                                            raised: true,
+                                            solid: photo != null,
+                                          ),
+                                          if (photo != null)
+                                            Padding(
+                                              padding:
+                                                  const EdgeInsets.only(top: 5),
+                                              child: PersonPhoto(
+                                                photo: photo,
+                                                size: 47,
+                                              ),
+                                            ),
+                                        ],
                                       ),
                                     ),
                                   ],
@@ -95,9 +105,8 @@ class SosAlertScreen extends StatelessWidget {
                             ),
                           ],
                         ),
-                      ),
-              ),
-              const SizedBox(height: 16),
+                      );
+    final actions = [
               if (store.memberById(message.memberId)?.phone
                   case final phone? when !cancelled)
                 Padding(
@@ -129,8 +138,48 @@ class SosAlertScreen extends StatelessWidget {
                 onPressed: () => Navigator.pop(context),
                 child: Text(cancelled ? s.thankGod : s.sosSeen),
               ),
-            ],
-          ),
+    ];
+    return Scaffold(
+      backgroundColor: color,
+      body: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.all(20),
+          child: isWide(context)
+              ? Row(
+                  children: [
+                    if (position != null) ...[
+                      Expanded(child: map),
+                      const SizedBox(width: 20),
+                    ],
+                    Expanded(
+                      child: Center(
+                        child: SingleChildScrollView(
+                          child: Narrow(
+                            width: 460,
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                ...words,
+                                const SizedBox(height: 14),
+                                ...actions,
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                )
+              : Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    ...words,
+                    const SizedBox(height: 16),
+                    Expanded(child: map),
+                    const SizedBox(height: 16),
+                    ...actions,
+                  ],
+                ),
         ),
       ),
     );

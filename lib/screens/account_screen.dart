@@ -1,17 +1,22 @@
 import 'package:flutter/material.dart';
 
 import '../app.dart';
+import '../brand/bird.dart';
 import '../brand/looks.dart';
 import '../data/family_store.dart';
 import '../l10n/strings.dart';
 import '../theme.dart';
 import '../widgets/brand_header.dart';
+import '../widgets/layout.dart';
 import '../widgets/member_pin.dart';
+import '../widgets/option_row.dart';
 import '../widgets/run_or_explain.dart';
+import 'family_screen.dart';
 import 'help_screen.dart';
 import 'invite_screen.dart';
 import 'profile_screen.dart';
 import 'return_code_screen.dart';
+import 'shell_screen.dart';
 
 /// Me: my look, my sharing, the family, and this phone's settings.
 class AccountScreen extends StatelessWidget {
@@ -22,35 +27,19 @@ class AccountScreen extends StatelessWidget {
 
   Future<void> _leave(BuildContext context, FamilyStore store) async {
     final s = S.of(context);
-    final last = store.members.length == 1;
-    final sure = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: Text(s.leaveQuestion),
-        content: Text(last ? '${s.leaveNote}\n\n${s.leaveLast}' : s.leaveNote),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: Text(s.cancel),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: Text(s.leaveNow),
-          ),
-        ],
-      ),
+    final next = store.nextAdmin;
+    final sure = await askFirst(
+      context,
+      title: s.leaveQuestion,
+      note: [
+        s.leaveNote,
+        if (store.members.length == 1) s.leaveLast,
+        if (next != null) s.leaveAdmin(next.name),
+      ].join('\n\n'),
+      yes: s.leaveNow,
     );
-    if (!(sure ?? false) || !context.mounted) return;
+    if (!sure || !context.mounted) return;
     await runOrExplain(context, store.leaveFamily);
-  }
-
-  Future<void> _rename(BuildContext context, FamilyStore store) async {
-    final name = await showDialog<String>(
-      context: context,
-      builder: (_) => _RenameDialog(name: store.family?.name ?? ''),
-    );
-    if (name == null || name.isEmpty || !context.mounted) return;
-    await runOrExplain(context, () => store.renameFamily(name));
   }
 
   @override
@@ -75,42 +64,57 @@ class AccountScreen extends StatelessWidget {
                   child: CircleAvatar(
                     radius: 31,
                     backgroundColor: Colors.white,
-                    child: MemberAvatar(
-                      member: me,
-                      color: lookColor(me.color, index),
-                      radius: 28,
+                    child: Stack(
+                      clipBehavior: Clip.none,
+                      children: [
+                        MemberAvatar(
+                          member: me,
+                          color: lookColor(me.color, index),
+                          radius: 28,
+                        ),
+                        const PositionedDirectional(
+                          end: -5,
+                          bottom: -3,
+                          child: CircleAvatar(
+                            radius: 12,
+                            backgroundColor: Colors.white,
+                            foregroundColor: SirbnaColors.tealDark,
+                            child: Icon(Icons.photo_camera_rounded, size: 15),
+                          ),
+                        ),
+                      ],
                     ),
                   ),
                 ),
         ),
         Expanded(
-          child: ListView(
+          child: Narrow(child: ListView(
             padding: const EdgeInsets.fromLTRB(16, 18, 16, 24),
             children: [
+              _FirstSteps(store: store, open: (screen) => _open(context, screen)),
               _SharingCard(store: store),
               const SizedBox(height: 14),
-              _Row(
+              OptionRow(
                 icon: Icons.face_rounded,
                 title: s.profile,
                 onTap: () => _open(context, const ProfileScreen()),
               ),
-              _Row(
+              OptionRow(
                 icon: Icons.replay_rounded,
                 title: s.myReturnCode,
                 onTap: () => _open(context, const ReturnCodeScreen()),
               ),
               _Title(s.familySettings),
-              _Row(
+              OptionRow(
+                icon: Icons.groups_rounded,
+                title: s.manageFamily,
+                onTap: () => _open(context, const FamilyScreen()),
+              ),
+              OptionRow(
                 icon: Icons.person_add_alt_1_rounded,
                 title: s.inviteSomeone,
                 onTap: () => _open(context, const InviteScreen()),
               ),
-              if (me?.isAdmin ?? false)
-                _Row(
-                  icon: Icons.edit_rounded,
-                  title: s.renameFamily,
-                  onTap: () => _rename(context, store),
-                ),
               _Title(s.alerts),
               for (final (label, value, set) in [
                 (
@@ -156,30 +160,126 @@ class AccountScreen extends StatelessWidget {
                 onPick: (en) => settings.language = en ? 'en' : 'ar',
               ),
               const SizedBox(height: 20),
-              _Row(
+              OptionRow(
                 icon: Icons.help_outline_rounded,
                 title: s.howItWorks,
                 onTap: () => _open(context, const HelpScreen()),
               ),
-              _Row(
+              OptionRow(
                 icon: Icons.info_outline_rounded,
                 title: s.about,
                 onTap: () => showLicensePage(
                   context: context,
                   applicationName: s.appName,
-                  applicationVersion: '0.4.0',
+                  applicationVersion: '0.5.0',
                 ),
               ),
-              _Row(
+              OptionRow(
                 icon: Icons.logout_rounded,
                 title: s.leave,
                 color: palette.danger,
                 onTap: () => _leave(context, store),
               ),
             ],
-          ),
+          )),
         ),
       ],
+    );
+  }
+}
+
+/// What is worth doing once, until it is done or closed.
+class _FirstSteps extends StatelessWidget {
+  const _FirstSteps({required this.store, required this.open});
+
+  final FamilyStore store;
+  final ValueChanged<Widget> open;
+
+  @override
+  Widget build(BuildContext context) {
+    final settings = AppScope.of(context);
+    final s = S.of(context);
+    final palette = context.palette;
+    final text = Theme.of(context).textTheme;
+    final steps = [
+      (
+        store.me?.photo != null,
+        s.stepPhoto,
+        () => open(const ProfileScreen()),
+      ),
+      (
+        store.members.length > 1,
+        s.stepInvite,
+        () => open(const InviteScreen()),
+      ),
+      (
+        store.places.isNotEmpty,
+        s.stepPlace,
+        () => ShellScreen.around(context)?.openPlaces(),
+      ),
+      (
+        settings.seenReturnCode,
+        s.stepReturn,
+        () => open(const ReturnCodeScreen()),
+      ),
+    ];
+    final done = steps.where((step) => step.$1).length;
+    if (store.me == null || settings.hideSteps || done == steps.length) {
+      return const SizedBox.shrink();
+    }
+    return Container(
+      margin: const EdgeInsets.only(bottom: 14),
+      padding: const EdgeInsets.fromLTRB(18, 10, 8, 10),
+      decoration: BoxDecoration(
+        color: palette.card,
+        borderRadius: BorderRadius.circular(22),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Expanded(child: Text(s.firstSteps, style: text.titleMedium)),
+              // One bird for each step, colored in as they are done.
+              for (var i = 0; i < steps.length; i++)
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 2),
+                  child: Bird(
+                    width: 20,
+                    color: i < done ? palette.accent : palette.soft,
+                  ),
+                ),
+              IconButton(
+                tooltip: s.close,
+                icon: const Icon(Icons.close_rounded, size: 20),
+                color: palette.muted,
+                onPressed: () => settings.hideSteps = true,
+              ),
+            ],
+          ),
+          for (final (isDone, label, go) in steps)
+            if (!isDone)
+              InkWell(
+                borderRadius: BorderRadius.circular(12),
+                onTap: go,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 10),
+                  child: Row(
+                    children: [
+                      Icon(
+                        Icons.radio_button_off_rounded,
+                        size: 21,
+                        color: palette.accent,
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(child: Text(label, style: text.bodyLarge)),
+                      Icon(Icons.chevron_right_rounded, color: palette.muted),
+                    ],
+                  ),
+                ),
+              ),
+        ],
+      ),
     );
   }
 }
@@ -262,44 +362,6 @@ class _SharingCard extends StatelessWidget {
   }
 }
 
-class _RenameDialog extends StatefulWidget {
-  const _RenameDialog({required this.name});
-
-  final String name;
-
-  @override
-  State<_RenameDialog> createState() => _RenameDialogState();
-}
-
-class _RenameDialogState extends State<_RenameDialog> {
-  late final _name = TextEditingController(text: widget.name);
-
-  @override
-  void dispose() {
-    _name.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final s = S.of(context);
-    return AlertDialog(
-      title: Text(s.renameFamily),
-      content: TextField(controller: _name, autofocus: true, maxLength: 40),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context),
-          child: Text(s.cancel),
-        ),
-        TextButton(
-          onPressed: () => Navigator.pop(context, _name.text.trim()),
-          child: Text(s.save),
-        ),
-      ],
-    );
-  }
-}
-
 class _Title extends StatelessWidget {
   const _Title(this.text);
 
@@ -339,46 +401,4 @@ class _Choice<T extends Object> extends StatelessWidget {
         selected: {picked},
         onSelectionChanged: (choice) => onPick(choice.first),
       );
-}
-
-class _Row extends StatelessWidget {
-  const _Row({
-    required this.icon,
-    required this.title,
-    required this.onTap,
-    this.color,
-  });
-
-  final IconData icon;
-  final String title;
-  final VoidCallback onTap;
-  final Color? color;
-
-  @override
-  Widget build(BuildContext context) {
-    final palette = context.palette;
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 8),
-      child: Material(
-        color: palette.card,
-        borderRadius: BorderRadius.circular(18),
-        child: ListTile(
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(18),
-          ),
-          minTileHeight: 58,
-          leading: Icon(icon, color: color ?? palette.accent),
-          title: Text(
-            title,
-            style: Theme.of(context)
-                .textTheme
-                .titleMedium
-                ?.copyWith(color: color ?? palette.ink),
-          ),
-          trailing: Icon(Icons.chevron_right_rounded, color: palette.muted),
-          onTap: onTap,
-        ),
-      ),
-    );
-  }
 }

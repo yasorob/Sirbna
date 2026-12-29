@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../app.dart';
+import '../brand/flight.dart';
 import '../brand/flock_pattern.dart';
 import '../brand/looks.dart';
 import '../data/family_store.dart';
@@ -80,8 +81,9 @@ class _ChatScreenState extends State<ChatScreen> {
     final canDelete = message.isMine || (store.me?.isAdmin ?? false);
     final choice = await showModalBottomSheet<String>(
       context: context,
+      isScrollControlled: true,
       builder: (context) => SafeArea(
-        child: Padding(
+        child: SingleChildScrollView(
           padding: const EdgeInsets.fromLTRB(16, 18, 16, 10),
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -153,8 +155,11 @@ class _ChatScreenState extends State<ChatScreen> {
     final chat = store.chat;
     final outgoing = store.outgoing.reversed.toList();
     final count = outgoing.length + chat.length + 1;
-    return Column(
+    // With the keyboard up on a phone's side, the messages come first.
+    return LayoutBuilder(
+      builder: (context, box) => Column(
       children: [
+        if (box.maxHeight > 250)
         BrandHeader(
           title: store.family?.name ?? s.chat,
           subtitle: s.chatNote,
@@ -165,17 +170,7 @@ class _ChatScreenState extends State<ChatScreen> {
             color: context.palette.chatBird,
             scale: 0.8,
             child: chat.isEmpty && outgoing.isEmpty
-                ? Center(
-                    child: Padding(
-                      padding: const EdgeInsets.all(36),
-                      child: Text(
-                        s.chatEmpty,
-                        textAlign: TextAlign.center,
-                        style: text.titleMedium
-                            ?.copyWith(color: context.palette.muted),
-                      ),
-                    ),
-                  )
+                ? EmptyFlight(text: s.chatEmpty)
                 : ListView.builder(
                     reverse: true,
                     padding: const EdgeInsets.fromLTRB(12, 12, 12, 8),
@@ -191,8 +186,9 @@ class _ChatScreenState extends State<ChatScreen> {
                   ),
           ),
         ),
-        _composer(store, s),
+        _composer(store, s, showIdeas: box.maxHeight > 250),
       ],
+      ),
     );
   }
 
@@ -240,7 +236,7 @@ class _ChatScreenState extends State<ChatScreen> {
     );
   }
 
-  Widget _composer(FamilyStore store, S s) {
+  Widget _composer(FamilyStore store, S s, {required bool showIdeas}) {
     final palette = context.palette;
     final text = Theme.of(context).textTheme;
     final replyTo = _replyTo;
@@ -272,7 +268,7 @@ class _ChatScreenState extends State<ChatScreen> {
                   ),
                 ],
               )
-            else
+            else if (showIdeas)
               SizedBox(
                 height: 42,
                 child: ListView(

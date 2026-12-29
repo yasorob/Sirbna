@@ -269,7 +269,7 @@ test('only an admin manages the family, and there is always one', async () => {
   await as('mom', "select rename_family('سرب جديد')");
   assert.equal((await as('sara', 'select name from families'))[0].name, 'سرب جديد');
   // The only admin can't step down.
-  await as('mom', 'select set_admin($1, false)', [mom]);
+  await assert.rejects(as('mom', 'select set_admin($1, false)', [mom]), /last_admin/);
   assert.equal((await as('mom', 'select role from members where id = $1', [mom]))[0].role, 'admin');
   const [{ invite_code: before }] = await as('mom', 'select invite_code from families');
   await as('mom', 'select remove_member($1)', [people.sara]);
@@ -379,4 +379,82 @@ test('a battery running low is told once', async () => {
   for (const level of [40, 15, 14, 9]) await at(level);
   const rows = await as('mom', "select extra from messages where body = 'battery'");
   assert.deepEqual(rows, [{ extra: '15' }]);
+});
+
+test('a photo is for the family only, and only its owner changes it', async () => {
+  await family();
+  const photo = `/9j/${'A'.repeat(400)}`;
+  await as('sara', 'select set_photo($1)', [photo]);
+  assert.deepEqual(
+    await as('mom', 'select member_id, jpeg from photos'),
+    [{ member_id: people.sara, jpeg: photo }],
+  );
+  const seen = await as('mom', 'select name from members where photo_at is not null');
+  assert.deepEqual(seen, [{ name: 'سارة' }]);
+  assert.deepEqual(await as('stranger', 'select * from photos'), []);
+  await assert.rejects(as('anon', 'select * from photos'), /permission/);
+  await assert.rejects(as('anon', 'select set_photo($1)', [photo]), /permission/);
+  await assert.rejects(as('stranger', 'select set_photo($1)', [photo]));
+  await assert.rejects(as('mom', "update photos set jpeg = '/9j/B'"), /permission/);
+  await assert.rejects(as('mom', 'delete from photos'), /permission/);
+});
+
+test('a photo must be a small picture', async () => {
+  await family();
+  for (const bad of ['', '<script>', `/9j/${'A'.repeat(120000)}`]) {
+    await assert.rejects(as('mom', 'select set_photo($1)', [bad]), /check/);
+  }
+});
+
+test('a photo comes back with its person, and goes when they leave', async () => {
+  await family();
+  await as('sara', "select set_photo('/9j/AAAA')");
+  const [{ my_return_code: code }] = await as('sara', 'select my_return_code()');
+  await as('newPhone', 'select rejoin_family($1)', [code]);
+  assert.deepEqual(await as('mom', 'select member_id from photos'), [
+    { member_id: people.newPhone },
+  ]);
+  await as('newPhone', 'select set_photo(null)');
+  assert.deepEqual(await as('mom', 'select * from photos'), []);
+  await as('newPhone', "select set_photo('/9j/AAAA')");
+  await as('newPhone', 'select leave_family()');
+  assert.deepEqual(await as('mom', 'select * from photos'), []);
+});
+
+test('the last admin cannot step down, and changes are told', async () => {
+  await family();
+  const set = (who, member, on) =>
+    as(who, 'select set_admin($1, $2)', [people[member], on]);
+  await assert.rejects(set('mom', 'mom', false), /last_admin/);
+  await assert.rejects(set('sara', 'sara', true), /admin_only/);
+  await set('mom', 'sara', true);
+  await set('mom', 'sara', true);
+  await set('mom', 'mom', false);
+  const lines = await as('mom', "select body, extra from messages where body like 'admin%' order by id");
+  assert.deepEqual(lines, [
+    { body: 'admin_on', extra: 'سارة' },
+    { body: 'admin_off', extra: 'أمي' },
+  ]);
+  await as('sara', 'select leave_family()');
+  const [mom] = await as('mom', 'select role from members');
+  assert.equal(mom.role, 'admin');
+});
+
+test('nobody becomes an admin by making a return code for one', async () => {
+  await family();
+  const [{ invite_code }] = await as('mom', 'select invite_code from families');
+  await as('stranger', "select join_family($1, 'خالد')", [invite_code]);
+  const code = (who, member) => as(who, 'select make_return_code($1)', [people[member]]);
+  // The only admin can still be let back in.
+  assert.equal((await code('stranger', 'mom')).length, 1);
+  await as('mom', 'select set_admin($1, true)', [people.sara]);
+  await assert.rejects(code('stranger', 'mom'), /admin_only/);
+  assert.equal((await code('sara', 'mom')).length, 1);
+});
+
+test('joining with a name that is already there points to coming back', async () => {
+  await family();
+  const [{ invite_code }] = await as('mom', 'select invite_code from families');
+  await assert.rejects(as('newPhone', "select join_family($1, ' سارة ')", [invite_code]), /name_taken/);
+  await as('newPhone', "select join_family($1, 'سارة الصغيرة')", [invite_code]);
 });

@@ -14,6 +14,7 @@ import 'package:sirbna/data/call_controller.dart';
 import 'package:sirbna/data/family_store.dart';
 import 'package:sirbna/data/models.dart';
 import 'package:sirbna/l10n/strings.dart';
+import 'package:sirbna/screens/family_screen.dart';
 import 'package:sirbna/screens/help_screen.dart';
 import 'package:sirbna/screens/invite_screen.dart';
 import 'package:sirbna/screens/member_sheet.dart';
@@ -23,6 +24,7 @@ import 'package:sirbna/screens/return_code_screen.dart';
 import 'package:sirbna/screens/shell_screen.dart';
 import 'package:sirbna/screens/sos_screen.dart';
 import 'package:sirbna/widgets/base_map.dart';
+import 'package:sirbna/widgets/side_bar.dart';
 
 import 'fakes.dart';
 
@@ -53,12 +55,13 @@ void main() {
     }
   });
 
-  for (final (look, english, theme) in [
-    ('ar', false, ThemeMode.light),
-    ('en-night', true, ThemeMode.dark),
+  for (final (look, english, theme, size) in [
+    ('ar', false, ThemeMode.light, const Size(780, 1688)),
+    ('en-night', true, ThemeMode.dark, const Size(780, 1688)),
+    ('ar-side', false, ThemeMode.light, const Size(1688, 740)),
   ]) {
     testWidgets('screens $look', (tester) async {
-      tester.view.physicalSize = const Size(780, 1688);
+      tester.view.physicalSize = size;
       tester.view.devicePixelRatio = 2;
       addTearDown(tester.view.reset);
       final s = S(english);
@@ -74,6 +77,10 @@ void main() {
       final calls =
           CallController(repository: repository, newEngine: FakeEngine.new);
       final now = DateTime.now();
+      final photos = [
+        drawnPhoto(),
+        drawnPhoto(back: [150, 205, 235]),
+      ];
       var shot = 0;
 
       Future<void> settle() async {
@@ -102,9 +109,16 @@ void main() {
           alerts: FakeAlerts(),
         ),
       );
+      final page = tester.element(find.byType(MaterialApp));
+      await tester.runAsync(() async {
+        for (final photo in photos) {
+          await precacheImage(MemoryImage(photo), page);
+        }
+      });
       await shoot('intro');
       settings.seenIntro = true;
       await shoot('welcome');
+      await tester.ensureVisible(find.text(s.comingBack));
       await tester.tap(find.text(s.comingBack));
       await shoot('come-back');
 
@@ -147,7 +161,7 @@ void main() {
           position: const LatLng(24.7743, 46.6386),
           updatedAt: now,
           battery: 76,
-          avatar: 'bird',
+          photo: photos[0],
           color: 5,
           lastRead: 10,
         ),
@@ -166,7 +180,7 @@ void main() {
           position: const LatLng(24.7812, 46.6502),
           updatedAt: now.subtract(const Duration(minutes: 4)),
           battery: 14,
-          avatar: 'heart',
+          photo: photos[1],
           color: 2,
         ),
       ]);
@@ -244,7 +258,9 @@ void main() {
       ]) {
         await tester.tap(
           find.descendant(
-            of: find.byType(NavigationBar),
+            of: find.byType(
+              size.width > size.height ? SideBar : NavigationBar,
+            ),
             matching: find.text(tab),
           ),
         );
@@ -252,12 +268,13 @@ void main() {
       }
 
       final shell = tester.element(find.byType(ShellScreen));
-      showMemberSheet(shell, 'dad').ignore();
+      showMemberSheet(shell, 'sara').ignore();
       await shoot('person');
       Navigator.of(shell).pop();
       await settle();
 
       for (final (name, screen) in [
+        ('family', const FamilyScreen()),
         ('profile', const ProfileScreen()),
         ('place', PlaceEditor(place: store.places[1])),
         ('return-code', const ReturnCodeScreen()),

@@ -1,5 +1,7 @@
 import 'dart:async';
+import 'dart:typed_data';
 
+import 'package:image/image.dart' as img;
 import 'package:latlong2/latlong.dart';
 import 'package:sirbna/data/alert_player.dart';
 import 'package:sirbna/data/call_engine.dart';
@@ -29,6 +31,8 @@ class FakeRepository implements FamilyRepository {
   final answers = <String>[];
   String? rejoinedWith;
   ({String name, int? color, String? avatar, String? phone})? profile;
+  final photos = <Uint8List?>[];
+  final admins = <(String, bool)>[];
   Family? family;
 
   /// When set, every call to the server fails this way.
@@ -86,7 +90,16 @@ class FakeRepository implements FamilyRepository {
   Future<void> removeMember(String memberId) async => _check();
 
   @override
-  Future<void> setAdmin(String memberId, bool isAdmin) async => _check();
+  Future<void> setAdmin(String memberId, bool isAdmin) async {
+    _check();
+    admins.add((memberId, isAdmin));
+  }
+
+  @override
+  Future<void> setPhoto(Uint8List? jpeg) async {
+    _check();
+    photos.add(jpeg);
+  }
 
   @override
   Future<void> updateProfile({
@@ -308,4 +321,17 @@ class FakeLocation implements LocationService {
 
   @override
   Future<int?> batteryLevel() async => 80;
+}
+
+/// A drawn face, in place of someone's photo.
+Uint8List drawnPhoto({List<int> back = const [250, 214, 165]}) {
+  img.Color rgb(int r, int g, int b) => img.ColorRgb8(r, g, b);
+  final picture = img.Image(width: 160, height: 160);
+  img.fill(picture, color: rgb(back[0], back[1], back[2]));
+  img.fillCircle(picture, x: 80, y: 170, radius: 62, color: rgb(60, 90, 130));
+  img.fillCircle(picture, x: 80, y: 66, radius: 44, color: rgb(70, 45, 35));
+  img.fillCircle(picture, x: 80, y: 78, radius: 36, color: rgb(224, 172, 130));
+  img.fillCircle(picture, x: 67, y: 76, radius: 4, color: rgb(40, 30, 30));
+  img.fillCircle(picture, x: 93, y: 76, radius: 4, color: rgb(40, 30, 30));
+  return img.encodeJpg(picture);
 }

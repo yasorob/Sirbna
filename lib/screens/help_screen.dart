@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../l10n/strings.dart';
 import '../theme.dart';
 import '../widgets/brand_header.dart';
+import '../widgets/layout.dart';
 
 /// Explains the parts that aren't obvious.
 class HelpScreen extends StatelessWidget {
@@ -14,6 +15,7 @@ class HelpScreen extends StatelessWidget {
         IconKey.comeBack => Icons.replay_rounded,
         IconKey.call => Icons.headset_mic_rounded,
         IconKey.gps => Icons.gps_fixed_rounded,
+        IconKey.admin => Icons.shield_outlined,
         IconKey.bell => Icons.notifications_active_rounded,
       };
 
@@ -26,7 +28,7 @@ class HelpScreen extends StatelessWidget {
         children: [
           BrandHeader(title: s.howItWorks, canGoBack: true),
           Expanded(
-            child: ListView(
+            child: Narrow(child: ListView(
               padding: const EdgeInsets.fromLTRB(20, 20, 20, 28),
               children: [
                 for (final (icon, title, body) in s.help)
@@ -55,7 +57,7 @@ class HelpScreen extends StatelessWidget {
                     ),
                   ),
               ],
-            ),
+            )),
           ),
         ],
       ),

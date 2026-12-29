@@ -33,6 +33,8 @@ void main() {
       'renamed',
       'return_code',
       'battery',
+      'admin_on',
+      'admin_off',
     ]) {
       final line = FamilyMessage(
         id: 1,

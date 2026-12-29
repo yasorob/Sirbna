@@ -1,5 +1,9 @@
+import 'dart:typed_data';
+import 'dart:ui' as ui;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:image/image.dart' as img;
 import 'package:latlong2/latlong.dart';
 import 'package:sirbna/app.dart';
 import 'package:sirbna/data/alert_player.dart';
@@ -19,6 +23,8 @@ import 'package:sirbna/screens/sos_alert_screen.dart';
 import 'package:sirbna/screens/welcome_screen.dart';
 import 'package:sirbna/widgets/base_map.dart';
 import 'package:sirbna/widgets/member_pin.dart';
+import 'package:sirbna/widgets/photo_picker.dart';
+import 'package:sirbna/widgets/side_bar.dart';
 
 import 'fakes.dart';
 
@@ -434,6 +440,113 @@ void main() {
     final context = tester.element(find.byType(AccountScreen));
     expect(Theme.of(context).brightness, Brightness.dark);
     expect(Directionality.of(context), TextDirection.ltr);
+    await close(tester);
+  });
+
+  testWidgets('a photo takes the place of the icon', (tester) async {
+    await open(tester);
+    repository.members.add([
+      Member(id: 'نورة', name: 'نورة', isMe: true, photo: drawnPhoto()),
+    ]);
+    await settle(tester);
+    expect(find.byType(PersonPhoto), findsWidgets);
+    await tester.tap(find.text(s.account));
+    await settle(tester);
+    await tester.tap(find.text(s.profile));
+    await settle(tester);
+    expect(find.text(s.icon), findsNothing);
+    await tester.tap(find.text(s.removePhoto));
+    await settle(tester);
+    expect(find.text(s.icon), findsOneWidget);
+    await tester.tap(find.text(s.save));
+    await settle(tester);
+    expect(repository.photos, [null]);
+    await close(tester);
+  });
+
+  testWidgets('framing a photo makes a small square one', (tester) async {
+    Uint8List? made;
+    final image = (await tester.runAsync(() async {
+      final codec = await ui.instantiateImageCodec(drawnPhoto());
+      return (await codec.getNextFrame()).image;
+    }))!;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Builder(
+          builder: (context) => TextButton(
+            onPressed: () async => made = await Navigator.of(context).push(
+              MaterialPageRoute<Uint8List>(
+                builder: (_) => PhotoFrameScreen(image: image),
+              ),
+            ),
+            child: const Text('open'),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('open'));
+    await settle(tester);
+    // Turning the phone starts the frame over, and doesn't break it.
+    tester.view.physicalSize = const Size(1200, 2400);
+    addTearDown(tester.view.reset);
+    await settle(tester);
+    await tester.tap(find.text(const S(true).usePhoto));
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(seconds: 1)),
+    );
+    await settle(tester);
+    final jpeg = img.decodeJpg(made!)!;
+    expect((jpeg.width, jpeg.height), (320, 320));
+    // The middle of the face is in the middle of the frame.
+    expect(jpeg.getPixel(160, 170).r, greaterThan(190));
+  });
+
+  testWidgets('turning the phone keeps the page and what is written on it',
+      (tester) async {
+    await open(tester);
+    await addFamily(tester);
+    await tester.tap(find.text(s.chat));
+    await settle(tester);
+    await tester.enterText(find.byType(TextField), 'نص ما انرسل');
+    tester.view.physicalSize = const Size(2200, 1080);
+    await settle(tester);
+    expect(find.byType(SideBar), findsOneWidget);
+    expect(find.byType(NavigationBar), findsNothing);
+    expect(find.text('نص ما انرسل'), findsOneWidget);
+    await close(tester);
+  });
+
+  testWidgets('a shared pin lists who is there', (tester) async {
+    await open(tester);
+    const home = LatLng(24.7, 46.6);
+    repository.members.add([
+      person('نورة', isMe: true, at: home),
+      person('سارة', at: home),
+    ]);
+    await settle(tester);
+    await tester.tap(find.text('2'));
+    await settle(tester);
+    expect(find.text(s.sameSpot), findsOneWidget);
+    await close(tester);
+  });
+
+  testWidgets('the only admin hears what to do first', (tester) async {
+    await open(tester);
+    await addFamily(tester, admin: true);
+    await tester.tap(find.text(s.account));
+    await settle(tester);
+    await tester.tap(find.text(s.manageFamily));
+    await settle(tester);
+    expect(find.text(s.onlyAdmin), findsOneWidget);
+    expect(find.text(s.stepDown), findsNothing);
+    await tester.tap(find.text('سارة'));
+    await settle(tester);
+    await tester.ensureVisible(find.text(s.makeAdmin));
+    await tester.tap(find.text(s.makeAdmin));
+    await settle(tester);
+    await tester.tap(find.widgetWithText(TextButton, s.makeAdmin));
+    await settle(tester);
+    expect(repository.admins, [('سارة', true)]);
     await close(tester);
   });
 }

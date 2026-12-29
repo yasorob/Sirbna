@@ -9,7 +9,9 @@ import '../data/call_controller.dart';
 import '../data/family_store.dart';
 import '../data/models.dart';
 import '../l10n/strings.dart';
+import '../widgets/layout.dart';
 import '../widgets/run_or_explain.dart';
+import '../widgets/side_bar.dart';
 import 'account_screen.dart';
 import 'arrival_sheet.dart';
 import 'call_screen.dart';
@@ -25,11 +27,15 @@ import 'sos_alert_screen.dart';
 class ShellScreen extends StatefulWidget {
   const ShellScreen({super.key});
 
+  /// The tabs around [context], for what can lead to the map.
+  static ShellScreenState? around(BuildContext context) =>
+      context.findAncestorStateOfType<ShellScreenState>();
+
   @override
-  State<ShellScreen> createState() => _ShellScreenState();
+  State<ShellScreen> createState() => ShellScreenState();
 }
 
-class _ShellScreenState extends State<ShellScreen>
+class ShellScreenState extends State<ShellScreen>
     with WidgetsBindingObserver {
   static const _chatTab = 1;
 
@@ -39,6 +45,9 @@ class _ShellScreenState extends State<ShellScreen>
   late final AlertPlayer _alerts = AppScope.alertsOf(context);
   late final CallController _calls = CallScope.read(context);
   final _mapKey = GlobalKey<MapScreenState>();
+
+  /// Keeps every page as it is when the phone is turned.
+  final _pagesKey = GlobalKey();
   int _tab = 0;
   bool _sosOpen = false;
   bool _sheetOpen = false;
@@ -106,6 +115,14 @@ class _ShellScreenState extends State<ShellScreen>
     _open(0);
     _mapKey.currentState?.showSpot(position, message.memberName);
   }
+
+  void showMember(String memberId) {
+    if (!mounted) return;
+    _open(0);
+    _mapKey.currentState?.showMember(memberId);
+  }
+
+  void openPlaces() => _open(2);
 
   /// Once this phone is out of the family, no page or question about it may
   /// stay on top of the welcome screen.
@@ -230,7 +247,11 @@ class _ShellScreenState extends State<ShellScreen>
       return;
     }
     _sheetOpen = true;
-    final greet = await showArrivalSheet(context, event);
+    final greet = await showArrivalSheet(
+      context,
+      event,
+      member: _store.memberById(event.memberId),
+    );
     _sheetOpen = false;
     if (greet ?? false) await _send('#safe');
   }
@@ -262,51 +283,77 @@ class _ShellScreenState extends State<ShellScreen>
   Widget build(BuildContext context) {
     final s = S.of(context);
     final unread = StoreScope.of(context).unread;
+    final wide = isWide(context);
+    final tabs = <TabInfo>[
+      (
+        icon: Icons.map_outlined,
+        selectedIcon: Icons.map_rounded,
+        label: s.map,
+        badge: 0,
+      ),
+      (
+        icon: Icons.forum_outlined,
+        selectedIcon: Icons.forum_rounded,
+        label: s.chat,
+        badge: unread,
+      ),
+      (
+        icon: Icons.home_work_outlined,
+        selectedIcon: Icons.home_work_rounded,
+        label: s.places,
+        badge: 0,
+      ),
+      (
+        icon: Icons.history_rounded,
+        selectedIcon: Icons.history_rounded,
+        label: s.history,
+        badge: 0,
+      ),
+      (
+        icon: Icons.person_outline_rounded,
+        selectedIcon: Icons.person_rounded,
+        label: s.account,
+        badge: 0,
+      ),
+    ];
+    final pages = IndexedStack(
+      key: _pagesKey,
+      index: _tab,
+      children: [
+        MapScreen(key: _mapKey),
+        ChatScreen(onShowOnMap: _showOnMap),
+        const PlacesScreen(),
+        const HistoryScreen(),
+        const AccountScreen(),
+      ],
+    );
     return Scaffold(
-      body: IndexedStack(
-        index: _tab,
-        children: [
-          MapScreen(key: _mapKey),
-          ChatScreen(onShowOnMap: _showOnMap),
-          const PlacesScreen(),
-          const HistoryScreen(),
-          const AccountScreen(),
-        ],
-      ),
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: _tab,
-        onDestinationSelected: _open,
-        destinations: [
-          NavigationDestination(
-            icon: const Icon(Icons.map_outlined),
-            selectedIcon: const Icon(Icons.map_rounded),
-            label: s.map,
-          ),
-          NavigationDestination(
-            icon: Badge.count(
-              count: unread,
-              isLabelVisible: unread > 0,
-              child: const Icon(Icons.forum_outlined),
+      body: wide
+          ? Row(
+              children: [
+                SideBar(tabs: tabs, picked: _tab, onPick: _open),
+                Expanded(child: pages),
+              ],
+            )
+          : pages,
+      bottomNavigationBar: wide
+          ? null
+          : NavigationBar(
+              selectedIndex: _tab,
+              onDestinationSelected: _open,
+              destinations: [
+                for (final tab in tabs)
+                  NavigationDestination(
+                    icon: Badge.count(
+                      count: tab.badge,
+                      isLabelVisible: tab.badge > 0,
+                      child: Icon(tab.icon),
+                    ),
+                    selectedIcon: Icon(tab.selectedIcon),
+                    label: tab.label,
+                  ),
+              ],
             ),
-            selectedIcon: const Icon(Icons.forum_rounded),
-            label: s.chat,
-          ),
-          NavigationDestination(
-            icon: const Icon(Icons.home_work_outlined),
-            selectedIcon: const Icon(Icons.home_work_rounded),
-            label: s.places,
-          ),
-          NavigationDestination(
-            icon: const Icon(Icons.history_rounded),
-            label: s.history,
-          ),
-          NavigationDestination(
-            icon: const Icon(Icons.person_outline_rounded),
-            selectedIcon: const Icon(Icons.person_rounded),
-            label: s.account,
-          ),
-        ],
-      ),
     );
   }
 }
