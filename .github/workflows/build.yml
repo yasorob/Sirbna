@@ -46,8 +46,19 @@ jobs:
           path: out
           if-no-files-found: error
 
+  database:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci --prefix supabase/tests
+      - run: npm test --prefix supabase/tests
+
   publish:
-    needs: build
+    needs: [build, database]
     if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     permissions:
