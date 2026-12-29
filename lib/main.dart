@@ -8,6 +8,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'app.dart';
 import 'data/alert_player.dart';
 import 'data/app_settings.dart';
+import 'data/background_watch.dart';
 import 'data/call_controller.dart';
 import 'data/call_engine.dart';
 import 'data/family_store.dart';
@@ -29,10 +30,11 @@ Future<void> main() async {
     url: SupabaseConfig.url,
     publishableKey: SupabaseConfig.publishableKey,
   );
+  final watch = BackgroundWatch.ofThisPhone(settings);
   final repository = SupabaseFamilyRepository(Supabase.instance.client);
   final store = FamilyStore(
     repository: repository,
-    location: DeviceLocationService(settings),
+    location: DeviceLocationService(settings, watch),
     seenAlerts: PrefsSeenAlerts(),
   );
   unawaited(store.load());
@@ -41,7 +43,8 @@ Future<void> main() async {
       store: store,
       settings: settings,
       calls: CallController(repository: repository, newEngine: WebRtcEngine.new),
-      alerts: DeviceAlertPlayer(settings),
+      alerts: DeviceAlertPlayer(settings, watch),
+      watch: watch,
       splash: true,
     ),
   );

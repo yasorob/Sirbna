@@ -571,11 +571,55 @@ class S {
       );
   String get updateWeb => _('فيه نسخة جديدة من سربنا.', 'A new version of Sirbna is out.');
   String get updateNow => _('حدّث', 'Update');
-  String get keepRunning => _('خلّ سربنا يشتغل بالخلفية', 'Keep Sirbna running');
-  String get keepRunningNote => _(
-        'بعض الجوالات، مثل سامسونج وشاومي وهواوي، توقّف التطبيقات عشان توفّر البطارية، فيوقف مكانك وتنبيهاتك.\n\nافتح الإعدادات، ثم «البطارية»، واختر «بدون قيود». واسمح بالموقع الدقيق والإشعارات. ولا تمسح سربنا من قائمة التطبيقات المفتوحة.',
-        "Some phones, such as Samsung, Xiaomi and Huawei, stop apps to save battery, and then your location and alerts stop too.\n\nOpen the settings, then “Battery”, and choose “Unrestricted”. Allow precise location and notifications. And don't swipe Sirbna away from your open apps.",
+  String get alwaysOn => _('سربنا وهو مقفول', 'When Sirbna is closed');
+  String get alwaysOnNote => _(
+        'عشان توصلك النجدة والمكالمات والرسائل، وتشوف عائلتك مكانك، حتى لو قفلت التطبيق أو أعدت تشغيل الجوال، اسمح بهذي:',
+        'To get SOS, calls and messages, and for your family to see you, also when you close the app or restart your phone, allow these:',
       );
+  String get alwaysOnDone => _(
+        'كل شي مضبوط. سربنا يوصلك وهو مقفول.',
+        'All set. Sirbna reaches you while it is closed.',
+      );
+  String get alwaysOnPhones => _(
+        'في سامسونج وشاومي وهواوي وأوبو، افتح إعدادات التطبيق وتأكد إن البطارية «بدون قيود» والتشغيل التلقائي مسموح. وتوقيف التطبيق بالقوة من الإعدادات يوقف كل شي لين تفتحه.',
+        'On Samsung, Xiaomi, Huawei and Oppo, open the app settings and check that battery is “Unrestricted” and auto-start is allowed. Force-stopping the app in the settings stops everything until you open it.',
+      );
+  String get finishAlwaysOn => _(
+        'خطوة باقية عشان يشتغل وهو مقفول',
+        'One step left to work while closed',
+      );
+  String get allow => _('اسمح', 'Allow');
+  String get needNotifications => _('الإشعارات', 'Notifications');
+  String get needNotificationsNote => _(
+        'بدونها ما يطلع لك شي وأنت برا التطبيق.',
+        "Without them, nothing shows while you're outside the app.",
+      );
+  String get needLocation => _('الموقع طول الوقت', 'Location all the time');
+  String get needLocationNote => _(
+        'اختر «السماح طوال الوقت». وتقدر توقّف المشاركة من التطبيق متى ما تبي.',
+        'Choose “Allow all the time”. You can still pause sharing in the app whenever you want.',
+      );
+  String get needBattery => _('البطارية بدون قيود', 'Unrestricted battery');
+  String get needBatteryNote => _(
+        'عشان الجوال ما يوقّف سربنا وهو مقفول. يستهلك بطارية أكثر شوي.',
+        "So the phone doesn't stop Sirbna while it is closed. It uses a little more battery.",
+      );
+  String get watchChannel => _('سربنا وهو مقفول', 'While Sirbna is closed');
+  String get watchTitle => _('سربنا معك', 'Sirbna is with you');
+  String get watchText => _(
+        'يسمع لعائلتك ويشارك مكانك. توقفها من التطبيق.',
+        'Listening for your family and sharing your location. Pause it in the app.',
+      );
+  String get tapToAnswer => _('اضغط عشان ترد', 'Tap to answer');
+
+  /// One line about a message, as an alert shows it.
+  String messageLine(FamilyMessage m) => switch (m.kind) {
+        MessageKind.system => system(m),
+        MessageKind.ask => whereAreYou,
+        MessageKind.location => theirLocation,
+        MessageKind.sos => sosLine,
+        _ => quick(m.text ?? ''),
+      };
   String get openSettings => _('افتح الإعدادات', 'Open settings');
   String get callBack => _('اتصل', 'Call');
   static const downloadUrl =
@@ -593,8 +637,8 @@ class S {
         "Couldn't send it. Call someone now.",
       );
   String get sosSentNote => _(
-        'يشوفه اللي التطبيق شغّال عنده، ومعه مكانك. اتصل بأحد منهم بعد.',
-        'People whose app is running see it, with where you are. Call one of them too.',
+        'أرسلناه لعائلتك ومعه مكانك. اتصل بأحد منهم بعد، ممكن جواله بدون نت.',
+        "We sent it to your family, with where you are. Call one of them too: their phone may be offline.",
       );
   String get sosCancel => _('أنا بخير، ألغِ النداء', "I'm fine, cancel the SOS");
   String get sosCancelNote => _(
@@ -602,8 +646,8 @@ class S {
         'Cancelling stops it for everyone and tells them you are fine.',
       );
   String get sosTrial => _(
-        'نسخة تجريبية: النداء يوصل بس للي التطبيق شغّال عنده. لا تعتمد عليه لحاله.',
-        "Test version: it only reaches people whose app is running. Don't rely on it alone.",
+        'يحتاج نت عندك وعندهم. لا تعتمد عليه لحاله.',
+        "It needs internet on your phone and theirs. Don't rely on it alone.",
       );
   String get sosNotPolice => _(
         'ما يتصل بالإسعاف ولا الشرطة. في الخطر، اتصل بالطوارئ أول.',
@@ -639,8 +683,8 @@ class S {
   String get callEnded => _('انتهت المكالمة', 'Call ended');
   String get callDeclined => _('المكالمة ما انقبلت', 'Call declined');
   String get callNoAnswer => _(
-        'ما فيه رد. يمكن التطبيق مسكّر عنده.',
-        'No answer. Their app may be closed.',
+        'ما فيه رد.',
+        'No answer.',
       );
   String get callFailed => _(
         'شبكة الجوال ما سمحت بالمكالمة. جرّبوا الواي فاي، أو اتصال عادي.',
@@ -707,8 +751,8 @@ class S {
           IconKey.call,
           _('المكالمات', 'Calls'),
           _(
-            'المكالمة داخل سربنا مجانية وتمشي على النت، والصوت يروح من جوال لجوال. لازم يكون التطبيق شغّال عند الطرفين. بعض شبكات الجوال تمنعها، ووقتها جرّبوا الواي فاي أو اتصال عادي.',
-            'Calls in Sirbna are free and use the internet, with the sound going from phone to phone. The app must be running on both. Some mobile networks block this: then try Wi-Fi or a normal call.',
+            'المكالمة داخل سربنا مجانية وتمشي على النت، والصوت يروح من جوال لجوال. بعض شبكات الجوال تمنعها، ووقتها جرّبوا الواي فاي أو اتصال عادي.',
+            'Calls in Sirbna are free and use the internet, with the sound going from phone to phone. Some mobile networks block this: then try Wi-Fi or a normal call.',
           ),
         ),
         (
@@ -721,8 +765,8 @@ class S {
         ),
         (
           IconKey.battery,
-          keepRunning,
-          keepRunningNote,
+          alwaysOn,
+          '$alwaysOnNote ${_('الإشعارات، والموقع طول الوقت، والبطارية بدون قيود. تلقاها كلها في «حسابي».', 'notifications, location all the time, and unrestricted battery. They are all under “Me”.')}\n\n$alwaysOnPhones',
         ),
         (
           IconKey.iphone,
@@ -736,8 +780,8 @@ class S {
           IconKey.bell,
           _('التنبيهات', 'Alerts'),
           _(
-            'توصل للي التطبيق شغّال عنده، ولو كان على تطبيق ثاني. اللي مسكّره ما يوصله شي لين يفتحه. لا تعتمدوا عليها في الطوارئ.',
-            "They reach people whose app is running, even behind another app. If it is closed, nothing arrives until it is opened. Don't rely on them in an emergency.",
+            'على الأندرويد توصلك حتى لو التطبيق مقفول، إذا كمّلت «سربنا وهو مقفول». على الآيفون والمتصفح توصل وسربنا مفتوح بس. وكلها تحتاج نت، فلا تعتمدوا عليها لحالها في الطوارئ.',
+            "On Android they reach you even with the app closed, once you finish “When Sirbna is closed”. On an iPhone or in a browser, only while Sirbna is open. They all need internet, so don't rely on them alone in an emergency.",
           ),
         ),
       ];

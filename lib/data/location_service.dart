@@ -5,6 +5,7 @@ import 'package:latlong2/latlong.dart';
 
 import '../l10n/strings.dart';
 import 'app_settings.dart';
+import 'background_watch.dart';
 import 'fix_filter.dart';
 
 enum LocationAccess { granted, denied, blocked, serviceOff }
@@ -26,9 +27,13 @@ abstract class LocationService {
 
 /// Reads this phone's own location while the app is open or in the background.
 class DeviceLocationService implements LocationService {
-  DeviceLocationService(this._settings);
+  DeviceLocationService(this._settings, this._watch);
 
   final AppSettings _settings;
+  final BackgroundWatch _watch;
+
+  /// Allowed also while the app is not in use.
+  bool _always = false;
   final _battery = Battery();
 
   @override
@@ -40,6 +45,7 @@ class DeviceLocationService implements LocationService {
     if (permission == LocationPermission.denied) {
       permission = await Geolocator.requestPermission();
     }
+    _always = permission == LocationPermission.always;
     return _read(permission);
   }
 
@@ -85,7 +91,11 @@ class DeviceLocationService implements LocationService {
           ? AndroidSettings(
               accuracy: accuracy,
               intervalDuration: const Duration(seconds: 8),
-              foregroundNotificationConfig: ForegroundNotificationConfig(
+              // The service that watches for alerts is enough by itself, but
+              // only for a phone that allowed location all the time.
+              foregroundNotificationConfig: _always && _watch.isRunning
+                  ? null
+                  : ForegroundNotificationConfig(
                 notificationTitle: s.serviceTitle,
                 notificationText: s.serviceText,
                 notificationChannelName: s.serviceChannel,

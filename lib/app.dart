@@ -6,6 +6,7 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'brand/splash.dart';
 import 'data/alert_player.dart';
 import 'data/app_settings.dart';
+import 'data/background_watch.dart';
 import 'data/call_controller.dart';
 import 'data/family_store.dart';
 import 'l10n/strings.dart';
@@ -21,6 +22,7 @@ class SirbnaApp extends StatelessWidget {
     required this.settings,
     required this.calls,
     required this.alerts,
+    this.watch,
     this.splash = false,
   });
 
@@ -28,13 +30,17 @@ class SirbnaApp extends StatelessWidget {
   final AppSettings settings;
   final CallController calls;
   final AlertPlayer alerts;
+  final BackgroundWatch? watch;
   final bool splash;
+
+  static final _noWatch = BackgroundWatch();
 
   @override
   Widget build(BuildContext context) {
     return AppScope(
       settings: settings,
       alerts: alerts,
+      watch: watch ?? _noWatch,
       child: CallScope(
         calls: calls,
         child: StoreScope(
@@ -171,10 +177,15 @@ class AppScope extends InheritedNotifier<AppSettings> {
     super.key,
     required AppSettings settings,
     required this.alerts,
+    required this.watch,
     required super.child,
   }) : super(notifier: settings);
 
   final AlertPlayer alerts;
+  final BackgroundWatch watch;
+
+  static BackgroundWatch watchOf(BuildContext context) =>
+      context.getInheritedWidgetOfExactType<AppScope>()!.watch;
 
   static AppSettings of(BuildContext context) =>
       context.dependOnInheritedWidgetOfExactType<AppScope>()!.notifier!;

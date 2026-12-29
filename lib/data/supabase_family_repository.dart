@@ -5,6 +5,7 @@ import 'dart:typed_data';
 import 'package:latlong2/latlong.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import 'background_watch.dart';
 import 'family_repository.dart';
 import 'models.dart';
 
@@ -496,6 +497,12 @@ class SupabaseFamilyRepository implements FamilyRepository {
 
   @override
   Future<void> endCall(String callId) => _call('end_call', {'call': callId});
+
+  @override
+  Future<DeviceKey> registerDevice() async {
+    final device = await _get<Map<String, dynamic>>('register_device');
+    return (topic: device['topic'] as String, key: device['key'] as String);
+  }
 
   @override
   Future<List<Map<String, dynamic>>> iceServers() async {

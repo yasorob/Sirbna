@@ -1,11 +1,9 @@
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../app.dart';
 import '../brand/bird.dart';
 import '../brand/looks.dart';
 import '../data/family_store.dart';
-import '../data/location_service.dart';
 import '../data/update_check.dart';
 import '../l10n/strings.dart';
 import '../theme.dart';
@@ -14,6 +12,7 @@ import '../widgets/layout.dart';
 import '../widgets/member_pin.dart';
 import '../widgets/option_row.dart';
 import '../widgets/run_or_explain.dart';
+import 'always_on_screen.dart';
 import 'family_screen.dart';
 import 'help_screen.dart';
 import 'invite_screen.dart';
@@ -81,17 +80,6 @@ class AccountScreen extends StatelessWidget {
       final code = await store.leaveFamily(keep: keep);
       if (code != null) settings.keepFamily(code, name);
     });
-  }
-
-  Future<void> _keepRunning(BuildContext context, FamilyStore store) async {
-    final s = S.of(context);
-    final go = await askFirst(
-      context,
-      title: s.keepRunning,
-      note: s.keepRunningNote,
-      yes: s.openSettings,
-    );
-    if (go) await store.location.openSettings(LocationAccess.blocked);
   }
 
   @override
@@ -195,12 +183,12 @@ class AccountScreen extends StatelessWidget {
                 padding: const EdgeInsets.symmetric(horizontal: 14),
                 child: Text(s.alertsAlways, style: text.bodySmall),
               ),
-              if (!kIsWeb) ...[
+              if (AppScope.watchOf(context).isSupported) ...[
                 const SizedBox(height: 10),
                 OptionRow(
                   icon: Icons.battery_saver_rounded,
-                  title: s.keepRunning,
-                  onTap: () => _keepRunning(context, store),
+                  title: s.alwaysOn,
+                  onTap: () => _open(context, const AlwaysOnScreen()),
                 ),
               ],
               _Title(s.appearance),

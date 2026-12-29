@@ -95,7 +95,11 @@ void main() {
   }
 
   /// Opens the app at a phone's size.
-  Future<void> open(WidgetTester tester, {bool inFamily = true}) async {
+  Future<void> open(
+    WidgetTester tester, {
+    bool inFamily = true,
+    FakeWatch? watch,
+  }) async {
     tester.view.physicalSize = const Size(1080, 2200);
     tester.view.devicePixelRatio = 2.75;
     addTearDown(tester.view.reset);
@@ -107,6 +111,7 @@ void main() {
         settings: settings,
         calls: calls,
         alerts: alerts,
+        watch: watch,
       ),
     );
     await settle(tester);
@@ -628,6 +633,29 @@ void main() {
     location.emit(const LatLng(24.8, 46.7));
     await settle(tester);
     expect(repository.sent.last, const LatLng(24.8, 46.7));
+    await close(tester);
+  });
+
+  testWidgets('says what is missing to work while closed', (tester) async {
+    final watch = FakeWatch();
+    await open(tester, watch: watch);
+    repository.members.add([
+      person('نورة', isMe: true, at: const LatLng(24.7, 46.6)),
+      person('سارة'),
+    ]);
+    location.emit(const LatLng(24.7, 46.6));
+    await settle(tester);
+    expect(watch.running, isTrue);
+    await tester.tap(find.text(s.finishAlwaysOn));
+    await settle(tester);
+    for (var i = 0; i < 3; i++) {
+      await tester.tap(find.text(s.allow).first);
+      await settle(tester);
+    }
+    expect(find.text(s.alwaysOnDone), findsOneWidget);
+    await store.leaveFamily();
+    await settle(tester);
+    expect(watch.running, isFalse);
     await close(tester);
   });
 }

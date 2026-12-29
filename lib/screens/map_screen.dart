@@ -16,6 +16,7 @@ import '../widgets/layout.dart';
 import '../widgets/member_layer.dart';
 import '../widgets/member_pin.dart';
 import '../widgets/run_or_explain.dart';
+import 'always_on_screen.dart';
 import 'ask_sheet.dart';
 import 'invite_screen.dart';
 import 'member_sheet.dart';
@@ -211,7 +212,10 @@ class MapScreenState extends State<MapScreen> {
                 Expanded(
                   child: Align(
                     alignment: AlignmentDirectional.topStart,
-                    child: _Status(store: store),
+                    child: ListenableBuilder(
+                      listenable: AppScope.watchOf(context),
+                      builder: (context, _) => _Status(store: store),
+                    ),
                   ),
                 ),
                 const SizedBox(width: 10),
@@ -369,12 +373,25 @@ class _Status extends StatelessWidget {
                             Icons.my_location_rounded,
                             null,
                           )
-                        : (
-                            s.visible,
-                            palette.accent,
-                            Icons.check_circle_rounded,
-                            null,
-                          );
+                        : AppScope.watchOf(context).missing.isNotEmpty
+                            ? (
+                                s.finishAlwaysOn,
+                                palette.ink,
+                                Icons.shield_moon_rounded,
+                                () {
+                                  Navigator.of(context).push(
+                                    MaterialPageRoute<void>(
+                                      builder: (_) => const AlwaysOnScreen(),
+                                    ),
+                                  );
+                                },
+                              )
+                            : (
+                                s.visible,
+                                palette.accent,
+                                Icons.check_circle_rounded,
+                                null,
+                              );
     return Material(
       color: store.mySos != null ? SirbnaColors.danger : palette.surface,
       elevation: 2,

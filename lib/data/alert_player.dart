@@ -6,14 +6,16 @@ import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 
 import '../l10n/strings.dart';
 import 'app_settings.dart';
+import 'background_watch.dart';
+import 'notifications.dart';
 
 enum AlertKind { sos, call, chat, place }
 
 /// Gets the person's attention: with a sound while the app is in front, and
 /// with a notification while it runs behind another app.
 ///
-/// Nothing here reaches a phone where the app is closed. That needs a push
-/// service.
+/// Where the app is closed, the phone's own service does this instead. See
+/// watch_task.dart.
 abstract class AlertPlayer {
   Future<void> start();
 
@@ -31,9 +33,10 @@ abstract class AlertPlayer {
 }
 
 class DeviceAlertPlayer extends AlertPlayer {
-  DeviceAlertPlayer(this._settings);
+  DeviceAlertPlayer(this._settings, this._watch);
 
   final AppSettings _settings;
+  final BackgroundWatch _watch;
   final _notifications = FlutterLocalNotificationsPlugin();
   final _ringer = AudioPlayer();
   final _chime = AudioPlayer();
@@ -46,11 +49,7 @@ class DeviceAlertPlayer extends AlertPlayer {
   Future<void> start() async {
     if (_ready || !_isAndroid) return;
     try {
-      await _notifications.initialize(
-        settings: const InitializationSettings(
-          android: AndroidInitializationSettings('@drawable/ic_notification'),
-        ),
-      );
+      await startNotifications(_notifications);
       await _notifications
           .resolvePlatformSpecificImplementation<
               AndroidFlutterLocalNotificationsPlugin>()
@@ -67,40 +66,9 @@ class DeviceAlertPlayer extends AlertPlayer {
       await _play(kind);
       return;
     }
-    final s = S(_settings.isEnglish);
-    // Android fixes a channel's sound when it is first made. A new sound
-    // needs a new id.
-    final (channel, name, sound) = switch (kind) {
-      AlertKind.sos => ('sos_1', s.channelSos, 'sos'),
-      AlertKind.call => ('calls_1', s.channelCalls, 'ring'),
-      AlertKind.chat => ('chat_1', s.channelChat, 'chat'),
-      AlertKind.place => ('places_1', s.channelPlaces, 'arrival'),
-    };
-    final urgent = kind == AlertKind.sos || kind == AlertKind.call;
-    await _notifications.show(
-      id: kind.index,
-      title: title,
-      body: body,
-      notificationDetails: NotificationDetails(
-        android: AndroidNotificationDetails(
-          channel,
-          name,
-          importance: urgent ? Importance.max : Importance.high,
-          priority: urgent ? Priority.max : Priority.high,
-          sound: RawResourceAndroidNotificationSound(sound),
-          category: switch (kind) {
-            AlertKind.sos => AndroidNotificationCategory.alarm,
-            AlertKind.call => AndroidNotificationCategory.call,
-            AlertKind.chat => AndroidNotificationCategory.message,
-            AlertKind.place => AndroidNotificationCategory.status,
-          },
-          audioAttributesUsage: kind == AlertKind.sos
-              ? AudioAttributesUsage.alarm
-              : AudioAttributesUsage.notification,
-          styleInformation: BigTextStyleInformation(body),
-        ),
-      ),
-    );
+    // The service tells about everything while the app is not on the screen.
+    if (_watch.isRunning) return;
+    await postAlert(_notifications, S(_settings.isEnglish), kind, title, body);
   }
 
   @override
@@ -127,6 +95,7 @@ class DeviceAlertPlayer extends AlertPlayer {
 
   @override
   Future<void> ring() => _try(() async {
+        if (!inFront && _watch.isRunning) return;
         await _ringer.setReleaseMode(ReleaseMode.loop);
         await _ringer.play(AssetSource('sounds/ring.wav'));
       });

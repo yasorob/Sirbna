@@ -2,6 +2,7 @@ import 'dart:typed_data';
 
 import 'package:latlong2/latlong.dart';
 
+import 'background_watch.dart';
 import 'models.dart';
 
 enum FamilyError {
@@ -135,6 +136,9 @@ abstract class FamilyRepository {
   Future<void> answerCall(String callId, String answer);
 
   Future<void> endCall(String callId);
+
+  /// Gives this phone a key to hear the news with while the app is closed.
+  Future<DeviceKey> registerDevice();
 
   /// The servers that help two phones find each other.
   Future<List<Map<String, dynamic>>> iceServers();

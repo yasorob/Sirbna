@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'package:image/image.dart' as img;
 import 'package:latlong2/latlong.dart';
 import 'package:sirbna/data/alert_player.dart';
+import 'package:sirbna/data/background_watch.dart';
 import 'package:sirbna/data/call_engine.dart';
 import 'package:sirbna/data/family_repository.dart';
 import 'package:sirbna/data/location_service.dart';
@@ -241,6 +242,9 @@ class FakeRepository implements FamilyRepository {
   Future<void> endCall(String callId) async => ended.add(callId);
 
   @override
+  Future<DeviceKey> registerDevice() async => (topic: 't', key: 'k');
+
+  @override
   Future<List<Map<String, dynamic>>> iceServers() async => const [];
 
   @override
@@ -303,6 +307,35 @@ class FakeAlerts extends AlertPlayer {
 
   @override
   Future<void> stopRinging() async => ringing = false;
+}
+
+class FakeWatch extends BackgroundWatch {
+  Set<WatchNeed> needs = {...WatchNeed.values};
+  bool running = false;
+
+  @override
+  bool get isSupported => true;
+
+  @override
+  bool get isRunning => running;
+
+  @override
+  Set<WatchNeed> get missing => needs;
+
+  @override
+  Future<void> start(Future<DeviceKey> Function() register) async {
+    await register();
+    running = true;
+  }
+
+  @override
+  Future<void> stop() async => running = false;
+
+  @override
+  Future<void> fix(WatchNeed need) async {
+    needs = {...needs}..remove(need);
+    notifyListeners();
+  }
 }
 
 class MemorySeenAlerts implements SeenAlerts {

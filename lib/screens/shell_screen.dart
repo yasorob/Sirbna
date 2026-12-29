@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../app.dart';
 import '../data/alert_player.dart';
 import '../data/app_settings.dart';
+import '../data/background_watch.dart';
 import '../data/call_controller.dart';
 import '../data/family_store.dart';
 import '../data/models.dart';
@@ -55,6 +56,7 @@ class ShellScreenState extends State<ShellScreen>
   bool _sheetOpen = false;
   bool _callOpen = false;
   final _updates = UpdateCheck();
+  late final BackgroundWatch _watch = AppScope.watchOf(context);
 
   S get _s => S(_settings.isEnglish);
 
@@ -75,6 +77,8 @@ class ShellScreenState extends State<ShellScreen>
       await _store.start();
       await _store.shareMyLocation();
       await _alerts.start();
+      if (!mounted) return;
+      await _watch.start(_store.repository.registerDevice);
       await _updates.check();
     });
   }
@@ -89,6 +93,7 @@ class ShellScreenState extends State<ShellScreen>
     _calls.removeListener(_onCall);
     unawaited(_calls.stop());
     unawaited(_alerts.stopRinging());
+    if (_store.status == StoreStatus.noFamily) unawaited(_watch.stop());
     _updates.dispose();
     for (final s in _subscriptions) {
       unawaited(s.cancel());
@@ -100,10 +105,15 @@ class ShellScreenState extends State<ShellScreen>
   void didChangeAppLifecycleState(AppLifecycleState state) {
     final inFront = state == AppLifecycleState.resumed;
     _alerts.inFront = inFront;
+    _watch.inFront = inFront;
     _store.chatOpen = inFront && _tab == _chatTab;
     if (!inFront) return;
     unawaited(_alerts.clear(AlertKind.chat));
     unawaited(_alerts.clear(AlertKind.place));
+    unawaited(_alerts.clear(AlertKind.call));
+    unawaited(_alerts.clear(AlertKind.sos));
+    if (_calls.phase == CallPhase.incoming) unawaited(_alerts.ring());
+    unawaited(_watch.check());
     unawaited(_store.recheckLocation());
     unawaited(_store.refresh());
     unawaited(_updates.check());
@@ -216,12 +226,7 @@ class ShellScreenState extends State<ShellScreen>
 
   void _onMessage(FamilyMessage message) {
     if (!mounted || message.kind == MessageKind.sos) return;
-    final text = switch (message.kind) {
-      MessageKind.system => _s.system(message),
-      MessageKind.ask => _s.whereAreYou,
-      MessageKind.location => _s.theirLocation,
-      _ => _s.quick(message.text ?? ''),
-    };
+    final text = _s.messageLine(message);
     if (text.isEmpty) return;
     final system = message.kind == MessageKind.system;
     final ask = message.kind == MessageKind.ask;

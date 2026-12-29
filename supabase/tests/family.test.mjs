@@ -513,3 +513,87 @@ test('an arrival right after a place was added counts', async () => {
   const rows = await as('mom', 'select member_name, type from events');
   assert.deepEqual(rows, [{ member_name: 'سارة', type: 'arrived' }]);
 });
+
+async function withDevices() {
+  // Supabase's own function, which sends to a Realtime topic.
+  await db.exec(`create schema realtime; create table realtime.sent (topic text, private boolean);
+    create function realtime.send(payload jsonb, event text, topic text, private boolean default true)
+    returns void language sql as $$ insert into realtime.sent values (topic, private) $$;`);
+  await family();
+  const device = {};
+  for (const who of ['mom', 'sara']) {
+    [{ register_device: device[who] }] = await as(who, 'select register_device()');
+  }
+  const sync = async (who, ...place) => (await db.query('set role anon'), (await db.query(
+    'select device_sync($1, $2, $3, $4) as v', [device[who].key, place[0] ?? null, place[1] ?? null, 60],
+  ).finally(() => db.exec('reset role'))).rows[0].v);
+  const woken = async () => {
+    const { rows } = await db.query('delete from realtime.sent returning topic, private');
+    assert.ok(rows.every((r) => r.private === false));
+    return rows.map((r) => Object.keys(device).find((w) => r.topic === `device:${device[w].topic}`)).sort();
+  };
+  await woken();
+  return { device, sync, woken };
+}
+
+test('a closed phone is woken, and told once', async () => {
+  const { sync, woken } = await withDevices();
+  await as('sara', "select send_message('وصلت؟')");
+  assert.deepEqual(await woken(), ['mom']);
+  const news = await sync('mom');
+  assert.deepEqual(news.messages.map((m) => [m.kind, m.name, m.body]), [['text', 'سارة', 'وصلت؟']]);
+  assert.deepEqual((await sync('mom')).messages, []);
+  assert.deepEqual((await sync('sara')).messages, []);
+});
+
+test('a closed phone hears a call for help, and when it is over', async () => {
+  const { sync, woken } = await withDevices();
+  await as('sara', 'select send_sos($1, $2)', HOME);
+  assert.deepEqual(await woken(), ['mom']);
+  const first = await sync('mom');
+  assert.equal(first.messages[0].kind, 'sos');
+  assert.equal(first.open_sos.length, 1);
+  await as('sara', 'select cancel_sos()');
+  assert.ok((await woken()).includes('mom'));
+  assert.deepEqual((await sync('mom')).open_sos, []);
+});
+
+test('a closed phone rings, and learns what it missed', async () => {
+  const { sync, woken } = await withDevices();
+  const [{ id }] = await as('sara', "select start_call($1, 'o') as id", [people.mom]);
+  assert.deepEqual(await woken(), ['mom']);
+  assert.equal((await sync('mom')).call.name, 'سارة');
+  assert.equal((await sync('sara')).call, null);
+  await as('sara', 'select end_call($1)', [id]);
+  assert.deepEqual(await woken(), ['mom']);
+  const after = await sync('mom');
+  assert.equal(after.call, null);
+  assert.deepEqual(after.missed, ['سارة']);
+  assert.deepEqual((await sync('mom')).missed, []);
+});
+
+test('a closed phone still shares where it is, unless paused', async () => {
+  const { sync, woken } = await withDevices();
+  await sync('sara', ...AWAY);
+  await sync('sara', ...HOME);
+  assert.deepEqual(await woken(), ['mom']);
+  const news = await sync('mom');
+  assert.deepEqual(news.events.map((e) => [e.name, e.place, e.type]), [['سارة', 'البيت', 'arrived']]);
+  await as('sara', "select pause_sharing(now() + interval '1 hour')");
+  assert.ok((await sync('sara', ...AWAY)).paused_until);
+  assert.equal((await as('mom', "select lat from members where name = 'سارة'"))[0].lat, null);
+});
+
+test('a device key does one thing, and ends with its phone', async () => {
+  const { device, sync } = await withDevices();
+  const again = (await as('sara', 'select register_device()'))[0].register_device;
+  assert.deepEqual(again, device.sara);
+  await assert.rejects(as('anon', 'select register_device()'), /permission/);
+  await assert.rejects(as('mom', 'select * from private.devices'), /permission/);
+  assert.equal((await as('anon', "select device_sync('nope') as v"))[0].v, null);
+  const [{ my_return_code: code }] = await as('sara', 'select my_return_code()');
+  await as('newPhone', 'select rejoin_family($1)', [code]);
+  assert.equal(await sync('sara'), null);
+  await as('mom', 'select forget_my_device()');
+  assert.equal(await sync('mom'), null);
+});

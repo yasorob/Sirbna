@@ -14,6 +14,7 @@ import 'package:sirbna/data/call_controller.dart';
 import 'package:sirbna/data/family_store.dart';
 import 'package:sirbna/data/models.dart';
 import 'package:sirbna/l10n/strings.dart';
+import 'package:sirbna/screens/always_on_screen.dart';
 import 'package:sirbna/screens/family_screen.dart';
 import 'package:sirbna/screens/help_screen.dart';
 import 'package:sirbna/screens/invite_screen.dart';
@@ -111,6 +112,7 @@ void main() {
           settings: settings,
           calls: calls,
           alerts: FakeAlerts(),
+          watch: FakeWatch(),
         ),
       );
       final page = tester.element(find.byType(MaterialApp));
@@ -281,6 +283,7 @@ void main() {
         ('family', const FamilyScreen()),
         ('profile', const ProfileScreen()),
         ('place', PlaceEditor(place: store.places[1])),
+        ('always-on', const AlwaysOnScreen()),
         ('return-code', const ReturnCodeScreen()),
         ('invite', const InviteScreen()),
         ('help', const HelpScreen()),
