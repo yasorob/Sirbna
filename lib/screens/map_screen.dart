@@ -450,18 +450,6 @@ class MapScreenState extends State<MapScreen> {
                   ),
                 ),
               Padding(
-                          padding: const EdgeInsetsDirectional.only(end: 8),
-                          child: NearbyChip(
-                            kind: each,
-                            isOn: each == kind,
-                            onTap: () =>
-                                each == kind ? _closeAll() : _look(each),
-                          ),
-                        ),
-                    ],
-                  ),
-                ),
-              Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 14),
                 child: kind != null && _movedOn && spot == null
                     ? _LookHere(onTap: () => _look(kind, stay: true))
