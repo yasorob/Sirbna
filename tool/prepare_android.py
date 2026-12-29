@@ -15,6 +15,11 @@ if "isCoreLibraryDesugaringEnabled" not in text:
     )
     if not found:
         raise SystemExit("The Gradle template changed: no compileOptions block.")
+    text, found = re.subn(
+        r"compileSdk = flutter\.compileSdkVersion", "compileSdk = 37", text
+    )
+    if not found:
+        raise SystemExit("The Gradle template changed: no compileSdk line.")
     text += (
         "\ndependencies {\n"
         '    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.5")\n'
