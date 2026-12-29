@@ -1,0 +1,48 @@
+# Uses the published APK on an Android phone in the cloud. See
+# tool/device_test.py for what it does.
+name: Try on a phone
+
+on:
+  workflow_run:
+    workflows: [Build app]
+    types: [completed]
+  push:
+    branches: [app-foundation]
+    paths: ['tool/device_test.py', '.github/workflows/device.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  phone:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        api: [34]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Let the emulator use the hardware
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - run: curl -sSLf -o /tmp/sirbna.apk https://github.com/${{ github.repository }}/releases/download/preview/sirbna.apk
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: ${{ matrix.api }}
+          arch: x86_64
+          target: google_apis
+          profile: pixel_6
+          disable-animations: true
+          script: python3 tool/device_test.py /tmp/sirbna.apk
+      - name: Keep the pictures
+        if: ${{ !cancelled() }}
+        run: |
+          cd device-shots
+          git init -q -b device-shots
+          git add -A
+          git -c user.name="github-actions[bot]" -c user.email="github-actions[bot]@users.noreply.github.com" commit -q -m "Pictures from the phone"
+          git push -q --force "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" device-shots

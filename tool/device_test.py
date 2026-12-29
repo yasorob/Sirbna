@@ -1,0 +1,251 @@
+"""Uses the app on a real Android system, against the live server.
+
+Joins a family, closes the app the way people do, and checks that a call for
+help, a message, a voice call and the location still come through. Then turns
+the phone off and on, and checks again. Leaves nothing behind on the server.
+"""
+
+import json
+import pathlib
+import re
+import subprocess
+import sys
+import time
+import urllib.error
+import urllib.request
+
+APP = "com.sirbna.sirbna"
+config = pathlib.Path("lib/data/supabase_config.dart").read_text()
+URL = re.search(r"https://\w+\.supabase\.co", config)[0]
+KEY = re.search(r"sb_publishable_\w+", config)[0]
+SHOTS = pathlib.Path("device-shots")
+SHOTS.mkdir(exist_ok=True)
+failed = []
+
+
+def adb(*args, check=False, timeout=90):
+    done = subprocess.run(["adb", *args], capture_output=True, timeout=timeout)
+    if check and done.returncode:
+        raise RuntimeError(done.stderr.decode())
+    return done.stdout.decode(errors="replace")
+
+
+def shell(command):
+    return adb("shell", command)
+
+
+def shot(name):
+    done = subprocess.run(["adb", "exec-out", "screencap", "-p"], capture_output=True)
+    (SHOTS / f"{name}.png").write_bytes(done.stdout)
+
+
+def screen():
+    shell("uiautomator dump /sdcard/ui.xml")
+    return shell("cat /sdcard/ui.xml")
+
+
+def tap(text, tries=12, last=False):
+    for _ in range(tries):
+        found = [
+            node
+            for node in re.findall(r"<node [^>]*>", screen())
+            if text in (re.search(r' text="([^"]*)"', node)[1])
+            or text in (re.search(r'content-desc="([^"]*)"', node)[1])
+            or text in (re.search(r' hint="([^"]*)"', node) or ["", ""])[1]
+        ]
+        if found:
+            box = re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', found[-1 if last else 0])
+            x1, y1, x2, y2 = map(int, box.groups())
+            shell(f"input tap {(x1 + x2) // 2} {(y1 + y2) // 2}")
+            time.sleep(1.5)
+            return
+        time.sleep(1.5)
+    shot(f"missing-{re.sub(r'[^a-zA-Z]', '-', text)}")
+    raise RuntimeError(f"nothing on the screen says {text!r}")
+
+
+def fields():
+    return re.findall(r'class="android.widget.EditText"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', screen())
+
+
+def write(index, text):
+    x1, y1, x2, y2 = map(int, fields()[index])
+    shell(f"input tap {(x1 + x2) // 2} {(y1 + y2) // 2}")
+    time.sleep(1)
+    shell(f"input text '{text.replace(' ', '%s')}'")
+    time.sleep(1)
+
+
+class Person:
+    """Someone else in the family, straight on the server."""
+
+    def __init__(self):
+        self.token = KEY
+        self.token = self.post("/auth/v1/signup", {})["access_token"]
+
+    def ask(self, method, path, body=None):
+        request = urllib.request.Request(
+            URL + path,
+            method=method,
+            data=None if body is None else json.dumps(body).encode(),
+            headers={
+                "apikey": KEY,
+                "Authorization": f"Bearer {self.token}",
+                "Content-Type": "application/json",
+            },
+        )
+        try:
+            with urllib.request.urlopen(request, timeout=20) as answer:
+                text = answer.read().decode()
+        except urllib.error.HTTPError as e:
+            raise RuntimeError(f"{path}: {e.read().decode()}") from None
+        return json.loads(text) if text else None
+
+    def post(self, path, body):
+        return self.ask("POST", path, body)
+
+    def run(self, function, **values):
+        return self.post(f"/rest/v1/rpc/{function}", values)
+
+    def read(self, table):
+        return self.ask("GET", f"/rest/v1/{table}?select=*")
+
+    def other(self):
+        return next(m for m in self.read("members") if m["name"] == "Phone")
+
+
+def wait(what, ready, seconds=45):
+    start = time.time()
+    while time.time() - start < seconds:
+        if ready():
+            print(f"ok    {what} ({time.time() - start:.0f}s)", flush=True)
+            return True
+        time.sleep(1)
+    print(f"FAIL  {what}", flush=True)
+    shot(f"fail-{len(failed)}")
+    failed.append(what)
+    return False
+
+
+def notifications():
+    dump = shell("dumpsys notification --noredact")
+    live = dump.split("Notification List:")[-1].split("mArchive")[0]
+    return "\n".join(b for b in live.split("NotificationRecord(") if APP in b)
+
+
+def says(text):
+    return lambda: text in notifications()
+
+
+def is_silent(text):
+    return lambda: text not in notifications()
+
+
+def serving():
+    return "ForegroundService" in shell(f"dumpsys activity services {APP}") and "isForeground=true" in shell(
+        f"dumpsys activity services {APP}"
+    )
+
+
+def check_alerts(mom, when):
+    mom.run("send_message", body=f"dinner {when}")
+    wait(f"a message arrives, {when}", says(f"dinner {when}"))
+    mom.run("send_sos", at_lat=24.7, at_lng=46.6)
+    wait(f"a call for help arrives, {when}", says("SOS from Mom"))
+    shell("cmd statusbar expand-notifications")
+    time.sleep(2)
+    shot(f"sos-{when.replace(' ', '-')}")
+    shell("cmd statusbar collapse")
+    mom.run("cancel_sos")
+    wait(f"and goes when it is over, {when}", is_silent("SOS from Mom"))
+    call = mom.run("start_call", member=mom.other()["id"], offer="test")
+    wait(f"a voice call rings, {when}", says("Call from Mom"))
+    mom.run("end_call", call=call)
+    wait(f"and shows as missed, {when}", says("Missed call from Mom"))
+
+
+def main(apk):
+    mom = Person()
+    mom.run("create_family", family_name="Device test", my_name="Mom")
+    code = mom.read("families")[0]["invite_code"]
+    try:
+        adb("install", "-r", apk, check=True, timeout=300)
+        for name in ("ACCESS_FINE_LOCATION", "ACCESS_COARSE_LOCATION", "ACCESS_BACKGROUND_LOCATION", "POST_NOTIFICATIONS"):
+            shell(f"pm grant {APP} android.permission.{name}")
+        shell(f"dumpsys deviceidle whitelist +{APP}")
+        shell("settings put secure location_mode 3")
+        adb("emu", "geo", "fix", "46.6386", "24.7743")
+        shell(f"monkey -p {APP} -c android.intent.category.LAUNCHER 1")
+        time.sleep(12)
+        tap("Skip")
+        tap("invited")
+        shot("welcome")
+        write(0, "Phone")
+        write(1, code)
+        shell("input keyevent KEYCODE_BACK")
+        time.sleep(1)
+        tap("Join", last=True)
+        wait("the phone joins", lambda: any(m["name"] == "Phone" for m in mom.read("members")))
+        wait("its location arrives", lambda: mom.other()["lat"] is not None, 60)
+        wait("the service starts", serving, 60)
+        time.sleep(5)
+        shot("map")
+        mom.run("send_message", body="while open")
+        time.sleep(6)
+        if "while open" in notifications():
+            print("FAIL  the service stays quiet while the app is open")
+            failed.append("quiet while open")
+
+        shell("input keyevent KEYCODE_HOME")
+        time.sleep(3)
+        check_alerts(mom, "behind another app")
+
+        shell("input keyevent KEYCODE_APP_SWITCH")
+        time.sleep(3)
+        size = re.search(r"(\d+)x(\d+)", shell("wm size"))
+        w, h = int(size[1]), int(size[2])
+        shell(f"input swipe {w // 2} {h // 2} {w // 2} {h // 12} 150")
+        time.sleep(3)
+        shell("input keyevent KEYCODE_HOME")
+        wait("the app is closed", lambda: "MainActivity" not in shell("dumpsys activity activities"), 15)
+        time.sleep(4)
+        wait("the service is still there", serving, 30)
+        check_alerts(mom, "app closed")
+        # The service waits a little before it takes over from the app.
+        time.sleep(60)
+        moved = []
+
+        def arrives():
+            step = 24.80 + len(moved) / 1000
+            moved.append(step)
+            adb("emu", "geo", "fix", "46.70", f"{step:.4f}")
+            time.sleep(4)
+            lat = mom.other()["lat"]
+            return lat is not None and lat > 24.79
+
+        wait("the location moves with the app closed", arrives, 150)
+
+        adb("reboot")
+        adb("wait-for-device", timeout=240)
+        wait("the phone is back on", lambda: shell("getprop sys.boot_completed").strip() == "1", 240)
+        time.sleep(20)
+        shell("input keyevent 82")
+        if wait("the service starts by itself", serving, 120):
+            time.sleep(10)
+            check_alerts(mom, "after restart")
+        if failed:
+            print(shell("logcat -d -t 400 | grep -i 'flutter\\|sirbna\\|ForegroundService'")[-6000:])
+    except RuntimeError as e:
+        failed.append(str(e))
+        shot("error")
+        print("FAIL ", e)
+        print(shell("logcat -d -t 600 | grep -i 'flutter\\|sirbna\\|ForegroundService\\|AndroidRuntime'")[-6000:])
+    finally:
+        for member in mom.read("members"):
+            if member["name"] != "Mom":
+                mom.run("remove_member", member=member["id"])
+        mom.run("leave_family")
+    sys.exit(1 if failed else 0)
+
+
+main(sys.argv[1])
