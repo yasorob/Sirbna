@@ -28,7 +28,10 @@ class MemberPin extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Stack(
+    return SizedBox(
+      width: width,
+      height: height,
+      child: Stack(
       alignment: Alignment.topCenter,
       children: [
         const Positioned(
@@ -82,6 +85,7 @@ class MemberPin extends StatelessWidget {
           ),
         ),
       ],
+    ),
     );
   }
 }

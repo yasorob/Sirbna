@@ -40,8 +40,10 @@ jobs:
       - run: flutter pub get
       - run: flutter analyze --no-fatal-infos
       - run: flutter test --exclude-tags screens
+        timeout-minutes: 8
       # Pictures of the screens, to check the design by eye.
       - run: flutter test --tags screens --update-goldens
+        timeout-minutes: 5
         if: ${{ !cancelled() }}
       - uses: actions/upload-artifact@v4
         if: ${{ !cancelled() }}
