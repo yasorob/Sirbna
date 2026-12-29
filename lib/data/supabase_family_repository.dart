@@ -174,7 +174,10 @@ class SupabaseFamilyRepository implements FamilyRepository {
   }
 
   Future<void> _loadMembers() async {
-    final rows = await _client.from('members').select().order('joined_at');
+    final rows = await _client
+        .from('members')
+        .select()
+        .order('joined_at', ascending: true);
     if (_members.isClosed) return;
     _members.add([
       for (final row in rows)
@@ -191,7 +194,10 @@ class SupabaseFamilyRepository implements FamilyRepository {
   }
 
   Future<void> _loadPlaces() async {
-    final rows = await _client.from('places').select().order('created_at');
+    final rows = await _client
+        .from('places')
+        .select()
+        .order('created_at', ascending: true);
     if (_places.isClosed) return;
     _places.add([
       for (final row in rows)
