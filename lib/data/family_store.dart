@@ -36,6 +36,7 @@ class FamilyStore extends ChangeNotifier {
   final _subscriptions = <StreamSubscription<Object?>>[];
   StreamSubscription<LatLng>? _locationSubscription;
   Timer? _timer;
+  Timer? _locationRetry;
   bool _started = false;
   bool _disposed = false;
   Set<int>? _seenEvents;
@@ -257,6 +258,7 @@ class FamilyStore extends ChangeNotifier {
     _started = false;
     _seenEvents = null;
     _timer?.cancel();
+    _locationRetry?.cancel();
     for (final s in _subscriptions) {
       unawaited(s.cancel());
     }
@@ -476,16 +478,22 @@ class FamilyStore extends ChangeNotifier {
           myPosition = position;
           unawaited(_sendLocation());
         },
-        onError: (Object _) {
-          _locationSubscription = null;
-          locationAccess = LocationAccess.serviceOff;
-          _notify();
-        },
-        onDone: () => _locationSubscription = null,
+        onError: (Object _) => _lostLocation(),
+        onDone: _lostLocation,
         cancelOnError: true,
       );
     }
     return access;
+  }
+
+  /// GPS drops out in a tunnel or a basement, and comes back. Only what the
+  /// phone itself says is a reason to bother the person.
+  void _lostLocation() {
+    _locationSubscription = null;
+    _locationRetry?.cancel();
+    if (_started) {
+      _locationRetry = Timer(const Duration(seconds: 5), recheckLocation);
+    }
   }
 
   /// What tapping the line about a hidden location does. Once the phone has

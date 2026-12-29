@@ -320,6 +320,8 @@ class FakeLocation implements LocationService {
 
   void emit(LatLng position) => _positions.add(position);
 
+  void lose() => _positions.addError(Exception('no signal'));
+
   @override
   Future<LocationAccess> requestAccess() async => access;
 

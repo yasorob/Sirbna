@@ -500,3 +500,16 @@ test('the last one to leave has a week to take the family back', async () => {
   await db.query('select private.erase_closed()');
   assert.equal((await db.query('select * from families')).rows.length, 0);
 });
+
+test('an arrival right after a place was added counts', async () => {
+  await as('mom', "select create_family('عيلتنا', 'أمي')");
+  const [{ id, invite_code }] = await as('mom', 'select * from families');
+  await as('sara', "select join_family($1, 'سارة')", [invite_code]);
+  await go('sara', AWAY);
+  await go('mom', HOME);
+  await as('mom', "insert into places (family_id, name, lat, lng) values ($1, 'البيت', $2, $3)", [id, ...HOME]);
+  await go('mom', HOME);
+  await go('sara', HOME);
+  const rows = await as('mom', 'select member_name, type from events');
+  assert.deepEqual(rows, [{ member_name: 'سارة', type: 'arrived' }]);
+});

@@ -614,4 +614,20 @@ void main() {
     expect(find.text(s.locationBlocked), findsNothing);
     await close(tester);
   });
+
+  testWidgets('a lost GPS signal comes back by itself', (tester) async {
+    await open(tester);
+    await addFamily(tester);
+    location
+      ..emit(const LatLng(24.7, 46.6))
+      ..lose();
+    await settle(tester);
+    expect(find.text(s.locationOff), findsNothing);
+    await tester.pump(const Duration(seconds: 6));
+    await settle(tester);
+    location.emit(const LatLng(24.8, 46.7));
+    await settle(tester);
+    expect(repository.sent.last, const LatLng(24.8, 46.7));
+    await close(tester);
+  });
 }

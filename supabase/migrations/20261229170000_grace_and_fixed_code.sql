@@ -128,6 +128,26 @@ revoke all on function
 grant execute on function
   public.leave_family(boolean), public.new_return_code() to authenticated;
 
+-- Places --------------------------------------------------------------------
+
+-- A new or moved place starts from where everyone is, so the very next arrival
+-- counts. Without this, the first reading after it was only a starting point.
+create or replace function private.forget_presence() returns trigger
+language plpgsql security definer set search_path = '' as $$
+begin
+  delete from private.presence where place_id = new.id;
+  insert into private.presence (member_id, place_id, inside)
+  select m.id, new.id,
+    private.meters(m.lat, m.lng, new.lat, new.lng) <= new.radius
+  from public.members m
+  where m.family_id = new.family_id and m.lat is not null
+    and m.located_at > now() - interval '1 hour';
+  return new;
+end
+$$;
+create trigger place_added after insert on public.places
+  for each row execute function private.forget_presence();
+
 -- Erases on time where the server can keep time.
 do $$
 begin
