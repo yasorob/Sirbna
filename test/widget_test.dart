@@ -119,6 +119,20 @@ void main() {
     await settle(tester);
   }
 
+  Future<void> scrollTo(WidgetTester tester, Finder what) async {
+    await tester.scrollUntilVisible(
+      what,
+      150,
+      scrollable: find
+          .descendant(
+            of: find.byType(AccountScreen),
+            matching: find.byType(Scrollable),
+          )
+          .first,
+    );
+    await settle(tester);
+  }
+
   /// Stops the timers before the test ends.
   Future<void> close(WidgetTester tester) async {
     await tester.pumpWidget(const SizedBox());
@@ -452,6 +466,7 @@ void main() {
     expect(find.byType(PersonPhoto), findsWidgets);
     await tester.tap(find.text(s.account));
     await settle(tester);
+    await scrollTo(tester, find.text(s.profile));
     await tester.tap(find.text(s.profile));
     await settle(tester);
     expect(find.text(s.icon), findsNothing);
@@ -535,6 +550,7 @@ void main() {
     await addFamily(tester, admin: true);
     await tester.tap(find.text(s.account));
     await settle(tester);
+    await scrollTo(tester, find.text(s.manageFamily));
     await tester.tap(find.text(s.manageFamily));
     await settle(tester);
     expect(find.text(s.onlyAdmin), findsOneWidget);
