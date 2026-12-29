@@ -188,6 +188,49 @@ def check_alerts(mom, when):
     wait(f"and shows as missed, {when}", says("Missed call from Mom"))
 
 
+def shows(text):
+    return lambda: text in screen()
+
+
+def back():
+    shell("input keyevent KEYCODE_BACK")
+    time.sleep(2)
+
+
+def check_map(mom):
+    """Finds things on the real map, and gives it the whole screen."""
+    tap("Search places")
+    time.sleep(2)
+    write(0, "panda")
+    wait("the search finds a shop", lambda: len(re.findall(r"km away|m away", screen())) > 1, 30)
+    shot("search")
+    # The keyboard would lie over the results.
+    back()
+    tap("away")
+    wait("the shop opens on the map", shows("Send to family"), 20)
+    time.sleep(6)
+    shot("spot")
+    tap("Send to family")
+    wait(
+        "the shop reaches the family",
+        lambda: any(m.get("lat") and "anda" in (m["body"] or "") for m in mom.read("messages")),
+    )
+    tap("Close")
+    tap("Full")
+    tap("Coffee")
+    wait("cafes nearby are listed", shows("away"), 30)
+    time.sleep(6)
+    shot("cafes")
+    tap("Close")
+    time.sleep(3)
+    shot("full-map")
+    back()
+    wait("back returns from the whole screen", shows("Where are you?"), 15)
+    tap('Show the whole family')
+    time.sleep(4)
+    shot("family")
+
+
 def main(apk):
     mom = Person()
     mom.run("create_family", family_name="Device test", my_name="Mom")
@@ -216,6 +259,7 @@ def main(apk):
         wait("the service starts", serving, 60)
         time.sleep(5)
         shot("map")
+        check_map(mom)
         mom.run("send_message", body="while open")
         time.sleep(6)
         if "while open" in notifications():
