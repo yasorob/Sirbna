@@ -89,7 +89,7 @@ class _SosScreenState extends State<SosScreen>
       mainAxisAlignment: MainAxisAlignment.spaceEvenly,
       children: [
         const Icon(Icons.campaign_rounded, size: 110, color: Colors.white),
-        const _Message('وصل نداؤك للعيلة'),
+        const _Message('أرسلنا نداءك للعيلة'),
         const _Notice(
           'يشوفه اللي التطبيق شغّال عنده، ومعه مكانك. اتصل بأحد منهم كمان.',
         ),
