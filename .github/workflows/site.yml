@@ -1,5 +1,7 @@
 # Puts the landing page (docs/) at /home/ on GitHub Pages, beside the web app.
-# "Build app" replaces the whole gh-pages branch, so this runs again after it.
+# "Build app" replaces the whole gh-pages branch, so this puts the site back.
+# workflow_run only fires once build.yml is on main. Until then the schedule
+# does it, and it changes nothing when the site is already in place.
 name: Publish site
 
 on:
@@ -9,6 +11,8 @@ on:
   workflow_run:
     workflows: [Build app]
     types: [completed]
+  schedule:
+    - cron: '*/10 * * * *'
   workflow_dispatch:
 
 permissions:
