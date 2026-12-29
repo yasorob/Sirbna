@@ -98,6 +98,18 @@ jobs:
           fi
           gh release edit preview --notes "Test build. Alerts, including SOS, only reach phones where the app is running. Do not rely on it in an emergency."
           gh release upload preview out/sirbna.apk --clobber
+      # The landing page lives in docs/ on main and is served at /home/. It goes
+      # out with every build, because the push below replaces the whole branch.
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          path: site
+          sparse-checkout: docs
+      - name: Put the landing page beside the app
+        run: |
+          test -f site/docs/index.html
+          rm -rf out/web/home
+          cp -r site/docs out/web/home
       # GitHub Pages serves the gh-pages branch.
       - name: Publish the web preview
         working-directory: out/web
