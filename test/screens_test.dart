@@ -275,8 +275,10 @@ void main() {
 
       calls.call('dad').ignore();
       await shoot('call');
-      await calls.hangUp();
-      calls.close();
+      // Not awaited: closing a stream never completes in a widget test.
+      calls.hangUp().ignore();
+      await settle();
+      await tester.tap(find.text(s.ok));
       await settle();
 
       repository.events.add([
