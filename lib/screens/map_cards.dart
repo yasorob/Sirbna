@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:latlong2/latlong.dart';
 
 import '../app.dart';
 import '../brand/looks.dart';
@@ -38,7 +37,8 @@ class MapPanel extends StatelessWidget {
       padding: isSide
           ? EdgeInsets.fromLTRB(16, padding.top + 10, 16, padding.bottom + 10)
           : EdgeInsets.fromLTRB(20, 16, 20, padding.bottom + 12),
-      child: child,
+      // So that taps in here show.
+      child: Material(type: MaterialType.transparency, child: child),
     );
   }
 }
