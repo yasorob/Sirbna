@@ -3,6 +3,8 @@ import 'package:flutter/foundation.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:latlong2/latlong.dart';
 
+import 'fix_filter.dart';
+
 enum LocationAccess { granted, denied, blocked, serviceOff }
 
 abstract class LocationService {
@@ -36,33 +38,40 @@ class DeviceLocationService implements LocationService {
     };
   }
 
-  /// A new reading only after 25 meters, which saves battery and data.
+  /// Follows the phone closely, and passes on only the readings that
+  /// [FixFilter] trusts.
   ///
   /// On Android a notification keeps the app running behind other apps, and
   /// shows the person that it is on. It ends when the app is swiped away.
   @override
   Stream<LatLng> watch() {
-    const accuracy = LocationAccuracy.high;
-    const meters = 25;
+    const accuracy = LocationAccuracy.best;
+    final filter = FixFilter();
     final android = !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
     return Geolocator.getPositionStream(
       locationSettings: android
           ? AndroidSettings(
               accuracy: accuracy,
-              distanceFilter: meters,
+              intervalDuration: const Duration(seconds: 8),
               foregroundNotificationConfig: const ForegroundNotificationConfig(
                 notificationTitle: 'سربنا شغّال',
                 notificationText: 'افتح التطبيق لتوقف مشاركة مكانك.',
                 notificationChannelName: 'مشاركة الموقع',
+                notificationIcon: AndroidResource(name: 'ic_notification'),
                 enableWakeLock: true,
                 setOngoing: true,
               ),
             )
-          : const LocationSettings(
-              accuracy: accuracy,
-              distanceFilter: meters,
-            ),
-    ).map((p) => LatLng(p.latitude, p.longitude));
+          : const LocationSettings(accuracy: accuracy),
+    )
+        .where(
+          (p) => filter.accepts(
+            LatLng(p.latitude, p.longitude),
+            p.accuracy,
+            p.timestamp,
+          ),
+        )
+        .map((p) => LatLng(p.latitude, p.longitude));
   }
 
   @override

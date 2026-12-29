@@ -4,6 +4,8 @@ import '../app.dart';
 import '../data/family_store.dart';
 import '../data/models.dart';
 import '../theme.dart';
+import '../widgets/brand_header.dart';
+import '../widgets/place_icon.dart';
 import '../widgets/run_or_explain.dart';
 import 'add_place_screen.dart';
 
@@ -39,53 +41,108 @@ class PlacesScreen extends StatelessWidget {
     );
   }
 
+  String _whoIsThere(FamilyStore store, Place place) {
+    final names = [
+      for (final m in store.members)
+        if (store.placeOf(m)?.id == place.id) m.name,
+    ];
+    if (names.isEmpty) {
+      return place.alerts ? 'ما في أحد هنا الحين' : 'بدون تنبيه';
+    }
+    return 'هنا الحين: ${names.join('، ')}';
+  }
+
   @override
   Widget build(BuildContext context) {
     final store = StoreScope.of(context);
-    return Scaffold(
-      appBar: AppBar(title: const Text('الأماكن')),
-      body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
-        children: [
-          const Text(
-            'الأماكن مشتركة للعيلة كلها. نبلّغكم لما أحد يوصل أو يطلع.',
-            style: TextStyle(color: SirbnaColors.slate, height: 1.6),
-          ),
-          const SizedBox(height: 14),
-          for (final place in store.places)
-            Card(
-              elevation: 0,
-              color: SirbnaColors.mist,
-              child: ListTile(
-                title: Text(
-                  place.name,
-                  style: const TextStyle(fontWeight: FontWeight.w600),
-                ),
-                subtitle: Text('ضمن ${place.radius.round()} متر'),
-                leading: IconButton(
-                  tooltip: 'حذف ${place.name}',
-                  icon: const Icon(Icons.delete_outline),
-                  onPressed: () => _confirmRemove(context, store, place),
-                ),
-                trailing: Switch(
-                  value: place.alerts,
-                  onChanged: (on) => runOrExplain(
-                    context,
-                    () => store.repository.setPlaceAlerts(place.id, on),
+    final text = Theme.of(context).textTheme;
+    return Column(
+      children: [
+        const BrandHeader(
+          title: 'الأماكن',
+          subtitle: 'نبلّغكم لما أحد يوصل أو يطلع.',
+        ),
+        Expanded(
+          child: store.places.isEmpty
+              ? Center(
+                  child: Padding(
+                    padding: const EdgeInsets.all(36),
+                    child: Text(
+                      'ابدؤوا بالبيت: أول ما يوصله أحد، يوصلكم خبر.',
+                      textAlign: TextAlign.center,
+                      style: text.bodyLarge
+                          ?.copyWith(color: SirbnaColors.slate),
+                    ),
                   ),
+                )
+              : ListView(
+                  padding: const EdgeInsets.fromLTRB(16, 18, 16, 8),
+                  children: [
+                    for (final place in store.places)
+                      Container(
+                        margin: const EdgeInsets.only(bottom: 10),
+                        padding: const EdgeInsets.all(14),
+                        decoration: BoxDecoration(
+                          color: SirbnaColors.mist,
+                          borderRadius: BorderRadius.circular(20),
+                        ),
+                        child: Row(
+                          children: [
+                            CircleAvatar(
+                              radius: 23,
+                              backgroundColor: SirbnaColors.breeze,
+                              foregroundColor: SirbnaColors.tealDark,
+                              child: Icon(placeIcon(place.name)),
+                            ),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(place.name, style: text.titleMedium),
+                                  Text(
+                                    _whoIsThere(store, place),
+                                    style: text.bodySmall,
+                                  ),
+                                ],
+                              ),
+                            ),
+                            IconButton(
+                              tooltip: 'حذف ${place.name}',
+                              color: SirbnaColors.slate,
+                              icon: const Icon(Icons.delete_outline_rounded),
+                              onPressed: () =>
+                                  _confirmRemove(context, store, place),
+                            ),
+                            Semantics(
+                              label: 'تنبيهات ${place.name}',
+                              child: Switch(
+                                value: place.alerts,
+                                activeTrackColor: SirbnaColors.tealDark,
+                                onChanged: (on) => runOrExplain(
+                                  context,
+                                  () => store.repository
+                                      .setPlaceAlerts(place.id, on),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                  ],
                 ),
-              ),
-            ),
-          const SizedBox(height: 14),
-          FilledButton.icon(
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 14),
+          child: FilledButton.icon(
             onPressed: () => Navigator.of(context).push(
               MaterialPageRoute<void>(builder: (_) => const AddPlaceScreen()),
             ),
-            icon: const Icon(Icons.add_location_alt_outlined),
+            icon: const Icon(Icons.add_location_alt_rounded),
             label: const Text('أضف مكان'),
           ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 }

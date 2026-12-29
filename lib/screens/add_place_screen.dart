@@ -18,6 +18,7 @@ class AddPlaceScreen extends StatefulWidget {
 
 class _AddPlaceScreenState extends State<AddPlaceScreen> {
   final _name = TextEditingController();
+  final _map = MapController();
   late LatLng _center = StoreScope.read(context).myPosition ??
       StoreScope.read(context).me?.position ??
       defaultCenter;
@@ -28,6 +29,7 @@ class _AddPlaceScreenState extends State<AddPlaceScreen> {
   @override
   void dispose() {
     _name.dispose();
+    _map.dispose();
     super.dispose();
   }
 
@@ -62,14 +64,17 @@ class _AddPlaceScreenState extends State<AddPlaceScreen> {
               alignment: Alignment.center,
               children: [
                 FlutterMap(
+                  mapController: _map,
                   options: MapOptions(
+                    maxZoom: maxMapZoom,
+                    backgroundColor: mapBackground,
                     initialCenter: _center,
-                    initialZoom: 16,
+                    initialZoom: 17,
                     onPositionChanged: (camera, _) =>
                         setState(() => _center = camera.center),
                   ),
                   children: [
-                    buildTiles(),
+                    const BrandTiles(),
                     CircleLayer(
                       circles: [
                         CircleMarker(
@@ -87,7 +92,11 @@ class _AddPlaceScreenState extends State<AddPlaceScreen> {
                 const IgnorePointer(
                   child: Padding(
                     padding: EdgeInsets.only(bottom: 72),
-                    child: SirbnaPin(height: 72, color: SirbnaColors.teal),
+                    child: SirbnaPin(
+                      height: 72,
+                      color: SirbnaColors.teal,
+                      raised: true,
+                    ),
                   ),
                 ),
                 const Positioned(bottom: 0, left: 0, child: MapCredit()),
@@ -101,6 +110,24 @@ class _AddPlaceScreenState extends State<AddPlaceScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
+                  const Text('حرّك الخريطة لين يصير الدبوس على المكان بالضبط.'),
+                  const SizedBox(height: 10),
+                  Wrap(
+                    spacing: 8,
+                    children: [
+                      for (final name in const ['البيت', 'المدرسة', 'الدوام'])
+                        ActionChip(
+                          label: Text(name),
+                          backgroundColor: SirbnaColors.breeze,
+                          side: BorderSide.none,
+                          onPressed: () => setState(() {
+                            _name.text = name;
+                            _error = null;
+                          }),
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
                   TextField(
                     controller: _name,
                     maxLength: 40,

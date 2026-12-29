@@ -20,6 +20,7 @@ class SupabaseFamilyRepository implements FamilyRepository {
   final _places = StreamController<List<Place>>.broadcast();
   final _events = StreamController<List<FamilyEvent>>.broadcast();
   final _messages = StreamController<FamilyMessage>.broadcast();
+  final _sos = StreamController<List<FamilyMessage>>.broadcast();
 
   final _loading = <String>{};
   final _changedAgain = <String>{};
@@ -100,6 +101,9 @@ class SupabaseFamilyRepository implements FamilyRepository {
 
   @override
   Stream<FamilyMessage> watchMessages() => _messages.stream;
+
+  @override
+  Stream<List<FamilyMessage>> watchSos() => _sos.stream;
 
   @override
   Future<void> start() async {
@@ -233,32 +237,52 @@ class SupabaseFamilyRepository implements FamilyRepository {
   }
 
   Future<void> _loadMessages() async {
+    await _loadSos();
     final rows = await _client
         .from('messages')
         .select()
+        .neq('kind', MessageKind.sos.name)
         .order('created_at', ascending: false)
         .limit(40);
     final first = !_messagesLoaded;
     _messagesLoaded = true;
     for (final row in rows.reversed) {
-      final message = FamilyMessage(
+      final message = _message(row);
+      if (!_seenMessages.add(message.id) || _messages.isClosed) continue;
+      // What was already there when the app opened is old news.
+      final age = DateTime.now().difference(message.at);
+      if (!first && age.inMinutes < 10) _messages.add(message);
+    }
+  }
+
+  /// Unlike the other messages, a call for help also reaches someone who opens
+  /// the app later, until it is cancelled or an hour old.
+  Future<void> _loadSos() async {
+    final rows = await _client
+        .from('messages')
+        .select()
+        .eq('kind', MessageKind.sos.name)
+        .isFilter('resolved_at', null)
+        .order('created_at', ascending: false)
+        .limit(20);
+    if (_sos.isClosed) return;
+    final now = DateTime.now();
+    _sos.add([
+      for (final message in rows.map(_message))
+        if (now.difference(message.at).inMinutes < 60) message,
+    ]);
+  }
+
+  FamilyMessage _message(Map<String, dynamic> row) => FamilyMessage(
         id: row['id'] as int,
         kind: MessageKind.values.byName(row['kind'] as String),
+        memberId: row['member_id'] as String,
         memberName: row['member_name'] as String,
         at: _time(row['created_at'])!,
         isMine: row['member_id'] == _myId,
         text: row['body'] as String?,
         position: _point(row),
       );
-      if (!_seenMessages.add(message.id) || _messages.isClosed) continue;
-      // A call for help still shows to someone who opens the app later.
-      final sos = message.kind == MessageKind.sos;
-      final age = DateTime.now().difference(message.at);
-      if (sos ? age.inMinutes < 60 : !first && age.inMinutes < 10) {
-        _messages.add(message);
-      }
-    }
-  }
 
   // Actions -------------------------------------------------------------------
 
@@ -285,6 +309,12 @@ class SupabaseFamilyRepository implements FamilyRepository {
         'at_lat': position?.latitude,
         'at_lng': position?.longitude,
       });
+
+  @override
+  Future<void> cancelSos() async {
+    await _call('cancel_sos');
+    _reloadQuietly('messages', _loadMessages);
+  }
 
   @override
   Future<void> addPlace(String name, LatLng center, double radius) async {
@@ -321,6 +351,7 @@ class SupabaseFamilyRepository implements FamilyRepository {
     await _places.close();
     await _events.close();
     await _messages.close();
+    await _sos.close();
   }
 
   // Helpers -------------------------------------------------------------------

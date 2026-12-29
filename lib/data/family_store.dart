@@ -6,6 +6,7 @@ import 'package:latlong2/latlong.dart';
 import 'family_repository.dart';
 import 'location_service.dart';
 import 'models.dart';
+import 'seen_alerts.dart';
 
 enum StoreStatus { loading, offline, noFamily, ready }
 
@@ -17,6 +18,7 @@ class FamilyStore extends ChangeNotifier {
   FamilyStore({
     required this.repository,
     required this.location,
+    required this.seenAlerts,
     DateTime Function()? clock,
   }) : _now = clock ?? DateTime.now;
 
@@ -26,6 +28,7 @@ class FamilyStore extends ChangeNotifier {
 
   final FamilyRepository repository;
   final LocationService location;
+  final SeenAlerts seenAlerts;
   final DateTime Function() _now;
 
   final _alerts = StreamController<FamilyEvent>.broadcast();
@@ -35,6 +38,7 @@ class FamilyStore extends ChangeNotifier {
   bool _started = false;
   bool _disposed = false;
   Set<int>? _seenEvents;
+  Set<int> _dismissedSos = {};
 
   StoreStatus status = StoreStatus.loading;
   Family? family;
@@ -44,6 +48,13 @@ class FamilyStore extends ChangeNotifier {
   /// Newest first.
   List<FamilyEvent> events = const [];
   LocationAccess? locationAccess;
+
+  /// The calls for help that are still open.
+  List<FamilyMessage> activeSos = const [];
+
+  /// When I last asked "وينكم؟", and each person's latest reply by id.
+  DateTime? askedAt;
+  Map<String, FamilyMessage> replies = const {};
 
   /// Where this phone is. Kept here while paused, and not sent.
   LatLng? myPosition;
@@ -61,6 +72,37 @@ class FamilyStore extends ChangeNotifier {
       if (m.isMe) return m;
     }
     return null;
+  }
+
+  /// My own call for help, while it is open.
+  FamilyMessage? get mySos {
+    for (final m in activeSos) {
+      if (m.isMine) return m;
+    }
+    return null;
+  }
+
+  /// Other people's calls for help that I haven't closed on this phone.
+  List<FamilyMessage> get pendingSos => [
+        for (final m in activeSos)
+          if (!m.isMine && !_dismissedSos.contains(m.id)) m,
+      ];
+
+  /// What this person last answered, if it is recent.
+  String? recentReplyOf(Member member) {
+    final reply = replies[member.id];
+    if (reply == null || _now().difference(reply.at).inMinutes >= 20) {
+      return null;
+    }
+    return reply.text;
+  }
+
+  /// In meters. Null when either location is unknown.
+  double? distanceTo(Member member) {
+    final mine = myPosition ?? me?.position;
+    final theirs = member.position;
+    if (mine == null || theirs == null) return null;
+    return _distance.as(LengthUnit.Meter, mine, theirs);
   }
 
   Place? placeOf(Member member) {
@@ -111,6 +153,9 @@ class FamilyStore extends ChangeNotifier {
     members = const [];
     places = const [];
     events = const [];
+    activeSos = const [];
+    replies = const {};
+    askedAt = null;
     myPosition = null;
     _setFamily(null);
     await repository.stop();
@@ -133,6 +178,8 @@ class FamilyStore extends ChangeNotifier {
   Future<void> start() async {
     if (_started) return;
     _started = true;
+    _dismissedSos = await seenAlerts.load();
+    if (!_started) return;
     _subscriptions
       ..add(repository.watchMembers().listen(_onMembers))
       ..add(
@@ -141,7 +188,14 @@ class FamilyStore extends ChangeNotifier {
           _notify();
         }),
       )
-      ..add(repository.watchEvents().listen(_onEvents));
+      ..add(repository.watchEvents().listen(_onEvents))
+      ..add(
+        repository.watchSos().listen((next) {
+          activeSos = next;
+          _notify();
+        }),
+      )
+      ..add(repository.watchMessages().listen(_onMessage));
     // Shows the family that a phone lying still is still on, and catches up
     // on anything a weak connection missed.
     _timer = Timer.periodic(_heartbeat, (_) {
@@ -168,6 +222,12 @@ class FamilyStore extends ChangeNotifier {
     members = next;
     _notify();
     if (first && me != null) unawaited(_sendLocation());
+  }
+
+  void _onMessage(FamilyMessage message) {
+    if (message.kind != MessageKind.reply || message.isMine) return;
+    replies = {...replies, message.memberId: message};
+    _notify();
   }
 
   void _onEvents(List<FamilyEvent> next) {
@@ -225,7 +285,42 @@ class FamilyStore extends ChangeNotifier {
   }
 
   /// Works while paused too: pressing the button shares this one location.
-  Future<void> sendSos() => repository.sendSos(myPosition ?? me?.position);
+  Future<void> sendSos() async {
+    await repository.sendSos(myPosition ?? me?.position);
+    // Brings back the call itself, so that it can be cancelled.
+    await refresh();
+  }
+
+  Future<void> cancelSos() async {
+    await repository.cancelSos();
+    activeSos = [
+      for (final m in activeSos)
+        if (!m.isMine) m,
+    ];
+    _notify();
+  }
+
+  /// Closes a call for help on this phone for good, not only until the app is
+  /// opened again.
+  Future<void> dismissSos(int id) async {
+    _dismissedSos = {..._dismissedSos, id};
+    _notify();
+    await seenAlerts.save(_dismissedSos);
+  }
+
+  /// Asks everyone "وينكم؟".
+  Future<void> ask() async {
+    try {
+      await repository.askWhereEveryoneIs();
+    } on FamilyException catch (e) {
+      // Asked moments ago: the question and its replies still stand.
+      if (e.error != FamilyError.tooSoon || askedAt == null) rethrow;
+      return;
+    }
+    askedAt = _now();
+    replies = const {};
+    _notify();
+  }
 
   void _notify() {
     if (!_disposed) notifyListeners();

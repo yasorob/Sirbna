@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../app.dart';
+import '../brand/flock_pattern.dart';
 import '../brand/sirbna_logo.dart';
 import '../data/family_repository.dart';
 import '../theme.dart';
@@ -59,42 +60,36 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: SirbnaColors.teal,
-      body: SafeArea(
-        child: LayoutBuilder(
-          builder: (context, box) => SingleChildScrollView(
-            padding: const EdgeInsets.all(24),
-            child: ConstrainedBox(
-              constraints: BoxConstraints(minHeight: box.maxHeight - 48),
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  const Padding(
-                    padding: EdgeInsets.symmetric(vertical: 40),
-                    child: Column(
-                      children: [
-                        SirbnaLogo(
-                          width: 260,
-                          pinColor: Colors.white,
-                          wordColor: Colors.white,
-                        ),
-                        SizedBox(height: 28),
-                        Text(
-                          'كلٌّ في دربه، وسربنا واحد',
-                          textAlign: TextAlign.center,
-                          style: TextStyle(
-                            color: Colors.white,
-                            fontSize: 21,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  Container(
+      body: FlockPattern(
+        gold: true,
+        scale: 0.8,
+        child: SafeArea(
+          child: LayoutBuilder(
+            builder: (context, box) => SingleChildScrollView(
+              padding: const EdgeInsets.all(20),
+              child: ConstrainedBox(
+                constraints: BoxConstraints(minHeight: box.maxHeight - 40),
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    const _Hello(),
+                    _form(),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _form() {
+    return Container(
                     padding: const EdgeInsets.all(20),
                     decoration: BoxDecoration(
                       color: Colors.white,
-                      borderRadius: BorderRadius.circular(24),
+                      borderRadius: BorderRadius.circular(28),
                     ),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -175,12 +170,42 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                         ),
                       ],
                     ),
-                  ),
-                ],
-              ),
+                  );
+  }
+}
+
+/// The logo on a plain teal disc, so that no bird crosses it.
+class _Hello extends StatelessWidget {
+  const _Hello();
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      margin: const EdgeInsets.symmetric(vertical: 24),
+      padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 34),
+      decoration: BoxDecoration(
+        color: SirbnaColors.teal,
+        borderRadius: BorderRadius.circular(36),
+      ),
+      child: const Column(
+        children: [
+          SirbnaLogo(
+            width: 240,
+            pinColor: Colors.white,
+            wordColor: Colors.white,
+          ),
+          SizedBox(height: 26),
+          Text(
+            'كلٌّ في دربه، وسربنا واحد',
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              color: Colors.white,
+              fontSize: 20,
+              fontWeight: FontWeight.w600,
+              height: 1.6,
             ),
           ),
-        ),
+        ],
       ),
     );
   }

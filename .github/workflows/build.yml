@@ -38,7 +38,13 @@ jobs:
         run: flutter create --org com.sirbna --project-name sirbna --platforms android,web .
       - run: flutter pub get
       - run: flutter analyze --no-fatal-infos
-      - run: flutter test
+      - run: flutter test --exclude-tags screens
+      # Pictures of the screens, to check the design by eye.
+      - run: flutter test --tags screens --update-goldens
+      - uses: actions/upload-artifact@v4
+        with:
+          name: screens
+          path: test/screens
       - run: flutter build web --release --base-href "/${{ github.event.repository.name }}/"
       - run: flutter build apk --release
       - name: Collect the results

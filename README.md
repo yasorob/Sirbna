@@ -21,7 +21,7 @@
 
 ## وين وصلنا
 
-نسخة تجريبية (0.2) على سيرفر حقيقي في Supabase:
+نسخة تجريبية (0.3) على سيرفر حقيقي في Supabase:
 
 - عيلة جديدة أو انضمام برمز دعوة، بدون إيميل ولا كلمة سر
 - مواقع العيلة مباشرة، والتطبيق مفتوح أو بالخلفية
@@ -45,6 +45,6 @@ flutter run
 
 كل رفعة على GitHub بتبني ملف APK من تبويب Actions.
 
-الخط Alexandria برخصة OFL، والخرائط من OpenStreetMap.
+الخط Alexandria برخصة OFL، والخرائط من OpenFreeMap وOpenMapTiles وبيانات OpenStreetMap.
 
 </div>

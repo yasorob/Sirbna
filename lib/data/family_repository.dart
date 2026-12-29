@@ -44,8 +44,11 @@ abstract class FamilyRepository {
   /// The last 30 days, newest first.
   Stream<List<FamilyEvent>> watchEvents();
 
-  /// Each message once, as it comes in.
+  /// Questions and replies, each once, as they come in.
   Stream<FamilyMessage> watchMessages();
+
+  /// The calls for help of the last hour that weren't cancelled.
+  Stream<List<FamilyMessage>> watchSos();
 
   /// Follows the family live, until [stop].
   Future<void> start();
@@ -63,6 +66,9 @@ abstract class FamilyRepository {
   Future<void> sendReply(String text);
 
   Future<void> sendSos(LatLng? position);
+
+  /// Ends this person's own call, on every phone.
+  Future<void> cancelSos();
 
   Future<void> addPlace(String name, LatLng center, double radius);
 

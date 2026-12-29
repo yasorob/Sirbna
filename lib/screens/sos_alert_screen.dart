@@ -8,7 +8,8 @@ import '../theme.dart';
 import '../widgets/base_map.dart';
 import '../widgets/time_label.dart';
 
-/// Someone in the family pressed the emergency button.
+/// Someone in the family pressed the emergency button. Turns calm by itself
+/// when they cancel it.
 class SosAlertScreen extends StatelessWidget {
   const SosAlertScreen({super.key, required this.message});
 
@@ -16,57 +17,69 @@ class SosAlertScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final store = StoreScope.of(context);
+    final cancelled = !store.activeSos.any((m) => m.id == message.id);
     final position = message.position;
-    final ago = agoLabel(message.at, StoreScope.of(context).now);
+    final ago = agoLabel(message.at, store.now);
+    final text = Theme.of(context).textTheme;
+    final color = cancelled ? SirbnaColors.teal : SirbnaColors.danger;
     return Scaffold(
-      backgroundColor: SirbnaColors.danger,
+      backgroundColor: color,
       body: SafeArea(
         child: Padding(
           padding: const EdgeInsets.all(20),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const Icon(Icons.sos, size: 64, color: Colors.white),
-              Text(
-                'نداء نجدة من ${message.memberName}',
-                textAlign: TextAlign.center,
-                style: const TextStyle(
-                  color: Colors.white,
-                  fontSize: 26,
-                  fontWeight: FontWeight.w700,
-                ),
+              Icon(
+                cancelled ? Icons.check_circle_rounded : Icons.sos,
+                size: 64,
+                color: Colors.white,
               ),
-              const SizedBox(height: 6),
               Text(
-                position == null ? '$ago. المكان مو معروف.' : ago,
+                cancelled
+                    ? 'انتهى نداء ${message.memberName}'
+                    : 'نداء نجدة من ${message.memberName}',
                 textAlign: TextAlign.center,
-                style: const TextStyle(color: Colors.white, fontSize: 17),
+                style: text.headlineSmall?.copyWith(color: Colors.white),
+              ),
+              Text(
+                cancelled
+                    ? 'النداء ما عاد شغّال. تطمّن عليهم باتصال.'
+                    : position == null
+                        ? '$ago. المكان مو معروف.'
+                        : ago,
+                textAlign: TextAlign.center,
+                style: text.bodyLarge?.copyWith(color: Colors.white),
               ),
               const SizedBox(height: 16),
               Expanded(
                 child: position == null
                     ? const SizedBox()
                     : ClipRRect(
-                        borderRadius: BorderRadius.circular(20),
+                        borderRadius: BorderRadius.circular(24),
                         child: Stack(
                           children: [
                             FlutterMap(
                               options: MapOptions(
                                 initialCenter: position,
-                                initialZoom: 16,
+                                initialZoom: 17,
+                                maxZoom: maxMapZoom,
+                                backgroundColor: mapBackground,
                               ),
                               children: [
-                                buildTiles(),
+                                const BrandTiles(),
                                 MarkerLayer(
                                   markers: [
                                     Marker(
                                       point: position,
                                       width: 60,
-                                      height: 72,
+                                      height: 80,
                                       alignment: Alignment.topCenter,
-                                      child: const SirbnaPin(
-                                        height: 72,
-                                        color: SirbnaColors.danger,
+                                      child: SirbnaPin(
+                                        height: 80,
+                                        color: color,
+                                        raised: true,
                                       ),
                                     ),
                                   ],
@@ -83,19 +96,22 @@ class SosAlertScreen extends StatelessWidget {
                       ),
               ),
               const SizedBox(height: 16),
-              const Text(
-                'اتصلوا الحين. لو في خطر، اتصلوا بالطوارئ.',
-                textAlign: TextAlign.center,
-                style: TextStyle(color: Colors.white, fontSize: 17),
-              ),
-              const SizedBox(height: 12),
+              if (!cancelled)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 12),
+                  child: Text(
+                    'اتصلوا الحين. لو في خطر، اتصلوا بالطوارئ.',
+                    textAlign: TextAlign.center,
+                    style: text.titleMedium?.copyWith(color: Colors.white),
+                  ),
+                ),
               FilledButton(
                 style: FilledButton.styleFrom(
                   backgroundColor: Colors.white,
-                  foregroundColor: SirbnaColors.danger,
+                  foregroundColor: color,
                 ),
                 onPressed: () => Navigator.pop(context),
-                child: const Text('شفته'),
+                child: Text(cancelled ? 'الحمد لله' : 'شفته، سكّر التنبيه'),
               ),
             ],
           ),

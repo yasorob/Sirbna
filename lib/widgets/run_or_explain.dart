@@ -16,7 +16,6 @@ Future<bool> runOrExplain(
   } on FamilyException catch (e) {
     messenger.showSnackBar(
       SnackBar(
-        behavior: SnackBarBehavior.floating,
         backgroundColor: SirbnaColors.danger,
         content: Text(e.message),
       ),

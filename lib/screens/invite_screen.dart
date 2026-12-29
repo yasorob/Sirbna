@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import '../app.dart';
 import '../data/family_repository.dart';
 import '../theme.dart';
+import '../widgets/brand_header.dart';
 import '../widgets/run_or_explain.dart';
 
 /// Shows the code that lets someone into the family.
@@ -50,10 +51,13 @@ class _InviteScreenState extends State<InviteScreen> {
     final expired = !family.inviteExpiresAt.isAfter(store.now);
     final days = family.inviteExpiresAt.difference(store.now).inDays;
     return Scaffold(
-      appBar: AppBar(title: const Text('دعوة للعيلة')),
-      body: ListView(
-        padding: const EdgeInsets.all(20),
+      body: Column(
         children: [
+          const BrandHeader(title: 'دعوة للعيلة', canGoBack: true),
+          Expanded(
+            child: ListView(
+              padding: const EdgeInsets.all(20),
+              children: [
           const Text(
             'أرسل الرمز لشخص من عيلتك. ينزّل التطبيق، يختار «عندي رمز»، ويكتبه.',
             style: TextStyle(fontSize: 16, height: 1.7),
@@ -72,7 +76,9 @@ class _InviteScreenState extends State<InviteScreen> {
                 textDirection:
                     expired ? TextDirection.rtl : TextDirection.ltr,
                 style: const TextStyle(
-                  fontSize: 32,
+                  color: SirbnaColors.tealDark,
+                  letterSpacing: 2,
+                  fontSize: 34,
                   fontWeight: FontWeight.w700,
                 ),
               ),
@@ -101,6 +107,9 @@ class _InviteScreenState extends State<InviteScreen> {
           OutlinedButton(
             onPressed: () => runOrExplain(context, store.renewInvite),
             child: const Text('رمز جديد يلغي القديم'),
+          ),
+              ],
+            ),
           ),
         ],
       ),

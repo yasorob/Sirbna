@@ -115,6 +115,7 @@ class FamilyMessage {
   const FamilyMessage({
     required this.id,
     required this.kind,
+    required this.memberId,
     required this.memberName,
     required this.at,
     this.isMine = false,
@@ -124,6 +125,7 @@ class FamilyMessage {
 
   final int id;
   final MessageKind kind;
+  final String memberId;
   final String memberName;
   final DateTime at;
   final bool isMine;

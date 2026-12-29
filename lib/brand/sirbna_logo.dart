@@ -56,30 +56,48 @@ class SirbnaPin extends StatelessWidget {
     required this.height,
     required this.color,
     this.solid = false,
+    this.raised = false,
   });
 
   final double height;
   final Color color;
   final bool solid;
 
+  /// Adds a white edge and a soft shadow, to stand out on a map.
+  final bool raised;
+
   @override
   Widget build(BuildContext context) {
     return CustomPaint(
       size: Size(height * 200 / 281, height),
-      painter: _PinPainter(color, solid),
+      painter: _PinPainter(color, solid, raised),
     );
   }
 }
 
 class _PinPainter extends CustomPainter {
-  _PinPainter(this.color, this.solid);
+  _PinPainter(this.color, this.solid, this.raised);
 
   final Color color;
   final bool solid;
+  final bool raised;
 
   @override
   void paint(Canvas canvas, Size size) {
     canvas.scale(size.height / 281);
+    if (raised) {
+      final outline = solidPinPath();
+      canvas
+        ..drawShadow(outline, SirbnaColors.navy, 5, true)
+        ..drawPath(
+          outline,
+          Paint()
+            ..color = Colors.white
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 18
+            ..strokeJoin = StrokeJoin.round,
+        );
+    }
     canvas.drawPath(
       solid ? solidPinPath() : birdPinPath(),
       Paint()..color = color,
@@ -88,5 +106,5 @@ class _PinPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_PinPainter old) =>
-      old.color != color || old.solid != solid;
+      old.color != color || old.solid != solid || old.raised != raised;
 }

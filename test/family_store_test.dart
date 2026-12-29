@@ -13,6 +13,7 @@ void main() {
 
   late FakeRepository repository;
   late FakeLocation location;
+  late MemorySeenAlerts seen;
   late FamilyStore store;
 
   Member me({LatLng? at, DateTime? pausedUntil}) => Member(
@@ -35,13 +36,31 @@ void main() {
         alert: alert,
       );
 
+  FamilyMessage message(
+    int id,
+    MessageKind kind, {
+    bool isMine = false,
+    String? text,
+  }) =>
+      FamilyMessage(
+        id: id,
+        kind: kind,
+        memberId: isMine ? 'me' : 'sara',
+        memberName: 'سارة',
+        at: now,
+        isMine: isMine,
+        text: text,
+      );
+
   setUp(() async {
     now = DateTime(2027, 1, 1, 14);
     repository = FakeRepository();
     location = FakeLocation();
+    seen = MemorySeenAlerts();
     store = FamilyStore(
       repository: repository,
       location: location,
+      seenAlerts: seen,
       clock: () => now,
     );
     await store.createFamily('عيلتنا', 'نورة');
@@ -123,6 +142,55 @@ void main() {
     expect(repository.sos, [away]);
     repository.error = FamilyError.offline;
     expect(store.sendSos(), throwsA(isA<FamilyException>()));
+  });
+
+  test('a closed call for help stays closed after a restart', () async {
+    final call = message(7, MessageKind.sos);
+    repository.calls.add([call]);
+    await pumpEventQueue();
+    expect(store.pendingSos, [call]);
+    await store.dismissSos(7);
+    expect(store.pendingSos, isEmpty);
+
+    final reopened = FamilyStore(
+      repository: repository,
+      location: FakeLocation(),
+      seenAlerts: seen,
+      clock: () => now,
+    );
+    await reopened.start();
+    repository.calls.add([call]);
+    await pumpEventQueue();
+    expect(reopened.activeSos, [call]);
+    expect(reopened.pendingSos, isEmpty);
+    reopened.dispose();
+  });
+
+  test('a call for help ends when its sender cancels it', () async {
+    repository.calls.add([message(8, MessageKind.sos)]);
+    await pumpEventQueue();
+    repository.calls.add([]);
+    await pumpEventQueue();
+    expect(store.pendingSos, isEmpty);
+
+    repository.calls.add([message(9, MessageKind.sos, isMine: true)]);
+    await pumpEventQueue();
+    expect(store.mySos, isNotNull);
+    expect(store.pendingSos, isEmpty);
+    await store.cancelSos();
+    expect(store.mySos, isNull);
+  });
+
+  test('replies are kept until the next question', () async {
+    await store.ask();
+    repository.messages.add(message(1, MessageKind.reply, text: 'بالبيت'));
+    await pumpEventQueue();
+    const sara = Member(id: 'sara', name: 'سارة');
+    expect(store.recentReplyOf(sara), 'بالبيت');
+    now = now.add(const Duration(minutes: 30));
+    expect(store.recentReplyOf(sara), isNull);
+    await store.ask();
+    expect(store.replies, isEmpty);
   });
 
   test('losing the connection shows, and clears when it returns', () async {

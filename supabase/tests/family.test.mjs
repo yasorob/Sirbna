@@ -199,3 +199,19 @@ test('asking twice in a row is refused', async () => {
   const rows = await as('mom', 'select kind, body from messages order by id');
   assert.deepEqual(rows[1], { kind: 'reply', body: 'بالطريق' });
 });
+
+test('only the caller can cancel a call for help, and the family is told', async () => {
+  await family();
+  await as('sara', 'select send_sos(1, 1)');
+  await as('mom', 'select cancel_sos()');
+  const open = () =>
+    as('mom', "select id from messages where kind = 'sos' and resolved_at is null");
+  assert.equal((await open()).length, 1);
+  await as('sara', 'select cancel_sos()');
+  assert.equal((await open()).length, 0);
+  const told = await as('mom', "select member_name from messages where kind = 'reply'");
+  assert.deepEqual(told, [{ member_name: 'سارة' }]);
+  await as('sara', 'select cancel_sos()');
+  assert.equal((await as('mom', "select id from messages where kind = 'reply'")).length, 1);
+  await assert.rejects(as('anon', 'select cancel_sos()'), /permission/);
+});

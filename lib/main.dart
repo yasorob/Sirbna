@@ -8,6 +8,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'app.dart';
 import 'data/family_store.dart';
 import 'data/location_service.dart';
+import 'data/seen_alerts.dart';
 import 'data/supabase_config.dart';
 import 'data/supabase_family_repository.dart';
 
@@ -24,6 +25,7 @@ Future<void> main() async {
   final store = FamilyStore(
     repository: SupabaseFamilyRepository(Supabase.instance.client),
     location: DeviceLocationService(),
+    seenAlerts: PrefsSeenAlerts(),
   );
   unawaited(store.load());
   runApp(SirbnaApp(store: store));

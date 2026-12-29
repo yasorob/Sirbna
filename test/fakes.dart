@@ -4,12 +4,14 @@ import 'package:latlong2/latlong.dart';
 import 'package:sirbna/data/family_repository.dart';
 import 'package:sirbna/data/location_service.dart';
 import 'package:sirbna/data/models.dart';
+import 'package:sirbna/data/seen_alerts.dart';
 
 class FakeRepository implements FamilyRepository {
   final members = StreamController<List<Member>>.broadcast();
   final places = StreamController<List<Place>>.broadcast();
   final events = StreamController<List<FamilyEvent>>.broadcast();
   final messages = StreamController<FamilyMessage>.broadcast();
+  final calls = StreamController<List<FamilyMessage>>.broadcast();
 
   final sent = <LatLng>[];
   final sos = <LatLng?>[];
@@ -70,6 +72,9 @@ class FakeRepository implements FamilyRepository {
   Stream<FamilyMessage> watchMessages() => messages.stream;
 
   @override
+  Stream<List<FamilyMessage>> watchSos() => calls.stream;
+
+  @override
   Future<void> start() async => _check();
 
   @override
@@ -103,6 +108,9 @@ class FakeRepository implements FamilyRepository {
   }
 
   @override
+  Future<void> cancelSos() async => _check();
+
+  @override
   Future<void> addPlace(String name, LatLng center, double radius) async =>
       _check();
 
@@ -114,6 +122,16 @@ class FakeRepository implements FamilyRepository {
 
   @override
   Future<void> dispose() async {}
+}
+
+class MemorySeenAlerts implements SeenAlerts {
+  Set<int> ids = {};
+
+  @override
+  Future<Set<int>> load() async => ids;
+
+  @override
+  Future<void> save(Set<int> ids) async => this.ids = ids;
 }
 
 class FakeLocation implements LocationService {
