@@ -9,6 +9,7 @@ import '../data/background_watch.dart';
 import '../data/call_controller.dart';
 import '../data/family_store.dart';
 import '../data/models.dart';
+import '../data/place_search.dart';
 import '../data/update_check.dart';
 import '../l10n/strings.dart';
 import '../widgets/layout.dart';
@@ -52,6 +53,9 @@ class ShellScreenState extends State<ShellScreen>
   /// Keeps every page as it is when the phone is turned.
   final _pagesKey = GlobalKey();
   int _tab = 0;
+
+  /// The map has the whole screen.
+  bool _fullMap = false;
   bool _sosOpen = false;
   bool _sheetOpen = false;
   bool _callOpen = false;
@@ -124,6 +128,7 @@ class ShellScreenState extends State<ShellScreen>
   void _open(int tab) {
     // A message about the chat would cover the field to answer in.
     ScaffoldMessenger.of(context).clearSnackBars();
+    if (tab != 0) _mapKey.currentState?.expand(false);
     setState(() => _tab = tab);
     _store.chatOpen = tab == _chatTab;
   }
@@ -132,7 +137,13 @@ class ShellScreenState extends State<ShellScreen>
     final position = message.position;
     if (position == null) return;
     _open(0);
-    _mapKey.currentState?.showSpot(position, message.memberName);
+    final label = message.text ?? '';
+    _mapKey.currentState?.showSpot(
+      FoundPlace(
+        name: label.isEmpty ? message.memberName : label,
+        position: position,
+      ),
+    );
   }
 
   void showMember(String memberId) {
@@ -352,7 +363,10 @@ class ShellScreenState extends State<ShellScreen>
       key: _pagesKey,
       index: _tab,
       children: [
-        MapScreen(key: _mapKey),
+        MapScreen(
+          key: _mapKey,
+          onExpand: (on) => setState(() => _fullMap = on),
+        ),
         ChatScreen(onShowOnMap: _showOnMap),
         const PlacesScreen(),
         const HistoryScreen(),
@@ -361,14 +375,19 @@ class ShellScreenState extends State<ShellScreen>
     );
     // The back button returns to the map before it leaves the app.
     return PopScope(
-      canPop: _tab == 0,
+      canPop: _tab == 0 && !_fullMap,
       onPopInvokedWithResult: (didPop, _) {
-        if (!didPop) _open(0);
+        if (didPop) return;
+        if (_fullMap) {
+          _mapKey.currentState?.expand(false);
+        } else {
+          _open(0);
+        }
       },
       child: Scaffold(
       body: Row(
         children: [
-          if (wide) SideBar(tabs: tabs, picked: _tab, onPick: _open),
+          if (wide && !_fullMap) SideBar(tabs: tabs, picked: _tab, onPick: _open),
           Expanded(
             child: Column(
               children: [
@@ -379,7 +398,7 @@ class ShellScreenState extends State<ShellScreen>
           ),
         ],
       ),
-      bottomNavigationBar: wide
+      bottomNavigationBar: wide || _fullMap
           ? null
           : NavigationBar(
               selectedIndex: _tab,

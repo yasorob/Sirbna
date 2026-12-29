@@ -2,6 +2,7 @@ import 'package:flutter/widgets.dart';
 
 import '../data/family_repository.dart';
 import '../data/models.dart';
+import '../data/place_search.dart';
 
 /// Every word the app shows, in both languages, side by side.
 ///
@@ -198,7 +199,47 @@ class S {
       _('شغّل خدمة الموقع في الجوال', "Turn on your phone's location");
   String get sosRunning =>
       _('نداؤك شغّال. اضغط لإلغائه', 'Your SOS is on. Tap to cancel');
-  String get showEveryone => _('اعرض الكل', 'Show everyone');
+  String get showEveryone => _('اعرض العائلة كلها', 'Show the whole family');
+  String get showMe => _('مكاني', 'My location');
+  String get expandMap => _('كبّر الخريطة', 'Full-screen map');
+  String get shrinkMap => _('صغّر الخريطة', 'Exit full screen');
+  String get searchMap => _('ابحث عن مكان أو شخص', 'Search places or people');
+  String get searchSpot => _('ابحث عن مكان', 'Search for a place');
+  String get searchHere => _('ابحث هنا', 'Search this area');
+  String get clear => _('امسح', 'Clear');
+  String get aroundHere => _('قريب من هنا', 'Around here');
+  String get recent => _('بحثت عنها قبل شوي', 'Recent');
+  String get nothingFound => _(
+        'ما لقينا شي. جرّب اسم أقصر، أو بالإنجليزي.',
+        'Nothing found. Try a shorter name, or the name in Arabic.',
+      );
+  String get noneNearby => _(
+        'ما لقينا شي قريب. حرّك الخريطة وابحث مرة ثانية.',
+        'Nothing close by. Move the map and search again.',
+      );
+  String get searchFailed => _(
+        'البحث ما يشتغل الحين. تأكد من النت وجرّب بعد شوي.',
+        "Search isn't answering. Check your internet and try again shortly.",
+      );
+  String get tryAgain => _('جرّب مرة ثانية', 'Try again');
+  String get thisSpot => _('هذا المكان', 'This spot');
+  String get sendToFamily => _('أرسله للعائلة', 'Send to family');
+  String get sentToFamily => _('وصل محادثة العائلة', 'Sent to the family chat');
+  String get saveAsPlace => _('احفظه', 'Save');
+  String get whatAddress => _('وش العنوان؟', 'What’s the address?');
+  String get noAddress => _('ما له عنوان على الخريطة', 'The map has no address for it');
+  String nearby(Nearby kind) => switch (kind) {
+        Nearby.food => _('مطاعم', 'Food'),
+        Nearby.coffee => _('كوفي', 'Coffee'),
+        Nearby.pharmacy => _('صيدليات', 'Pharmacies'),
+        Nearby.hospital => _('مستشفيات', 'Hospitals'),
+        Nearby.fuel => _('محطات بنزين', 'Gas stations'),
+        Nearby.market => _('بقالات', 'Groceries'),
+        Nearby.mosque => _('مساجد', 'Mosques'),
+        Nearby.mall => _('مولات', 'Malls'),
+        Nearby.park => _('حدائق', 'Parks'),
+        Nearby.bank => _('بنوك وصرافات', 'Banks and ATMs'),
+      };
   String get inviteFamily => _('ادعُ عائلتك', 'Invite your family');
   String get inviteSomeone => _('ادعُ شخص للعائلة', 'Invite someone');
   String get aloneNote => _(
@@ -616,7 +657,8 @@ class S {
   String messageLine(FamilyMessage m) => switch (m.kind) {
         MessageKind.system => system(m),
         MessageKind.ask => whereAreYou,
-        MessageKind.location => theirLocation,
+        MessageKind.location =>
+          (m.text ?? '').isEmpty ? theirLocation : m.text!,
         MessageKind.sos => sosLine,
         _ => quick(m.text ?? ''),
       };
@@ -756,6 +798,14 @@ class S {
           ),
         ),
         (
+          IconKey.map,
+          _('البحث على الخريطة', 'Searching the map'),
+          _(
+            'ابحث عن أي مكان من فوق الخريطة، أو اضغط مطوّل على أي نقطة تعرف وش فيها. تقدر ترسلها للعائلة أو تحفظها. البحث من خدمة Photon المجانية: يوصلها اللي كتبته والمنطقة اللي على الخريطة، وما توصلها أسماؤكم. وعنوان الشخص ما ينطلب إلا إذا ضغطت «وش العنوان؟».',
+            "Search for any place from the top of the map, or press and hold anywhere to see what is there. You can send it to the family or save it. The search is Photon, a free service: it gets what you typed and the area on the map, never your names. A person's address is only looked up when you tap “What’s the address?”.",
+          ),
+        ),
+        (
           IconKey.gps,
           _('دقة المكان', 'How exact locations are'),
           _(
@@ -788,7 +838,7 @@ class S {
 }
 
 /// Which icon a help topic shows.
-enum IconKey { ask, sos, comeBack, admin, battery, iphone, call, gps, bell }
+enum IconKey { ask, sos, comeBack, admin, battery, iphone, call, map, gps, bell }
 
 /// "14:05", the same in both languages.
 String clock(DateTime at) => '${at.hour.toString().padLeft(2, '0')}:'

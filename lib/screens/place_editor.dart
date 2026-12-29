@@ -7,12 +7,14 @@ import '../app.dart';
 import '../brand/looks.dart';
 import '../brand/sirbna_logo.dart';
 import '../data/models.dart';
+import '../data/place_search.dart';
 import '../l10n/strings.dart';
 import '../theme.dart';
 import '../widgets/base_map.dart';
 import '../widgets/layout.dart';
 import '../widgets/look_picker.dart';
 import '../widgets/run_or_explain.dart';
+import 'search_screen.dart';
 
 /// Adds a place, or changes a saved one: where, what it's called, how it
 /// looks and what it tells about.
@@ -86,6 +88,24 @@ class _PlaceEditorState extends State<PlaceEditor> {
         ),
       ),
     );
+  }
+
+  Future<void> _search() async {
+    final found = await Navigator.of(context).push(
+      MaterialPageRoute<Object>(
+        builder: (_) => SearchScreen(near: _center, onlyPlaces: true),
+      ),
+    );
+    if (found is! FoundPlace || !mounted) return;
+    _map.move(found.position, 17);
+    setState(() {
+      _center = found.position;
+      if (_name.text.trim().isEmpty) {
+        _name.text = found.name.length > 40
+            ? found.name.substring(0, 40)
+            : found.name;
+      }
+    });
   }
 
   Future<void> _delete() async {
@@ -276,6 +296,11 @@ class _PlaceEditorState extends State<PlaceEditor> {
       appBar: AppBar(
         title: Text(_isNew ? s.newPlace : s.editPlace),
         actions: [
+          IconButton(
+            tooltip: s.searchSpot,
+            icon: const Icon(Icons.search_rounded),
+            onPressed: _saving ? null : _search,
+          ),
           if (!_isNew)
             IconButton(
               tooltip: s.delete,

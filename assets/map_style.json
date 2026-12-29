@@ -900,6 +900,634 @@
    }
   },
   {
+   "id": "poi-health",
+   "type": "symbol",
+   "source": "openmaptiles",
+   "source-layer": "poi",
+   "layout": {
+    "text-field": [
+     "coalesce",
+     [
+      "get",
+      "name:ar"
+     ],
+     [
+      "get",
+      "name"
+     ]
+    ],
+    "text-font": [
+     "Alexandria Regular"
+    ],
+    "text-size": 12.5,
+    "text-max-width": 8,
+    "text-padding": 9
+   },
+   "paint": {
+    "text-color": "#B3405A",
+    "text-halo-color": "#FFFFFF",
+    "text-halo-width": 1.6
+   },
+   "filter": [
+    "all",
+    [
+     "has",
+     "name"
+    ],
+    [
+     "<=",
+     [
+      "to-number",
+      [
+       "coalesce",
+       [
+        "get",
+        "rank"
+       ],
+       99
+      ]
+     ],
+     40
+    ],
+    [
+     "match",
+     [
+      "get",
+      "class"
+     ],
+     [
+      "hospital",
+      "pharmacy",
+      "doctors",
+      "dentist",
+      "clinic"
+     ],
+     true,
+     false
+    ]
+   ],
+   "minzoom": 14.5,
+   "maxzoom": 17
+  },
+  {
+   "id": "poi-health-close",
+   "type": "symbol",
+   "source": "openmaptiles",
+   "source-layer": "poi",
+   "layout": {
+    "text-field": [
+     "coalesce",
+     [
+      "get",
+      "name:ar"
+     ],
+     [
+      "get",
+      "name"
+     ]
+    ],
+    "text-font": [
+     "Alexandria Regular"
+    ],
+    "text-size": 13.0,
+    "text-max-width": 8,
+    "text-padding": 5
+   },
+   "paint": {
+    "text-color": "#B3405A",
+    "text-halo-color": "#FFFFFF",
+    "text-halo-width": 1.6
+   },
+   "filter": [
+    "all",
+    [
+     "has",
+     "name"
+    ],
+    [
+     "match",
+     [
+      "get",
+      "class"
+     ],
+     [
+      "hospital",
+      "pharmacy",
+      "doctors",
+      "dentist",
+      "clinic"
+     ],
+     true,
+     false
+    ]
+   ],
+   "minzoom": 17
+  },
+  {
+   "id": "poi-civic",
+   "type": "symbol",
+   "source": "openmaptiles",
+   "source-layer": "poi",
+   "layout": {
+    "text-field": [
+     "coalesce",
+     [
+      "get",
+      "name:ar"
+     ],
+     [
+      "get",
+      "name"
+     ]
+    ],
+    "text-font": [
+     "Alexandria Regular"
+    ],
+    "text-size": 12,
+    "text-max-width": 8,
+    "text-padding": 9
+   },
+   "paint": {
+    "text-color": "#3F5F9A",
+    "text-halo-color": "#FFFFFF",
+    "text-halo-width": 1.6
+   },
+   "filter": [
+    "all",
+    [
+     "has",
+     "name"
+    ],
+    [
+     "<=",
+     [
+      "to-number",
+      [
+       "coalesce",
+       [
+        "get",
+        "rank"
+       ],
+       99
+      ]
+     ],
+     30
+    ],
+    [
+     "match",
+     [
+      "get",
+      "class"
+     ],
+     [
+      "place_of_worship",
+      "school",
+      "college",
+      "library",
+      "museum",
+      "attraction",
+      "town_hall"
+     ],
+     true,
+     false
+    ]
+   ],
+   "minzoom": 14.5,
+   "maxzoom": 17
+  },
+  {
+   "id": "poi-civic-close",
+   "type": "symbol",
+   "source": "openmaptiles",
+   "source-layer": "poi",
+   "layout": {
+    "text-field": [
+     "coalesce",
+     [
+      "get",
+      "name:ar"
+     ],
+     [
+      "get",
+      "name"
+     ]
+    ],
+    "text-font": [
+     "Alexandria Regular"
+    ],
+    "text-size": 12.5,
+    "text-max-width": 8,
+    "text-padding": 5
+   },
+   "paint": {
+    "text-color": "#3F5F9A",
+    "text-halo-color": "#FFFFFF",
+    "text-halo-width": 1.6
+   },
+   "filter": [
+    "all",
+    [
+     "has",
+     "name"
+    ],
+    [
+     "match",
+     [
+      "get",
+      "class"
+     ],
+     [
+      "place_of_worship",
+      "school",
+      "college",
+      "library",
+      "museum",
+      "attraction",
+      "town_hall"
+     ],
+     true,
+     false
+    ]
+   ],
+   "minzoom": 17
+  },
+  {
+   "id": "poi-green",
+   "type": "symbol",
+   "source": "openmaptiles",
+   "source-layer": "poi",
+   "layout": {
+    "text-field": [
+     "coalesce",
+     [
+      "get",
+      "name:ar"
+     ],
+     [
+      "get",
+      "name"
+     ]
+    ],
+    "text-font": [
+     "Alexandria Regular"
+    ],
+    "text-size": 12,
+    "text-max-width": 8,
+    "text-padding": 9
+   },
+   "paint": {
+    "text-color": "#2F7D4F",
+    "text-halo-color": "#FFFFFF",
+    "text-halo-width": 1.6
+   },
+   "filter": [
+    "all",
+    [
+     "has",
+     "name"
+    ],
+    [
+     "<=",
+     [
+      "to-number",
+      [
+       "coalesce",
+       [
+        "get",
+        "rank"
+       ],
+       99
+      ]
+     ],
+     30
+    ],
+    [
+     "match",
+     [
+      "get",
+      "class"
+     ],
+     [
+      "park",
+      "garden",
+      "playground",
+      "stadium",
+      "pitch",
+      "zoo"
+     ],
+     true,
+     false
+    ]
+   ],
+   "minzoom": 14.5,
+   "maxzoom": 17
+  },
+  {
+   "id": "poi-green-close",
+   "type": "symbol",
+   "source": "openmaptiles",
+   "source-layer": "poi",
+   "layout": {
+    "text-field": [
+     "coalesce",
+     [
+      "get",
+      "name:ar"
+     ],
+     [
+      "get",
+      "name"
+     ]
+    ],
+    "text-font": [
+     "Alexandria Regular"
+    ],
+    "text-size": 12.5,
+    "text-max-width": 8,
+    "text-padding": 5
+   },
+   "paint": {
+    "text-color": "#2F7D4F",
+    "text-halo-color": "#FFFFFF",
+    "text-halo-width": 1.6
+   },
+   "filter": [
+    "all",
+    [
+     "has",
+     "name"
+    ],
+    [
+     "match",
+     [
+      "get",
+      "class"
+     ],
+     [
+      "park",
+      "garden",
+      "playground",
+      "stadium",
+      "pitch",
+      "zoo"
+     ],
+     true,
+     false
+    ]
+   ],
+   "minzoom": 17
+  },
+  {
+   "id": "poi-shop",
+   "type": "symbol",
+   "source": "openmaptiles",
+   "source-layer": "poi",
+   "layout": {
+    "text-field": [
+     "coalesce",
+     [
+      "get",
+      "name:ar"
+     ],
+     [
+      "get",
+      "name"
+     ]
+    ],
+    "text-font": [
+     "Alexandria Regular"
+    ],
+    "text-size": 12,
+    "text-max-width": 8,
+    "text-padding": 9
+   },
+   "paint": {
+    "text-color": "#7A4FA0",
+    "text-halo-color": "#FFFFFF",
+    "text-halo-width": 1.6
+   },
+   "filter": [
+    "all",
+    [
+     "has",
+     "name"
+    ],
+    [
+     "<=",
+     [
+      "to-number",
+      [
+       "coalesce",
+       [
+        "get",
+        "rank"
+       ],
+       99
+      ]
+     ],
+     25
+    ],
+    [
+     "match",
+     [
+      "get",
+      "class"
+     ],
+     [
+      "shop",
+      "grocery",
+      "clothing_store",
+      "mall",
+      "supermarket"
+     ],
+     true,
+     false
+    ]
+   ],
+   "minzoom": 15,
+   "maxzoom": 17
+  },
+  {
+   "id": "poi-shop-close",
+   "type": "symbol",
+   "source": "openmaptiles",
+   "source-layer": "poi",
+   "layout": {
+    "text-field": [
+     "coalesce",
+     [
+      "get",
+      "name:ar"
+     ],
+     [
+      "get",
+      "name"
+     ]
+    ],
+    "text-font": [
+     "Alexandria Regular"
+    ],
+    "text-size": 12.5,
+    "text-max-width": 8,
+    "text-padding": 5
+   },
+   "paint": {
+    "text-color": "#7A4FA0",
+    "text-halo-color": "#FFFFFF",
+    "text-halo-width": 1.6
+   },
+   "filter": [
+    "all",
+    [
+     "has",
+     "name"
+    ],
+    [
+     "match",
+     [
+      "get",
+      "class"
+     ],
+     [
+      "shop",
+      "grocery",
+      "clothing_store",
+      "mall",
+      "supermarket"
+     ],
+     true,
+     false
+    ]
+   ],
+   "minzoom": 17
+  },
+  {
+   "id": "poi-food",
+   "type": "symbol",
+   "source": "openmaptiles",
+   "source-layer": "poi",
+   "layout": {
+    "text-field": [
+     "coalesce",
+     [
+      "get",
+      "name:ar"
+     ],
+     [
+      "get",
+      "name"
+     ]
+    ],
+    "text-font": [
+     "Alexandria Regular"
+    ],
+    "text-size": 12,
+    "text-max-width": 8,
+    "text-padding": 9
+   },
+   "paint": {
+    "text-color": "#B2600F",
+    "text-halo-color": "#FFFFFF",
+    "text-halo-width": 1.6
+   },
+   "filter": [
+    "all",
+    [
+     "has",
+     "name"
+    ],
+    [
+     "<=",
+     [
+      "to-number",
+      [
+       "coalesce",
+       [
+        "get",
+        "rank"
+       ],
+       99
+      ]
+     ],
+     25
+    ],
+    [
+     "match",
+     [
+      "get",
+      "class"
+     ],
+     [
+      "restaurant",
+      "cafe",
+      "fast_food",
+      "bar",
+      "bakery",
+      "ice_cream"
+     ],
+     true,
+     false
+    ]
+   ],
+   "minzoom": 15,
+   "maxzoom": 17
+  },
+  {
+   "id": "poi-food-close",
+   "type": "symbol",
+   "source": "openmaptiles",
+   "source-layer": "poi",
+   "layout": {
+    "text-field": [
+     "coalesce",
+     [
+      "get",
+      "name:ar"
+     ],
+     [
+      "get",
+      "name"
+     ]
+    ],
+    "text-font": [
+     "Alexandria Regular"
+    ],
+    "text-size": 12.5,
+    "text-max-width": 8,
+    "text-padding": 5
+   },
+   "paint": {
+    "text-color": "#B2600F",
+    "text-halo-color": "#FFFFFF",
+    "text-halo-width": 1.6
+   },
+   "filter": [
+    "all",
+    [
+     "has",
+     "name"
+    ],
+    [
+     "match",
+     [
+      "get",
+      "class"
+     ],
+     [
+      "restaurant",
+      "cafe",
+      "fast_food",
+      "bar",
+      "bakery",
+      "ice_cream"
+     ],
+     true,
+     false
+    ]
+   ],
+   "minzoom": 17
+  },
+  {
    "id": "poi",
    "type": "symbol",
    "source": "openmaptiles",
@@ -947,7 +1575,47 @@
        99
       ]
      ],
-     12
+     14
+    ],
+    [
+     "match",
+     [
+      "get",
+      "class"
+     ],
+     [
+      "restaurant",
+      "cafe",
+      "fast_food",
+      "bar",
+      "bakery",
+      "ice_cream",
+      "hospital",
+      "pharmacy",
+      "doctors",
+      "dentist",
+      "clinic",
+      "shop",
+      "grocery",
+      "clothing_store",
+      "mall",
+      "supermarket",
+      "park",
+      "garden",
+      "playground",
+      "stadium",
+      "pitch",
+      "zoo",
+      "place_of_worship",
+      "school",
+      "college",
+      "library",
+      "museum",
+      "attraction",
+      "town_hall"
+     ],
+     false,
+     true
     ]
    ],
    "minzoom": 15.5,
@@ -983,8 +1651,51 @@
     "text-halo-width": 1.6
    },
    "filter": [
-    "has",
-    "name"
+    "all",
+    [
+     "has",
+     "name"
+    ],
+    [
+     "match",
+     [
+      "get",
+      "class"
+     ],
+     [
+      "restaurant",
+      "cafe",
+      "fast_food",
+      "bar",
+      "bakery",
+      "ice_cream",
+      "hospital",
+      "pharmacy",
+      "doctors",
+      "dentist",
+      "clinic",
+      "shop",
+      "grocery",
+      "clothing_store",
+      "mall",
+      "supermarket",
+      "park",
+      "garden",
+      "playground",
+      "stadium",
+      "pitch",
+      "zoo",
+      "place_of_worship",
+      "school",
+      "college",
+      "library",
+      "museum",
+      "attraction",
+      "town_hall"
+     ],
+     false,
+     true
+    ]
    ],
    "minzoom": 17
   },

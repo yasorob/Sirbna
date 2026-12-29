@@ -334,7 +334,8 @@ class _ChatScreenState extends State<ChatScreen> {
 String _preview(S s, FamilyMessage m) {
   if (m.isDeleted) return s.deletedMessage;
   return switch (m.kind) {
-    MessageKind.location => s.theirLocation,
+    MessageKind.location =>
+      (m.text ?? '').isEmpty ? s.theirLocation : m.text!,
     MessageKind.ask => s.askedLine,
     MessageKind.sos => s.sosLine,
     _ => s.quick(m.text ?? ''),
@@ -588,7 +589,10 @@ class _Bubble extends StatelessWidget {
       );
     }
     final (icon, label) = switch (message.kind) {
-      MessageKind.location => (Icons.place_rounded, s.openOnMap),
+      MessageKind.location => (
+          Icons.place_rounded,
+          (message.text ?? '').isEmpty ? s.openOnMap : message.text!,
+        ),
       MessageKind.ask => (Icons.question_answer_rounded, s.askedLine),
       MessageKind.sos => (
           Icons.sos_rounded,

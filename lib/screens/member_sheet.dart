@@ -1,16 +1,19 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:latlong2/latlong.dart';
 
 import '../app.dart';
 import '../brand/looks.dart';
 import '../data/family_store.dart';
 import '../data/models.dart';
+import '../data/place_search.dart';
 import '../l10n/strings.dart';
 import '../theme.dart';
 import '../widgets/code_card.dart';
 import '../widgets/member_pin.dart';
 import '../widgets/open_link.dart';
+import '../widgets/round_action.dart';
 import '../widgets/run_or_explain.dart';
 import 'profile_screen.dart';
 import 'shell_screen.dart';
@@ -240,6 +243,8 @@ class _MemberSheet extends StatelessWidget {
                 },
               ),
             ],
+            if (position != null)
+              _Address(key: ValueKey(member.id), position: position),
             if (member.isMe)
               ListTile(
                 leading: const Icon(Icons.photo_camera_rounded),
@@ -255,7 +260,7 @@ class _MemberSheet extends StatelessWidget {
               Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  _Action(
+                  RoundAction(
                     icon: Icons.headset_mic_rounded,
                     label: s.callHere,
                     onTap: () {
@@ -264,21 +269,21 @@ class _MemberSheet extends StatelessWidget {
                       unawaited(calls.call(member.id));
                     },
                   ),
-                  _Action(
+                  RoundAction(
                     icon: Icons.call_rounded,
                     label: s.phoneCall,
                     onTap: phone == null
                         ? null
                         : () => openLink(context, phoneLink(phone)),
                   ),
-                  _Action(
+                  RoundAction(
                     icon: Icons.chat_rounded,
                     label: s.whatsApp,
                     onTap: phone == null
                         ? null
                         : () => openLink(context, whatsAppLink(phone)),
                   ),
-                  _Action(
+                  RoundAction(
                     icon: Icons.directions_rounded,
                     label: s.directions,
                     onTap: position == null
@@ -347,43 +352,58 @@ class Tag extends StatelessWidget {
       );
 }
 
-class _Action extends StatelessWidget {
-  const _Action({required this.icon, required this.label, required this.onTap});
+/// Looked up only when asked for, because the point goes to the map's search.
+/// It goes alone, without a name.
+class _Address extends StatefulWidget {
+  const _Address({super.key, required this.position});
 
-  final IconData icon;
-  final String label;
-  final VoidCallback? onTap;
+  final LatLng position;
 
   @override
-  Widget build(BuildContext context) {
-    final palette = context.palette;
-    final on = onTap != null;
-    return Expanded(
-      child: InkWell(
-        borderRadius: BorderRadius.circular(18),
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 2),
-          child: Column(
-            children: [
-              CircleAvatar(
-                radius: 26,
-                backgroundColor: on ? palette.accent : palette.card,
-                foregroundColor: on ? palette.onAccent : palette.muted,
-                child: Icon(icon),
-              ),
-              const SizedBox(height: 6),
-              Text(
-                label,
-                textAlign: TextAlign.center,
-                style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                      color: on ? palette.ink : palette.muted,
-                    ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
+  State<_Address> createState() => _AddressState();
+}
+
+class _AddressState extends State<_Address> {
+  String? _found;
+  bool _busy = false;
+
+  Future<void> _look() async {
+    final s = S.of(context);
+    setState(() => _busy = true);
+    String found;
+    try {
+      final here =
+          await PlaceSearch.shared.at(widget.position, english: s.en);
+      found = [here?.name ?? '', here?.address ?? '']
+          .where((part) => part.isNotEmpty)
+          .join(' · ');
+      if (found.isEmpty) found = s.noAddress;
+    } on SearchFailed {
+      found = s.searchFailed;
+    }
+    if (!mounted) return;
+    setState(() {
+      _busy = false;
+      _found = found;
+    });
   }
+
+  @override
+  void didUpdateWidget(_Address old) {
+    super.didUpdateWidget(old);
+    if (old.position != widget.position) _found = null;
+  }
+
+  @override
+  Widget build(BuildContext context) => ListTile(
+        leading: const Icon(Icons.signpost_rounded),
+        title: Text(_found ?? S.of(context).whatAddress),
+        trailing: _busy
+            ? const SizedBox.square(
+                dimension: 20,
+                child: CircularProgressIndicator(strokeWidth: 2),
+              )
+            : null,
+        onTap: _busy ? null : _look,
+      );
 }

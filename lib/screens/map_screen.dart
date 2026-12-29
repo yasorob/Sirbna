@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
@@ -9,6 +11,7 @@ import '../data/family_repository.dart';
 import '../data/family_store.dart';
 import '../data/location_service.dart';
 import '../data/models.dart';
+import '../data/place_search.dart';
 import '../l10n/strings.dart';
 import '../theme.dart';
 import '../widgets/base_map.dart';
@@ -19,11 +22,16 @@ import '../widgets/run_or_explain.dart';
 import 'always_on_screen.dart';
 import 'ask_sheet.dart';
 import 'invite_screen.dart';
+import 'map_cards.dart';
 import 'member_sheet.dart';
+import 'search_screen.dart';
 import 'sos_screen.dart';
 
 class MapScreen extends StatefulWidget {
-  const MapScreen({super.key});
+  const MapScreen({super.key, this.onExpand});
+
+  /// Told when the map takes the whole screen, or gives it back.
+  final ValueChanged<bool>? onExpand;
 
   @override
   State<MapScreen> createState() => MapScreenState();
@@ -40,8 +48,19 @@ class MapScreenState extends State<MapScreen> {
   bool _asking = false;
   bool _centered = false;
 
-  /// A location someone sent in the chat.
-  (LatLng, String)? _spot;
+  /// A spot that isn't a person: found, held down on, or sent in the chat.
+  FoundPlace? _spot;
+
+  /// The kind of places being shown, where they were looked for, and which
+  /// there are. Null places means still looking.
+  Nearby? _kind;
+  LatLng? _lookedAt;
+  ({List<FoundPlace> places, bool failed})? _found;
+
+  /// The map was moved away from where the places were looked for.
+  bool _movedOn = false;
+
+  bool _expanded = false;
 
   @override
   void dispose() {
@@ -70,11 +89,135 @@ class MapScreenState extends State<MapScreen> {
   void _moveTo(LatLng position, double zoom) =>
       _map.move(position, zoom, offset: Offset(0, -_covered / 2 + 40));
 
-  void showSpot(LatLng position, String label) {
-    setState(() => _spot = (position, label));
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) _moveTo(position, 17);
+  void _showAfterLayout(LatLng position, double zoom) =>
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _moveTo(position, zoom);
+      });
+
+  void showSpot(FoundPlace spot, {double zoom = 17}) {
+    setState(() => _spot = spot);
+    _showAfterLayout(spot.position, zoom);
+  }
+
+  // The whole screen ----------------------------------------------------------
+
+  void expand(bool on) {
+    if (on == _expanded) return;
+    setState(() => _expanded = on);
+    widget.onExpand?.call(on);
+    if (!on && _spot == null && _kind == null) {
+      // The family's sheet is back, and may lie over someone.
+      final store = StoreScope.read(context);
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _showEveryone(store);
+      });
+    }
+  }
+
+  // Finding things ------------------------------------------------------------
+
+  Future<void> _search() async {
+    final picked = await Navigator.of(context).push(
+      MaterialPageRoute<Object>(
+        builder: (_) => SearchScreen(near: _map.camera.center),
+      ),
+    );
+    if (!mounted) return;
+    switch (picked) {
+      case final Member member:
+        showMember(member.id);
+      case final FoundPlace place:
+        setState(() => _kind = null);
+        showSpot(place);
+      case final Nearby kind:
+        await _look(kind);
+    }
+  }
+
+  Future<void> _look(Nearby kind, {bool stay = false}) async {
+    final at = _map.camera.center;
+    setState(() {
+      _spot = null;
+      _kind = kind;
+      _lookedAt = at;
+      _found = null;
+      _movedOn = false;
     });
+    var places = const <FoundPlace>[];
+    var failed = false;
+    try {
+      places = await PlaceSearch.shared
+          .nearby(kind, at, english: S.of(context).en);
+    } on SearchFailed {
+      failed = true;
+    }
+    // Closed, or looking for something else by now.
+    if (!mounted || _kind != kind || _lookedAt != at) return;
+    final sorted = [...places]..sort(
+        (a, b) => metersBetween(at, a.position)
+            .compareTo(metersBetween(at, b.position)),
+      );
+    setState(() => _found = (places: sorted, failed: failed));
+    if (sorted.isEmpty || stay) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        _fit([at, for (final place in sorted.take(6)) place.position]);
+      }
+    });
+  }
+
+  void _closeFinds() => setState(() {
+        // From one of many back to the many.
+        if (_spot != null && _kind != null) {
+          _spot = null;
+        } else {
+          _spot = null;
+          _kind = null;
+          _found = null;
+        }
+      });
+
+  void _closeAll() => setState(() {
+        _spot = null;
+        _kind = null;
+        _found = null;
+      });
+
+  /// Press and hold: what is here?
+  Future<void> _hold(LatLng point) async {
+    final english = S.of(context).en;
+    final held = FoundPlace(name: '', position: point);
+    setState(() => _spot = held);
+    try {
+      final here = await PlaceSearch.shared.at(point, english: english);
+      if (!mounted || _spot != held || here == null) return;
+      setState(
+        () => _spot = FoundPlace(
+          name: here.name,
+          address: here.address,
+          position: point,
+          icon: here.icon,
+        ),
+      );
+    } on SearchFailed {
+      // The point itself is still good for directions, or to save.
+    }
+  }
+
+  void _onMoved(MapCamera camera, bool byHand) {
+    final at = _lookedAt;
+    if (!byHand || _kind == null || at == null || _found == null) return;
+    final away = metersBetween(at, camera.center) > 700;
+    if (away != _movedOn) setState(() => _movedOn = away);
+  }
+
+  void _showMe(FamilyStore store) {
+    final position = store.myPosition ?? store.me?.position;
+    if (position == null) {
+      unawaited(store.fixLocation());
+    } else {
+      _moveTo(position, 17);
+    }
   }
 
   void showMember(String memberId) {
@@ -87,14 +230,12 @@ class MapScreenState extends State<MapScreen> {
             : member.position;
     if (position == null) return;
     setState(() => _spot = null);
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) _moveTo(position, 17);
-    });
+    _showAfterLayout(position, 17);
   }
 
-  void _showEveryone(FamilyStore store) {
-    if (_spot != null) setState(() => _spot = null);
-    final spots = _spots(store);
+  void _showEveryone(FamilyStore store) => _fit(_spots(store));
+
+  void _fit(List<LatLng> spots) {
     if (spots.isEmpty) return;
     const distance = Distance();
     final together = spots.every(
@@ -109,7 +250,7 @@ class MapScreenState extends State<MapScreen> {
         coordinates: spots,
         padding: isShort(context)
             ? EdgeInsets.fromLTRB(75, 145, 75, _covered)
-            : EdgeInsets.fromLTRB(75, 170, 75, _covered + 30),
+            : EdgeInsets.fromLTRB(75, 200, 75, _covered + 30),
         maxZoom: 17,
       ),
     );
@@ -126,20 +267,43 @@ class MapScreenState extends State<MapScreen> {
         if (mounted) _showEveryone(store);
       });
     }
+    final s = S.of(context);
     final wide = isWide(context);
-    if (_wasWide != null && _wasWide != wide && _spot == null) {
+    if (_wasWide != null &&
+        _wasWide != wide &&
+        _spot == null &&
+        _kind == null) {
       // Turned: the free part of the map is a different one now.
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) _showEveryone(store);
       });
     }
     _wasWide = wide;
-    final sheet = _FamilySheet(
-      store: store,
-      asking: _asking,
-      onAsk: () => _ask(store),
-      isSide: wide,
-    );
+    final spot = _spot;
+    final kind = _kind;
+    final finding = spot != null || kind != null;
+    final sheet = spot != null
+        ? SpotCard(spot: spot, isSide: wide, onClose: _closeFinds)
+        : kind != null
+            ? NearbyCard(
+                kind: kind,
+                found: _found,
+                isSide: wide,
+                onPick: showSpot,
+                onRetry: () => _look(kind),
+                onClose: _closeFinds,
+              )
+            : _expanded
+                ? FamilyStrip(store: store, onPick: showMember)
+                : _FamilySheet(
+                    store: store,
+                    asking: _asking,
+                    onAsk: () => _ask(store),
+                    onExpand: () => expand(true),
+                    isSide: wide,
+                  );
+    // The strip belongs on the map, also on a wide screen.
+    final beside = wide && (finding || !_expanded);
     final map = Stack(
       key: _area,
       children: [
@@ -151,6 +315,11 @@ class MapScreenState extends State<MapScreen> {
               initialZoom: 12,
               maxZoom: maxMapZoom,
               backgroundColor: context.palette.map,
+              onPositionChanged: _onMoved,
+              onLongPress: (_, point) => _hold(point),
+              onTap: (_, __) {
+                if (_spot != null) _closeFinds();
+              },
               interactionOptions: const InteractionOptions(
                 flags: InteractiveFlag.all & ~InteractiveFlag.rotate,
               ),
@@ -171,20 +340,43 @@ class MapScreenState extends State<MapScreen> {
                 ],
               ),
               _PlaceLayer(places: store.places),
-              if (_spot case (final position, final label)?)
+              if (_found case (:final places, failed: _)?)
+                MarkerLayer(
+                  markers: [
+                    // The closest last, so that it lies on top.
+                    for (final place in places.reversed)
+                      if (place.position != spot?.position)
+                        Marker(
+                          point: place.position,
+                          width: 40,
+                          height: 40,
+                          child: _FoundDot(
+                            icon: foundIcon(kind?.icon ?? place.icon),
+                            label: place.name,
+                            onTap: () => showSpot(
+                              place,
+                              zoom: _map.camera.zoom.clamp(15, 18),
+                            ),
+                          ),
+                        ),
+                  ],
+                ),
+              if (spot != null)
                 MarkerLayer(
                   markers: [
                     Marker(
-                      point: position,
+                      point: spot.position,
                       width: MemberPin.width,
                       height: MemberPin.height,
                       child: MemberPin(
-                        mark: const Icon(
-                          Icons.place_rounded,
+                        mark: Icon(
+                          foundIcon(spot.icon),
                           color: Colors.white,
                           size: 26,
                         ),
-                        label: label,
+                        label: spot.name.isEmpty
+                            ? S.of(context).thisSpot
+                            : spot.name,
                         color: SirbnaColors.slate,
                       ),
                     ),
@@ -204,24 +396,58 @@ class MapScreenState extends State<MapScreen> {
           ),
         ),
         SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.all(14),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Expanded(
-                  child: Align(
-                    alignment: AlignmentDirectional.topStart,
-                    child: ListenableBuilder(
-                      listenable: AppScope.watchOf(context),
-                      builder: (context, _) => _Status(store: store),
+          bottom: false,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(14, 14, 14, 8),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Align(
+                        alignment: AlignmentDirectional.centerStart,
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(maxWidth: 460),
+                          child: _SearchBar(onTap: _search),
+                        ),
+                      ),
                     ),
+                    const SizedBox(width: 10),
+                    const _SosButton(),
+                  ],
+                ),
+              ),
+              if (_expanded)
+                SizedBox(
+                  height: 48,
+                  child: ListView(
+                    scrollDirection: Axis.horizontal,
+                    padding: const EdgeInsets.fromLTRB(14, 0, 14, 8),
+                    children: [
+                      for (final each in Nearby.values)
+                        Padding(
+                          padding: const EdgeInsetsDirectional.only(end: 8),
+                          child: NearbyChip(
+                            kind: each,
+                            isOn: each == kind,
+                            onTap: () =>
+                                each == kind ? _closeAll() : _look(each),
+                          ),
+                        ),
+                    ],
                   ),
                 ),
-                const SizedBox(width: 10),
-                const _SosButton(),
-              ],
-            ),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 14),
+                child: kind != null && _movedOn && spot == null
+                    ? _LookHere(onTap: () => _look(kind, stay: true))
+                    : ListenableBuilder(
+                        listenable: AppScope.watchOf(context),
+                        builder: (context, _) => _Status(store: store),
+                      ),
+              ),
+            ],
           ),
         ),
         Align(
@@ -235,15 +461,34 @@ class MapScreenState extends State<MapScreen> {
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   Padding(
-                    padding: const EdgeInsets.all(12),
-                    child: FloatingActionButton.small(
-                      heroTag: 'everyone',
-                      tooltip: S.of(context).showEveryone,
-                      elevation: 2,
-                      backgroundColor: context.palette.surface,
-                      foregroundColor: context.palette.accent,
-                      onPressed: () => _showEveryone(store),
-                      child: const Icon(Icons.zoom_out_map_rounded),
+                    padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+                    child: Column(
+                      children: [
+                        _MapButton(
+                          tooltip:
+                              _expanded ? s.shrinkMap : s.expandMap,
+                          icon: _expanded
+                              ? Icons.fullscreen_exit_rounded
+                              : Icons.fullscreen_rounded,
+                          onTap: () => expand(!_expanded),
+                        ),
+                        _MapButton(
+                          tooltip: s.showMe,
+                          icon: Icons.my_location_rounded,
+                          onTap: () => _showMe(store),
+                        ),
+                        if (store.members.length > 1)
+                          _MapButton(
+                            tooltip: s.showEveryone,
+                            icon: Icons.groups_rounded,
+                            onTap: () {
+                              _closeAll();
+                              WidgetsBinding.instance.addPostFrameCallback((_) {
+                                if (mounted) _showEveryone(store);
+                              });
+                            },
+                          ),
+                      ],
                     ),
                   ),
                   const Flexible(
@@ -254,13 +499,13 @@ class MapScreenState extends State<MapScreen> {
                   ),
                 ],
               ),
-              if (!wide) sheet,
+              if (!beside) sheet,
             ],
           ),
         ),
       ],
     );
-    if (!wide) return map;
+    if (!beside) return map;
     return Row(
       children: [
         SizedBox(
@@ -271,6 +516,142 @@ class MapScreenState extends State<MapScreen> {
       ],
     );
   }
+}
+
+class _SearchBar extends StatelessWidget {
+  const _SearchBar({required this.onTap});
+
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = context.palette;
+    return Material(
+      color: palette.surface,
+      elevation: 3,
+      shadowColor: const Color(0x6612304A),
+      borderRadius: BorderRadius.circular(28),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(28),
+        onTap: onTap,
+        child: SizedBox(
+          height: 54,
+          child: Row(
+            children: [
+              const SizedBox(width: 18),
+              Icon(Icons.search_rounded, color: palette.accent),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  S.of(context).searchMap,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: Theme.of(context)
+                      .textTheme
+                      .bodyLarge
+                      ?.copyWith(color: palette.muted),
+                ),
+              ),
+              const SizedBox(width: 14),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _LookHere extends StatelessWidget {
+  const _LookHere({required this.onTap});
+
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => FilledButton.icon(
+        style: FilledButton.styleFrom(
+          minimumSize: const Size(0, 42),
+          padding: const EdgeInsets.symmetric(horizontal: 18),
+        ),
+        onPressed: onTap,
+        icon: const Icon(Icons.refresh_rounded, size: 20),
+        label: Text(S.of(context).searchHere),
+      );
+}
+
+class _MapButton extends StatelessWidget {
+  const _MapButton({
+    required this.tooltip,
+    required this.icon,
+    required this.onTap,
+  });
+
+  final String tooltip;
+  final IconData icon;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.only(top: 8),
+        child: Tooltip(
+          message: tooltip,
+          child: Semantics(
+            button: true,
+            label: tooltip,
+            child: Material(
+              color: context.palette.surface,
+              elevation: 2,
+              shadowColor: const Color(0x6612304A),
+              borderRadius: BorderRadius.circular(15),
+              child: InkWell(
+                borderRadius: BorderRadius.circular(15),
+                onTap: onTap,
+                child: SizedBox.square(
+                  dimension: 46,
+                  child: Icon(icon, color: context.palette.accent),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+}
+
+/// Something found nearby. Smaller than a person, who matters more here.
+class _FoundDot extends StatelessWidget {
+  const _FoundDot({
+    required this.icon,
+    required this.label,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String label;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+        button: true,
+        label: label,
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: onTap,
+          child: Center(
+            child: Container(
+              width: 32,
+              height: 32,
+              decoration: BoxDecoration(
+                color: SirbnaColors.gold,
+                shape: BoxShape.circle,
+                border: Border.all(color: Colors.white, width: 2),
+                boxShadow: const [
+                  BoxShadow(color: Color(0x4012304A), blurRadius: 5),
+                ],
+              ),
+              child: Icon(icon, size: 17, color: SirbnaColors.navy),
+            ),
+          ),
+        ),
+      );
 }
 
 class _Waiting extends StatelessWidget {
@@ -434,12 +815,14 @@ class _FamilySheet extends StatelessWidget {
     required this.store,
     required this.asking,
     required this.onAsk,
+    required this.onExpand,
     required this.isSide,
   });
 
   final FamilyStore store;
   final bool asking;
   final VoidCallback onAsk;
+  final VoidCallback onExpand;
 
   /// Next to the map instead of over its bottom.
   final bool isSide;
@@ -468,26 +851,24 @@ class _FamilySheet extends StatelessWidget {
           ),
       ],
     );
-    return Container(
-      decoration: BoxDecoration(
-        color: palette.surface,
-        borderRadius: isSide
-            ? null
-            : const BorderRadius.vertical(top: Radius.circular(28)),
-        boxShadow: const [BoxShadow(color: Color(0x2612304A), blurRadius: 18)],
-      ),
-      padding: isSide
-          ? EdgeInsets.fromLTRB(
-              16,
-              MediaQuery.paddingOf(context).top + 10,
-              16,
-              MediaQuery.paddingOf(context).bottom + 10,
-            )
-          : const EdgeInsets.fromLTRB(20, 16, 20, 12),
+    final panel = MapPanel(
+      isSide: isSide,
       child: Column(
         mainAxisSize: isSide ? MainAxisSize.max : MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          if (!isSide)
+            Center(
+              child: Container(
+                width: 40,
+                height: 4,
+                margin: const EdgeInsets.only(bottom: 10),
+                decoration: BoxDecoration(
+                  color: palette.muted.withValues(alpha: 0.35),
+                  borderRadius: BorderRadius.circular(2),
+                ),
+              ),
+            ),
           Row(
             children: [
               Expanded(
@@ -543,6 +924,14 @@ class _FamilySheet extends StatelessWidget {
           ],
         ],
       ),
+    );
+    if (isSide) return panel;
+    // Pulling it down gives the map the whole screen.
+    return GestureDetector(
+      onVerticalDragEnd: (drag) {
+        if ((drag.primaryVelocity ?? 0) > 250) onExpand();
+      },
+      child: panel,
     );
   }
 }

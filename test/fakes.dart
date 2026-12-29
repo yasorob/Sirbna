@@ -1,6 +1,9 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:typed_data';
 
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:image/image.dart' as img;
 import 'package:latlong2/latlong.dart';
 import 'package:sirbna/data/alert_player.dart';
@@ -9,6 +12,7 @@ import 'package:sirbna/data/call_engine.dart';
 import 'package:sirbna/data/family_repository.dart';
 import 'package:sirbna/data/location_service.dart';
 import 'package:sirbna/data/models.dart';
+import 'package:sirbna/data/place_search.dart';
 import 'package:sirbna/data/seen_alerts.dart';
 
 class FakeRepository implements FamilyRepository {
@@ -385,4 +389,53 @@ Uint8List drawnPhoto({List<int> back = const [250, 214, 165]}) {
   img.fillCircle(picture, x: 67, y: 76, radius: 4, color: rgb(40, 30, 30));
   img.fillCircle(picture, x: 93, y: 76, radius: 4, color: rgb(40, 30, 30));
   return img.encodeJpg(picture);
+}
+
+/// Answers like Photon does, without a network.
+class FakePhoton {
+  final asked = <Uri>[];
+  bool isDown = false;
+
+  static const _shops = [
+    ('Al Nakheel Mall', 'shop', 'mall', 24.7150, 46.6780),
+    ('Panda', 'shop', 'supermarket', 24.7120, 46.6720),
+    ('Lemon Pharmacy', 'amenity', 'pharmacy', 24.7165, 46.6730),
+    ('Kunooz Pharmacy', 'amenity', 'pharmacy', 24.7110, 46.6790),
+  ];
+
+  PlaceSearch get search => PlaceSearch(
+        client: MockClient((request) async {
+          asked.add(request.url);
+          if (isDown) return http.Response('', 503);
+          final values = request.url.queryParameters;
+          final words = values['q']?.toLowerCase();
+          final tag = values['osm_tag'];
+          return http.Response(
+            jsonEncode({
+              'features': [
+                for (final (name, key, value, lat, lng) in _shops)
+                  if (words != null
+                      ? name.toLowerCase().contains(words)
+                      : tag == null
+                          ? name == 'Panda'
+                          : tag == '$key:$value')
+                    {
+                      'geometry': {
+                        'coordinates': [lng, lat],
+                      },
+                      'properties': {
+                        'name': name,
+                        'osm_key': key,
+                        'osm_value': value,
+                        'street': 'King Fahd Road',
+                        'city': 'Riyadh',
+                      },
+                    },
+              ],
+            }),
+            200,
+            headers: {'content-type': 'application/json; charset=utf-8'},
+          );
+        }),
+      );
 }

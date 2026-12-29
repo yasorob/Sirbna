@@ -13,6 +13,7 @@ import 'package:sirbna/data/app_settings.dart';
 import 'package:sirbna/data/call_controller.dart';
 import 'package:sirbna/data/family_store.dart';
 import 'package:sirbna/data/models.dart';
+import 'package:sirbna/data/place_search.dart';
 import 'package:sirbna/l10n/strings.dart';
 import 'package:sirbna/screens/always_on_screen.dart';
 import 'package:sirbna/screens/family_screen.dart';
@@ -256,6 +257,21 @@ void main() {
           ),
       ]);
       await shoot('map');
+      PlaceSearch.shared = FakePhoton().search;
+      await tester.tap(find.text(s.searchMap));
+      await shoot('search');
+      await tester.tap(find.text(s.nearby(Nearby.pharmacy)));
+      await shoot('nearby');
+      await tester.tap(find.text('Lemon Pharmacy'));
+      await shoot('spot');
+      await tester.tap(find.byTooltip(s.close));
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.tap(find.byTooltip(s.close));
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.tap(find.byTooltip(s.expandMap));
+      await shoot('full-map');
+      await tester.tap(find.byTooltip(s.shrinkMap));
+      await tester.pump(const Duration(milliseconds: 400));
       for (final (tab, name) in [
         (s.chat, 'chat'),
         (s.places, 'places'),

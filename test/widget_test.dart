@@ -14,7 +14,10 @@ import 'package:sirbna/data/family_repository.dart';
 import 'package:sirbna/data/family_store.dart';
 import 'package:sirbna/data/location_service.dart';
 import 'package:sirbna/data/models.dart';
+import 'package:sirbna/data/place_search.dart';
 import 'package:sirbna/l10n/strings.dart';
+import 'package:sirbna/screens/search_screen.dart';
+import 'package:sirbna/screens/map_cards.dart';
 import 'package:sirbna/screens/account_screen.dart';
 import 'package:sirbna/screens/call_screen.dart';
 import 'package:sirbna/screens/intro_screen.dart';
@@ -683,6 +686,124 @@ void main() {
     await tester.tap(find.text(s.ok));
     await settle(tester);
     expect(find.text(s.missedCall('سارة')), findsOneWidget);
+    await close(tester);
+  });
+
+  Future<FakePhoton> openMap(WidgetTester tester) async {
+    final photon = FakePhoton();
+    PlaceSearch.shared = photon.search;
+    await open(tester);
+    repository.members.add([
+      person('نورة', isMe: true, at: const LatLng(24.7136, 46.6753)),
+      person('سارة', at: const LatLng(24.7170, 46.6800)),
+    ]);
+    await settle(tester);
+    return photon;
+  }
+
+  testWidgets('finds a place, and sends it to the family', (tester) async {
+    await openMap(tester);
+    await tester.tap(find.text(s.searchMap));
+    await settle(tester);
+    await tester.enterText(find.byType(TextField), 'panda');
+    await tester.pump(const Duration(milliseconds: 500));
+    await settle(tester);
+    await tester.tap(find.text('Panda'));
+    await settle(tester);
+    expect(find.byType(SpotCard), findsOneWidget);
+    await tester.tap(find.text(s.sendToFamily));
+    await settle(tester);
+    expect(repository.written.last, 'Panda');
+    await tester.tap(find.byTooltip(s.close));
+    await settle(tester);
+    expect(find.text(s.whereAreYou), findsOneWidget);
+    await close(tester);
+  });
+
+  testWidgets('finds a person by name', (tester) async {
+    await openMap(tester);
+    await tester.tap(find.text(s.searchMap));
+    await settle(tester);
+    await tester.enterText(find.byType(TextField), 'سار');
+    await tester.pump(const Duration(milliseconds: 500));
+    await settle(tester);
+    await tester.tap(find.text('سارة'));
+    await settle(tester);
+    expect(find.byType(SearchScreen), findsNothing);
+    await close(tester);
+  });
+
+  testWidgets('says when the search does not answer', (tester) async {
+    final photon = await openMap(tester);
+    photon.isDown = true;
+    await tester.tap(find.text(s.searchMap));
+    await settle(tester);
+    await tester.enterText(find.byType(TextField), 'panda');
+    await tester.pump(const Duration(milliseconds: 500));
+    await settle(tester);
+    expect(find.text(s.searchFailed), findsOneWidget);
+    photon.isDown = false;
+    await tester.tap(find.text(s.tryAgain));
+    await settle(tester);
+    expect(find.text('Panda'), findsOneWidget);
+    await close(tester);
+  });
+
+  testWidgets('the map takes the whole screen, and back gives it back',
+      (tester) async {
+    await openMap(tester);
+    await tester.tap(find.byTooltip(s.expandMap));
+    await settle(tester);
+    expect(find.byType(NavigationBar), findsNothing);
+    expect(find.text(s.whereAreYou), findsNothing);
+    expect(find.byIcon(Icons.sos), findsOneWidget);
+    await tester.tap(find.text(s.nearby(Nearby.food)));
+    await settle(tester);
+    expect(find.text(s.noneNearby), findsOneWidget);
+    await tester.binding.handlePopRoute();
+    await settle(tester);
+    expect(find.byType(NavigationBar), findsOneWidget);
+    await tester.tap(find.byTooltip(s.close));
+    await settle(tester);
+    expect(find.text(s.whereAreYou), findsOneWidget);
+    await close(tester);
+  });
+
+  testWidgets('shows a kind of place nearby, then one of them, then all again',
+      (tester) async {
+    await openMap(tester);
+    await tester.tap(find.text(s.searchMap));
+    await settle(tester);
+    await tester.tap(find.text(s.nearby(Nearby.pharmacy)));
+    await settle(tester);
+    expect(find.text('Lemon Pharmacy'), findsOneWidget);
+    await tester.tap(find.text('Lemon Pharmacy'));
+    await settle(tester);
+    expect(find.byType(SpotCard), findsOneWidget);
+    await tester.tap(find.byTooltip(s.close));
+    await settle(tester);
+    expect(find.byType(NearbyCard), findsOneWidget);
+    await close(tester);
+  });
+
+  testWidgets('holding down on the map asks what is there', (tester) async {
+    await openMap(tester);
+    await tester.longPressAt(const Offset(200, 330));
+    await settle(tester);
+    expect(find.byType(SpotCard), findsOneWidget);
+    expect(find.text('Panda'), findsWidgets);
+    await close(tester);
+  });
+
+  testWidgets('an address is only looked up when asked for', (tester) async {
+    final photon = await openMap(tester);
+    await tester.tap(find.text('سارة').last);
+    await settle(tester);
+    expect(photon.asked, isEmpty);
+    await tester.tap(find.text(s.whatAddress));
+    await settle(tester);
+    expect(photon.asked, hasLength(1));
+    expect(find.textContaining('King Fahd Road'), findsOneWidget);
     await close(tester);
   });
 }
