@@ -54,6 +54,7 @@ jobs:
           mkdir out
           cp build/app/outputs/flutter-apk/app-release.apk out/sirbna.apk
           cp -r build/web out/web
+          cp -r test/screens out/web/screens
       - uses: actions/upload-artifact@v4
         with:
           name: sirbna
