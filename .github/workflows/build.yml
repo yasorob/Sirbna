@@ -1,11 +1,17 @@
-name: Build Android app
+name: Build app
 
 on:
   push:
+    branches: [main, app-foundation]
+  pull_request:
   workflow_dispatch:
 
 permissions:
   contents: read
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   build:
@@ -21,15 +27,55 @@ jobs:
         with:
           channel: stable
           cache: true
-      # Adds the standard Android project files. Files already in the repo are kept.
+      # Adds the standard platform files. Files already in the repo are kept.
       - name: Generate platform files
-        run: flutter create --org com.sirbna --project-name sirbna --platforms android .
+        run: flutter create --org com.sirbna --project-name sirbna --platforms android,web .
       - run: flutter pub get
       - run: flutter analyze --no-fatal-infos
       - run: flutter test
+      - run: flutter build web --release --base-href "/${{ github.event.repository.name }}/"
       - run: flutter build apk --release
+      - name: Collect the results
+        run: |
+          mkdir out
+          cp build/app/outputs/flutter-apk/app-release.apk out/sirbna.apk
+          cp -r build/web out/web
       - uses: actions/upload-artifact@v4
         with:
-          name: sirbna-android
-          path: build/app/outputs/flutter-apk/app-release.apk
+          name: sirbna
+          path: out
           if-no-files-found: error
+
+  publish:
+    needs: build
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: sirbna
+          path: out
+      # One "preview" release whose APK is replaced by every build.
+      - name: Publish the APK
+        run: |
+          if ! gh release view preview >/dev/null 2>&1; then
+            gh release create preview --prerelease --target "$GITHUB_SHA" \
+              --title "Sirbna preview" \
+              --notes "Test build with a made-up family. The SOS button does not alert anyone."
+          fi
+          gh release upload preview out/sirbna.apk --clobber
+      # GitHub Pages serves the gh-pages branch.
+      - name: Publish the web preview
+        working-directory: out/web
+        run: |
+          touch .nojekyll
+          git init -q -b gh-pages
+          git add -A
+          git -c user.name="github-actions[bot]" -c user.email="github-actions[bot]@users.noreply.github.com" \
+            commit -q -m "Web preview of $GITHUB_SHA"
+          git push -q --force "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" gh-pages
