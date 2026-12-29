@@ -180,6 +180,20 @@ void main() {
     await close(tester);
   });
 
+  testWidgets('a phone that is out goes back to the start', (tester) async {
+    await open(tester);
+    repository.members.add([person('نورة', isMe: true)]);
+    await settle(tester);
+    await tester.tap(find.text(s.inviteFamily));
+    await settle(tester);
+    repository.family = null;
+    repository.members.add([]);
+    await settle(tester);
+    expect(find.byType(InviteScreen), findsNothing);
+    expect(find.text(s.movedAway), findsOneWidget);
+    await close(tester);
+  });
+
   testWidgets('someone alone is offered the invite code', (tester) async {
     await open(tester);
     repository.members.add([person('نورة', isMe: true)]);

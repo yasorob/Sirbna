@@ -216,7 +216,7 @@ class _MemberSheet extends StatelessWidget {
               ListTile(
                 leading: const Icon(Icons.replay_rounded),
                 title: Text(s.makeReturnCode),
-                subtitle: Text(s.comingBack),
+                subtitle: Text(s.returnHint),
                 onTap: () => _returnCode(context, store, member),
               ),
               if (iAmAdmin) ...[

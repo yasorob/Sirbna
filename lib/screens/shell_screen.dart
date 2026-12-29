@@ -53,7 +53,9 @@ class _ShellScreenState extends State<ShellScreen>
       ..add(_store.alerts.listen(_onEvent))
       ..add(_store.incoming.listen(_onMessage))
       ..add(_calls.missed.listen(_onMissed));
-    _store.addListener(_showSos);
+    _store
+      ..addListener(_showSos)
+      ..addListener(_leaveWhenOut);
     _calls.addListener(_onCall);
     WidgetsBinding.instance.addObserver(this);
     WidgetsBinding.instance.addPostFrameCallback((_) async {
@@ -69,6 +71,7 @@ class _ShellScreenState extends State<ShellScreen>
     WidgetsBinding.instance.removeObserver(this);
     _store
       ..removeListener(_showSos)
+      ..removeListener(_leaveWhenOut)
       ..chatOpen = false;
     _calls.removeListener(_onCall);
     unawaited(_calls.stop());
@@ -100,6 +103,14 @@ class _ShellScreenState extends State<ShellScreen>
     if (position == null) return;
     _open(0);
     _mapKey.currentState?.showSpot(position, message.memberName);
+  }
+
+  /// Once this phone is out of the family, no page or question about it may
+  /// stay on top of the welcome screen.
+  void _leaveWhenOut() {
+    if (mounted && _store.status == StoreStatus.noFamily) {
+      Navigator.of(context).popUntil((route) => route.isFirst);
+    }
   }
 
   // Calls for help ------------------------------------------------------------

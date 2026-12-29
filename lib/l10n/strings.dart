@@ -366,6 +366,10 @@ class S {
   String get whatsApp => _('واتساب', 'WhatsApp');
   String get directions => _('الطريق إليه', 'Directions');
   String get makeReturnCode => _('رمز رجوع', 'Return code');
+  String get returnHint => _(
+        'إذا حذف التطبيق أو غيّر جواله',
+        'If they deleted the app or changed phones',
+      );
   String get makeAdmin => _('خلّه مشرف', 'Make admin');
   String get removeAdmin => _('شيل الإشراف', 'Remove as admin');
   String get removeFromFamily => _('إخراج من العائلة', 'Remove from family');

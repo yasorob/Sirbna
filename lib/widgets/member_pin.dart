@@ -117,9 +117,18 @@ class MemberAvatar extends StatelessWidget {
   final double radius;
 
   @override
-  Widget build(BuildContext context) => CircleAvatar(
-        radius: radius,
-        backgroundColor: color,
+  Widget build(BuildContext context) => Container(
+        width: radius * 2,
+        height: radius * 2,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: color,
+          shape: BoxShape.circle,
+          // Navy on navy would disappear at night.
+          border: Theme.of(context).brightness == Brightness.dark
+              ? Border.all(color: Colors.white54, width: 1.2)
+              : null,
+        ),
         child: PersonMark(
           avatar: member.avatar,
           initials: member.initials,

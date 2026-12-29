@@ -357,7 +357,7 @@ class _Faces extends StatelessWidget {
   Widget build(BuildContext context) {
     final members = store.members.take(_shown).toList();
     return SizedBox(
-      width: 30.0 + (members.length - 1).clamp(0, _shown) * 22,
+      width: 34.0 + (members.length - 1).clamp(0, _shown) * 22,
       height: 34,
       child: Stack(
         children: [
