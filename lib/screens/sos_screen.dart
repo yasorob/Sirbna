@@ -75,7 +75,10 @@ class _SosScreenState extends State<SosScreen>
       body: SafeArea(
         child: Padding(
           padding: const EdgeInsets.all(24),
-          child: open ? _openCall(context) : _button(context),
+          child: SizedBox(
+            width: double.infinity,
+            child: open ? _openCall(context) : _button(context),
+          ),
         ),
       ),
     );
