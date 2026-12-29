@@ -46,9 +46,13 @@ def screen():
 
 def tap(text, tries=12, last=False):
     for _ in range(tries):
+        now = screen()
+        if "isn't responding" in now.replace("&apos;", "'") and text != "Wait":
+            tap("Wait", tries=1)
+            continue
         found = [
             node
-            for node in re.findall(r"<node [^>]*>", screen())
+            for node in re.findall(r"<node [^>]*>", now)
             if text in (re.search(r' text="([^"]*)"', node)[1])
             or text in (re.search(r'content-desc="([^"]*)"', node)[1])
             or text in (re.search(r' hint="([^"]*)"', node) or ["", ""])[1]
@@ -194,6 +198,8 @@ def main(apk):
             shell(f"pm grant {APP} android.permission.{name}")
         shell(f"dumpsys deviceidle whitelist +{APP}")
         shell("settings put secure location_mode 3")
+        # The emulator's own launcher is sometimes slow to start.
+        shell("settings put global hide_error_dialogs 1")
         adb("emu", "geo", "fix", "46.6386", "24.7743")
         shell(f"monkey -p {APP} -c android.intent.category.LAUNCHER 1")
         time.sleep(12)
@@ -259,6 +265,7 @@ def main(apk):
             time.sleep(1.5)
             tap("Call from Mom", tries=4)
             wait("tapping it opens the call", lambda: "Answer" in screen(), 25)
+            time.sleep(3)
             shot("answer")
             mom.run("end_call", call=call)
         if failed:
