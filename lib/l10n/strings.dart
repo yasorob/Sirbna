@@ -382,7 +382,7 @@ class S {
         'إذا حذف التطبيق أو غيّر جواله',
         'If they deleted the app or changed phones',
       );
-  String get makeAdmin => _('خلّه مشرف', 'Make admin');
+  String get makeAdmin => _('ترقية لمشرف', 'Make admin');
   String makeAdminQuestion(String name) =>
       _('تعطي $name الإشراف؟', 'Make $name an admin?');
   String get adminCan => _('وش يقدر يسوي المشرف؟', 'What can an admin do?');
@@ -391,7 +391,7 @@ class S {
         "Rename the family, remove someone, delete any message, and make others admins. An admin can't see where someone is while they have paused sharing, or turn it back on for them.",
       );
   String get onlyAdmin => _(
-        'أنت المشرف الوحيد. عشان تترك الإشراف، افتح اسم شخص ثاني وخلّه مشرف أول.',
+        'أنت المشرف الوحيد. عشان تترك الإشراف، افتح اسم شخص ثاني واضغط «ترقية لمشرف» أول.',
         "You're the only admin. To step down, open someone else's name and make them an admin first.",
       );
   String get stepDown => _('اترك الإشراف', 'Step down as admin');

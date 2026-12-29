@@ -107,7 +107,7 @@ class MapScreenState extends State<MapScreen> {
       CameraFit.coordinates(
         coordinates: spots,
         padding: isShort(context)
-            ? EdgeInsets.fromLTRB(75, 96, 75, _covered)
+            ? EdgeInsets.fromLTRB(75, 145, 75, _covered)
             : EdgeInsets.fromLTRB(75, 170, 75, _covered + 30),
         maxZoom: 17,
       ),
