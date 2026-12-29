@@ -94,6 +94,8 @@ class _ShellScreenState extends State<ShellScreen>
   }
 
   void _open(int tab) {
+    // A message about the chat would cover the field to answer in.
+    ScaffoldMessenger.of(context).clearSnackBars();
     setState(() => _tab = tab);
     _store.chatOpen = tab == _chatTab;
   }
@@ -246,7 +248,14 @@ class _ShellScreenState extends State<ShellScreen>
     if (!mounted) return;
     ScaffoldMessenger.of(context)
       ..clearSnackBars()
-      ..showSnackBar(SnackBar(content: Text(text), action: action));
+      ..showSnackBar(
+        SnackBar(
+          content: Text(text),
+          action: action,
+          // Goes away by itself, also with a button on it.
+          persist: false,
+        ),
+      );
   }
 
   @override
