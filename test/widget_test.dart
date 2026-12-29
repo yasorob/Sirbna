@@ -658,4 +658,31 @@ void main() {
     expect(watch.running, isFalse);
     await close(tester);
   });
+
+  testWidgets('nothing covers the buttons of a ringing call', (tester) async {
+    await open(tester);
+    await addFamily(tester);
+    CallInfo from(String id, CallStatus status) => CallInfo(
+          id: id,
+          callerId: 'سارة',
+          calleeId: 'نورة',
+          status: status,
+          at: DateTime.now(),
+          isIncoming: true,
+          offer: 'o',
+        );
+    repository.calls.add([
+      from('new', CallStatus.ringing),
+      from('old', CallStatus.missed),
+    ]);
+    await settle(tester);
+    expect(find.byType(CallScreen), findsOneWidget);
+    expect(find.text(s.missedCall('سارة')), findsNothing);
+    await calls.hangUp();
+    await settle(tester);
+    await tester.tap(find.text(s.ok));
+    await settle(tester);
+    expect(find.text(s.missedCall('سارة')), findsOneWidget);
+    await close(tester);
+  });
 }

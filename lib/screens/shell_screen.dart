@@ -192,6 +192,8 @@ class ShellScreenState extends State<ShellScreen>
     }
     if (_callOpen || !mounted || _calls.phase == CallPhase.none) return;
     _callOpen = true;
+    // Nothing may cover the buttons to answer with.
+    ScaffoldMessenger.of(context).clearSnackBars();
     await Navigator.of(context, rootNavigator: true).push(
       MaterialPageRoute<void>(
         fullscreenDialog: true,
@@ -209,7 +211,10 @@ class ShellScreenState extends State<ShellScreen>
     if (!mounted) return;
     final name = _store.memberById(call.otherId)?.name;
     final told = _settings.toldMissed;
-    if (name == null || (told != null && !call.at.isAfter(told))) return;
+    while (mounted && _callOpen) {
+      await Future<void>.delayed(const Duration(seconds: 1));
+    }
+    if (!mounted || name == null || (told != null && !call.at.isAfter(told))) return;
     _settings.toldMissed = call.at;
     if (_alerts.inFront) {
       _show(
@@ -293,7 +298,7 @@ class ShellScreenState extends State<ShellScreen>
   }
 
   void _show(String text, {SnackBarAction? action}) {
-    if (!mounted) return;
+    if (!mounted || _callOpen || _sosOpen) return;
     ScaffoldMessenger.of(context)
       ..clearSnackBars()
       ..showSnackBar(
