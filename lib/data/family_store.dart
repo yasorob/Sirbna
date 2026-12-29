@@ -286,7 +286,17 @@ class FamilyStore extends ChangeNotifier {
 
   /// Works while paused too: pressing the button shares this one location.
   Future<void> sendSos() async {
-    await repository.sendSos(myPosition ?? me?.position);
+    // A connection often drops for a moment. This is the one message that must
+    // not be lost to that, so it tries again before giving up.
+    for (var tries = 1;; tries++) {
+      try {
+        await repository.sendSos(myPosition ?? me?.position);
+        break;
+      } on FamilyException catch (e) {
+        if (e.error != FamilyError.offline || tries == 3) rethrow;
+        await Future<void>.delayed(const Duration(seconds: 1));
+      }
+    }
     // Brings back the call itself, so that it can be cancelled.
     await refresh();
   }

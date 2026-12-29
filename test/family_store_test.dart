@@ -141,7 +141,7 @@ void main() {
     await store.sendSos();
     expect(repository.sos, [away]);
     repository.error = FamilyError.offline;
-    expect(store.sendSos(), throwsA(isA<FamilyException>()));
+    await expectLater(store.sendSos(), throwsA(isA<FamilyException>()));
   });
 
   test('a closed call for help stays closed after a restart', () async {
@@ -191,6 +191,15 @@ void main() {
     expect(store.recentReplyOf(sara), isNull);
     await store.ask();
     expect(store.replies, isEmpty);
+  });
+
+  test('a call for help survives a short loss of connection', () async {
+    repository.error = FamilyError.offline;
+    final sending = store.sendSos();
+    await Future<void>.delayed(const Duration(milliseconds: 500));
+    repository.error = null;
+    await sending;
+    expect(repository.sos, hasLength(1));
   });
 
   test('losing the connection shows, and clears when it returns', () async {
