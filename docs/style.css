@@ -69,3 +69,4 @@ footer{background:var(--navy);color:#fff;padding:28px var(--pad);display:flex;fl
 }
 @media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}*{transition:none!important}.home{height:100svh}}
 .phone svg{pointer-events:none}
+.tag{display:inline-block;background:var(--navy);color:#fff;font-size:16px;font-weight:600;line-height:1.5;padding:6px 16px 8px;border-radius:14px}.pair-item>div{display:grid;justify-items:start;gap:6px}.get .warn{font-size:18px;max-width:34em}.get .stores+.stores{margin-top:0}

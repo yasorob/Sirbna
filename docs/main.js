@@ -1,4 +1,5 @@
-// روابط التطبيق: حط الرابط هنا أول ما ينزل، والزر يتفعّل لحاله
+// روابط المتاجر: حط الرابط هنا أول ما ينزل التطبيق، والزر يتفعّل لحاله.
+// روابط النسخة التجريبية (APK والمتصفح) موجودة في index.html
 const LINKS = {
   ios: '',      // https://apps.apple.com/app/...
   android: ''   // https://play.google.com/store/apps/details?id=...
@@ -89,7 +90,7 @@ seen(eta, () => {
   requestAnimationFrame(function go(n) { const p = clamp((n - s) / 3600); drive(io(p)); p < 1 ? requestAnimationFrame(go) : done(); });
 });
 
-// فزعة: ضغط مطوّل 3 ثواني
+// النجدة: ضغط مطوّل 3 ثواني
 const sos = $('.sos'), sb = $('[data-sos]'), ring = $('[data-ring]'), live = $('.sos-live');
 let held = 0, down = false, last = 0;
 const paint = () => { ring.style.strokeDasharray = `${held * 100} 200`; ring.style.opacity = held > .005 ? 1 : 0; };
@@ -97,7 +98,7 @@ paint();
 function hold(n) {
   const d = Math.min(.05, (n - last) / 1000); last = n;
   held = clamp(held + (down ? d / 3 : -d * 1.6)); paint();
-  if (held >= 1 && down) { down = false; sos.classList.remove('holding'); sos.classList.add('sent'); live.textContent = 'كذا يوصلهم مكانك. هذي تجربة، وما انرسل شي.'; return; }
+  if (held >= 1 && down) { down = false; sos.classList.remove('holding'); sos.classList.add('sent'); live.textContent = 'كذا ينرسل النداء. هذي تجربة، وما انرسل شي.'; return; }
   if (down || held > 0) requestAnimationFrame(hold);
 }
 function press(e) { if (down) return; e.preventDefault(); if (sos.classList.contains('sent')) { sos.classList.remove('sent'); held = 0; } down = true; live.textContent = 'كمّل، لا تشيل إصبعك'; sos.classList.add('holding'); last = performance.now(); if (e.pointerId !== undefined) sb.setPointerCapture(e.pointerId); requestAnimationFrame(hold); }
