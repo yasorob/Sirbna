@@ -1,0 +1,43 @@
+# Puts the landing page (docs/) at /home/ on GitHub Pages, beside the web app.
+# "Build app" replaces the whole gh-pages branch, so this runs again after it.
+name: Publish site
+
+on:
+  push:
+    branches: [main]
+    paths: ['docs/**', '.github/workflows/site.yml']
+  workflow_run:
+    workflows: [Build app]
+    types: [completed]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: publish-site
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Copy the site into gh-pages
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          for try in 1 2 3; do
+            git fetch --depth=1 origin +gh-pages:refs/remotes/origin/gh-pages
+            rm -rf ../pages && git worktree prune
+            git worktree add --detach ../pages origin/gh-pages
+            rm -rf ../pages/home && cp -r docs ../pages/home
+            cd ../pages && git add -A home
+            if git diff --cached --quiet; then echo "Already up to date"; exit 0; fi
+            git commit -q -m "Add the landing page"
+            if git push origin HEAD:gh-pages; then exit 0; fi
+            cd "$GITHUB_WORKSPACE" && sleep 5
+          done
+          exit 1
