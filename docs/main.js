@@ -1,132 +1,131 @@
-// روابط المتاجر: حط الرابط هنا أول ما ينزل التطبيق، والزر يتفعّل لحاله.
-// روابط النسخة التجريبية (APK والمتصفح) موجودة في index.html
+// روابط المتاجر: حط الرابط هنا أول ما ينزل التطبيق، والاسم يصير رابط لحاله.
+// Store links: fill these in at launch and the names become links.
 const LINKS = {
   ios: '',      // https://apps.apple.com/app/...
   android: ''   // https://play.google.com/store/apps/details?id=...
 };
 
 const $ = (q, r = document) => r.querySelector(q), $$ = (q, r = document) => [...r.querySelectorAll(q)];
-const clamp = x => Math.max(0, Math.min(1, x)), mix = (a, b, p) => a + (b - a) * p;
-const seg = (t, a, b) => clamp((t - a) / (b - a));
+const clamp = x => Math.max(0, Math.min(1, x)), mix = (a, b, p) => a + (b - a) * p, seg = (t, a, b) => clamp((t - a) / (b - a));
 const io = x => x < .5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2, out = x => 1 - Math.pow(1 - x, 4);
-const still = matchMedia('(prefers-reduced-motion: reduce)');
+const still = matchMedia('(prefers-reduced-motion: reduce)'), NS = 'http://www.w3.org/2000/svg';
 document.documentElement.classList.add('js');
 
 $$('[data-store]').forEach(el => {
-  const url = LINKS[el.dataset.store];
-  if (!url) return;
-  const a = document.createElement('a');
-  a.className = 'store'; a.href = url; a.innerHTML = el.innerHTML;
-  $('small', a).textContent = 'حمّله من';
-  el.replaceWith(a);
+  const url = LINKS[el.dataset.store]; if (!url) return;
+  const a = document.createElement('a'); a.href = url; a.textContent = el.textContent; el.replaceChildren(a);
 });
+const seen = (el, fn, at = .5) => { const o = new IntersectionObserver(e => { if (e.some(x => x.isIntersecting)) { o.disconnect(); fn(); } }, { threshold: at }); o.observe(el); };
 
-// مقاس الجوال حسب الشاشة
-function fit() {
-  const small = innerWidth <= 820;
-  const s = small ? Math.min(.86, (innerWidth - 90) / 390) : Math.max(.56, Math.min(.98, (innerHeight - 120) / 868, innerWidth * .34 / 390));
+/* The journey: the bird leaves the hero emblem, follows the line, and lands in the logo. */
+const main = $('main'), trail = $('#trail'), lead = $('#lead'), emblem = $('.emblem'), slot = $('.slot'), get = $('.get'), mark = $('.mark'), cutter = $('.cutter');
+let segs = [], narrow = false, end = null, startBox = null;
+const box = el => { const r = el.getBoundingClientRect(), m = main.getBoundingClientRect(); return { x: r.left - m.left + r.width / 2, t: r.top - m.top, b: r.bottom - m.top, w: r.width, h: r.height, y: r.top - m.top + r.height / 2 }; };
+function layout() {
+  narrow = innerWidth <= 860;
+  const s = narrow ? Math.min(.84, (innerWidth - 76) / 390) : Math.max(.6, Math.min(.86, (innerHeight - 110) / 780));
   document.documentElement.style.setProperty('--s', s.toFixed(4));
+  trail.replaceChildren(); segs = [];
+  if (narrow) return;
+  const stops = [...$$('.phone'), $('.cage')].map(box), hero = box(emblem), home = box($('.home')), g = box(get);
+  const cage = stops[4]; { const k = cage.h / 400; cage.t += 110 * k; cage.b = cage.t + 275 * k; cage.x -= 5 * k; }
+  slot.style.transform = ''; startBox = box(slot);
+  const c = cutter.getBoundingClientRect(), m = main.getBoundingClientRect();
+  end = { x: c.left - m.left + c.width / 2, y: c.top - m.top + c.height / 2, w: c.width };
+  const add = (x1, y1, x2, y2, tone) => {
+    const p = document.createElementNS(NS, 'path'), h = (y2 - y1) * .55;
+    p.setAttribute('d', `M${x1} ${y1}C${x1} ${y1 + h} ${x2} ${y2 - h} ${x2} ${y2}`); p.style.stroke = tone; trail.append(p);
+    const len = p.getTotalLength(); p.style.strokeDasharray = len; segs.push({ p, len, y1, y2 });
+  };
+  const gap = 14, T = '#7CC7C0', W = '#5FC3BB';
+  add(hero.x, hero.b + gap, stops[0].x, stops[0].t - gap, T);
+  add(stops[0].x, stops[0].b + gap, stops[1].x, stops[1].t - gap, T);
+  add(stops[1].x, stops[1].b + gap, stops[2].x, stops[2].t - gap, W);
+  add(stops[2].x, stops[2].b + gap, stops[3].x, stops[3].t - gap, W);
+  add(stops[3].x, stops[3].b + gap, cage.x, cage.t - gap, T);
+  add(g.x, g.t + 4, end.x, box(mark).t - 22, T);
+  at = null; fly();
 }
-fit(); addEventListener('resize', fit);
+const atY = (s, y) => { let a = 0, b = s.len; for (let i = 0; i < 18; i++) { const m = (a + b) / 2; s.p.getPointAtLength(m).y < y ? a = m : b = m; } return a; };
+let at = null, raf = 0;
+const bands = () => $$('main > section').map(s => [s.offsetTop, s.classList.contains('mist') ? '#0A8F86' : '#FFFFFF', s]);
+function fly() {
+  raf = 0; if (narrow) return;
+  const goal = scrollY + innerHeight * mix(.5, .62, clamp(scrollY / innerHeight));
+  if (at === null || still.matches) at = still.matches ? 1e9 : goal; else at += (goal - at) * .14;
+  const s0 = segs[0], leave = clamp(scrollY / (innerHeight * .22));
+  let x = startBox.x, y = startBox.y, r = 0, w = startBox.w, vis = 0, col = '#fff';
+  for (const s of segs) {
+    const l = at <= s.y1 ? 0 : at >= s.y2 ? s.len : atY(s, at); s.p.style.strokeDashoffset = s.len - l;
+    if (at > s.y1 && at < s.y2) { const p = s.p.getPointAtLength(l), q = s.p.getPointAtLength(Math.min(s.len, l + 6)), o = s.p.getPointAtLength(Math.max(0, l - 6)); x = p.x; y = p.y; r = Math.atan2(q.y - o.y, q.x - o.x) * 57.3 - 90; w = 62; vis = Math.min(1, (at - s.y1) / 40, (s.y2 - at) / 40); }
+  }
+  const last = segs.at(-1), landing = seg(at, last.y2, last.y2 + 130);
+  if (landing > 0) { const p = last.p.getPointAtLength(last.len); const k = io(landing); x = mix(p.x, end.x, k); y = mix(p.y, end.y, k); r = 0; w = mix(62, end.w, k); vis = 1; }
+  const landed = landing >= 1; get.classList.toggle('landed', landed); if (landed) vis = 0;
+  if (landing > .25) col = '#0A8F86'; else { const under = bands().filter(b => b[0] <= y).at(-1); if (under) col = under[1]; }
+  // the hero slot lifts out of the pin and drops to the tip before the line begins
+  const drop = io(leave), h = emblem.clientHeight / 281; slot.style.transform = `translateY(${drop * 175}px) scale(${mix(1, .3, drop)})`; slot.style.fill = '#0A8F86'; slot.style.opacity = 1 - seg(leave, .85, 1);
+  lead.style.opacity = vis; lead.style.width = w + 'px'; lead.firstElementChild.setAttribute('fill', col);
+  lead.style.transform = `translate(${x - w / 2}px,${y - w * .36}px) rotate(${r}deg) scaleX(${landing > 0 ? 1 : 1 - .16 * Math.abs(Math.sin(at / 46))})`;
+  if (!still.matches && Math.abs(goal - at) > .4) raf = requestAnimationFrame(fly);
+}
+const kick = () => { if (!raf) raf = requestAnimationFrame(fly); };
+addEventListener('scroll', kick, { passive: true });
+seen(mark, () => { if (narrow) get.classList.add('landed'); }, .6);
 
-const seen = (el, fn, at = .45) => {
-  const o = new IntersectionObserver(es => { if (es.some(e => e.isIntersecting)) { o.disconnect(); fn(); } }, { threshold: at });
-  o.observe(el);
-};
-
-// البطل: السرب يتجمع، وأفراد العيلة يمشون على الخريطة
-const hero = $('.hero'), birds = $$('.fb'), ways = $$('.way'), walkers = $$('.walker');
-const lens = ways.map(w => w.getTotalLength());
-const span = [[.05, .5], [.36, .48], [.28, .45], [.32, .42]];
-const V = [[0, 0], [-1, -.8], [1, -.8], [-2, -1.6], [2, -1.6]];
-const from = [[-.1, 1.1], [1.1, .9], [-.2, .2], [1.2, .3], [.5, -.3]];
-const t0 = performance.now();
+/* Small lights travel the streets inside the emblem. */
+const dots = $('#dots'), streets = ['M835 890L855 1010', 'M470 520L680 487', 'M480 1200L520 1410', 'M300 1085L440 1062'];
+const tones = ['#12304A', '#0A8F86', '#F2A93B', '#3CC9BC'];
+const walk = streets.map((d, i) => { const p = document.createElementNS(NS, 'path'); p.setAttribute('d', d); const c = document.createElementNS(NS, 'circle'); c.setAttribute('r', 30); c.setAttribute('fill', tones[i]); c.setAttribute('stroke', '#fff'); c.setAttribute('stroke-width', 10); dots.append(c); return { p, c, len: p.getTotalLength() }; });
 let heroOn = true;
-new IntersectionObserver(e => { heroOn = e[0].isIntersecting; if (heroOn && !still.matches) requestAnimationFrame(frame); }).observe(hero);
-const pin0 = () => $('.hero-pin svg').getBoundingClientRect();
-function drawHero(t) {
-  const W = hero.clientWidth, H = hero.clientHeight, small = W <= 820, gap = small ? 44 : W * .055;
-  const gone = clamp(scrollY / H), g = small ? Math.min(17, pin0().left / 5) : gap * .8;
-  const pin = pin0(), top = hero.getBoundingClientRect().top;
-  const X = small ? pin.left / 2 + 6 : pin.right + g * 2.3, Y = pin.top - top + (small ? 60 : 50);
-  birds.forEach((b, i) => {
-    const p = out(seg(t, .2 + i * .14, 2 + i * .14));
-    const x = mix(from[i][0] * W, X + V[i][0] * g, p) + Math.sin(t * .9 + i) * 6;
-    const y = mix(from[i][1] * H, Y + V[i][1] * g, p) + Math.cos(t * 1.1 + i * 1.4) * 9 + gone * gone * H * 1.6;
-    const r = (1 - p) * (i % 2 ? -150 : 150), f = .86 + .14 * Math.sin(t * 7 + i);
-    b.style.transform = `translate(${x}px,${y}px) translate(-50%,-50%) rotate(${r}deg) scaleX(${f}) scale(${small ? .5 : 1})`;
-  });
-  walkers.forEach((g, i) => {
-    const k = .5 - .5 * Math.cos(t * (.16 + i * .03) + i * 1.3), q = ways[i].getPointAtLength(lens[i] * mix(...span[i], k));
-    g.setAttribute('transform', `translate(${q.x - 60} ${q.y - 165}) scale(.6)`);
-  });
-}
-function frame(now) { if (still.matches) return drawHero(9); drawHero((now - t0) / 1000); if (heroOn) requestAnimationFrame(frame); }
-frame(t0);
-still.addEventListener('change', () => requestAnimationFrame(frame));
+function lights(n) { walk.forEach((w, i) => { const k = .5 - .5 * Math.cos((still.matches ? 9 : n / 1000) * (.3 + i * .05) + i * 1.7), q = w.p.getPointAtLength(w.len * k); w.c.setAttribute('cx', q.x); w.c.setAttribute('cy', q.y); }); if (heroOn && !still.matches) requestAnimationFrame(lights); }
+new IntersectionObserver(e => { const was = heroOn; heroOn = e[0].isIntersecting; if (heroOn && !was) requestAnimationFrame(lights); }).observe(emblem); lights(0);
 
-// وينكم؟
-const ask = $('.ask');
-$('#askbtn').addEventListener('click', () => {
-  ask.classList.remove('asked'); void ask.offsetWidth;
-  setTimeout(() => ask.classList.add('asked'), still.matches ? 0 : 350);
-});
-seen($('.phone', ask), () => setTimeout(() => ask.classList.add('asked'), 1500), .5);
+/* Ask the flock */
+const ask = $('#ask'), answer = () => ask.classList.add('asked');
+$('#askbtn').addEventListener('click', () => { ask.classList.remove('asked'); setTimeout(answer, still.matches ? 0 : 500); });
+seen($('.phone', ask), () => setTimeout(answer, 500));
 
-// الطريق للبيت
-const eta = $('[data-screen="eta"]'), R = $('path[d^="M905"]', eta), RL = R.getTotalLength(), pin = $('.fit > div > div', eta);
-const num = $$('span', eta).find(s => s.textContent.trim() === '12'), bar = $('div[style*="width: 54%"]', eta), km = $$('span', eta).find(s => s.textContent === 'باقي 8 كم');
-function drive(k) {
-  const q = R.getPointAtLength(RL * k * .985);
-  pin.style.left = (q.x - 240) * .5417 - 60 + 'px'; pin.style.top = (q.y - 530) * .5417 - 91 + 'px';
-  R.style.strokeDasharray = RL; R.style.strokeDashoffset = -RL * k;
-  num.textContent = Math.max(1, Math.round(12 * (1 - k))); bar.style.width = 54 + 45 * k + '%';
-  km.textContent = `باقي ${Math.max(1, Math.round(8 * (1 - k)))} كم`;
-}
-seen(eta, () => {
-  const done = () => eta.parentNode.classList.add('arrived');
+/* Dad drives home, then the arrival alert drops in */
+const mapS = $('[data-screen="map"]'), route = $('.route', mapS), RL = route.getTotalLength(), dad = $('.dadpin'), state = $('.dadstate');
+function drive(k) { const q = route.getPointAtLength(RL * mix(.12, 1, k)); dad.style.transform = `translate(${(q.x - 240) * .5417 - 29}px,${(q.y - 380) * .5417 - 78}px)`; route.style.strokeDasharray = RL; route.style.strokeDashoffset = -RL * mix(.12, 1, k); }
+drive(0);
+seen(mapS, () => {
+  const done = () => { mapS.classList.add('arrived'); state.textContent = state.dataset.home; };
   if (still.matches) { drive(1); return done(); }
-  const s = performance.now() + 500;
-  requestAnimationFrame(function go(n) { const p = clamp((n - s) / 3600); drive(io(p)); p < 1 ? requestAnimationFrame(go) : done(); });
+  const s = performance.now() + 400; requestAnimationFrame(function go(n) { const p = clamp((n - s) / 3400); drive(io(p)); p < 1 ? requestAnimationFrame(go) : done(); });
 });
 
-// النجدة: ضغط مطوّل 3 ثواني
-const sos = $('.sos'), sb = $('[data-sos]'), ring = $('[data-ring]'), live = $('.sos-live');
+/* SOS: hold for three seconds */
+const sos = $('#help'), sb = $('[data-sos]'), ring = $('[data-ring]'), live = $('.sos-live');
 let held = 0, down = false, last = 0;
-const paint = () => { ring.style.strokeDasharray = `${held * 100} 200`; ring.style.opacity = held > .005 ? 1 : 0; };
-paint();
+const paint = () => { ring.setAttribute('stroke-dasharray', `${held * 100} 200`); ring.style.opacity = held > .005 ? 1 : 0; }; paint();
 function hold(n) {
-  const d = Math.min(.05, (n - last) / 1000); last = n;
-  held = clamp(held + (down ? d / 3 : -d * 1.6)); paint();
-  if (held >= 1 && down) { down = false; sos.classList.remove('holding'); sos.classList.add('sent'); live.textContent = 'كذا ينرسل النداء. هذي تجربة، وما انرسل شي.'; return; }
+  const d = Math.max(0, Math.min(.05, (n - last) / 1000)); last = n; held = clamp(held + (down ? d / 3 : -d * 1.6)); paint();
+  if (held >= 1 && down) { down = false; sos.classList.remove('holding'); sos.classList.add('sent'); live.textContent = live.dataset.done; return; }
   if (down || held > 0) requestAnimationFrame(hold);
 }
-function press(e) { if (down) return; e.preventDefault(); if (sos.classList.contains('sent')) { sos.classList.remove('sent'); held = 0; } down = true; live.textContent = 'كمّل، لا تشيل إصبعك'; sos.classList.add('holding'); last = performance.now(); if (e.pointerId !== undefined) sb.setPointerCapture(e.pointerId); requestAnimationFrame(hold); }
-function lift() { if (!down) return; down = false; sos.classList.remove('holding'); live.textContent = 'شلتها بدري. لازم 3 ثواني عشان ما ترسل بالغلط.'; }
-sb.addEventListener('pointerdown', press); ['pointerup', 'pointercancel', 'blur'].forEach(x => sb.addEventListener(x, lift));
+function press(e) { if (down) return; e.preventDefault(); if (sos.classList.contains('sent')) { sos.classList.remove('sent'); held = 0; } down = true; live.textContent = live.dataset.hold; sos.classList.add('holding'); last = performance.now(); if (e.pointerId !== undefined) sb.setPointerCapture(e.pointerId); requestAnimationFrame(hold); }
+function lift() { if (!down) return; down = false; sos.classList.remove('holding'); live.textContent = live.dataset.early; }
+sb.addEventListener('pointerdown', press); ['pointerup', 'pointercancel', 'blur', 'keyup'].forEach(x => sb.addEventListener(x, lift));
 sb.addEventListener('contextmenu', e => e.preventDefault());
-sb.addEventListener('keydown', e => { if ((e.key === ' ' || e.key === 'Enter') && !e.repeat) press(e); else if (e.key === ' ' || e.key === 'Enter') e.preventDefault(); });
-sb.addEventListener('keyup', lift);
+sb.addEventListener('keydown', e => { if (e.key !== ' ' && e.key !== 'Enter') return; e.preventDefault(); if (!e.repeat) press(e); });
 
-// الخصوصية: وقّف المشاركة والطير يطلع من الدبوس
-const priv = $('.privacy'), sw = $('#share');
-sw.addEventListener('click', () => {
-  const off = priv.classList.toggle('off'); sw.setAttribute('aria-checked', !off);
-  $('.state', priv).textContent = off ? 'وقّفت المشاركة، ومكانك اختفى عن السرب.' : 'السرب يشوف مكانك.';
-});
+/* Pause sharing: the bird leaves the pin */
+const priv = $('#privacy'), sw = $('#share'), st = $('.state');
+sw.addEventListener('click', () => { const off = priv.classList.toggle('off'); sw.setAttribute('aria-checked', !off); st.textContent = off ? st.dataset.off : st.dataset.on; });
 
-// كلهم وصلوا البيت: يمشي مع السكرول
+/* Everyone comes home, in flock formation */
 const home = $('.home'), stick = $('.stick'), hp = $$('.hp'), flood = $('.flood'), house = $('.house'), ht = $('h2', home);
 function gather() {
   const r = home.getBoundingClientRect(); if (r.bottom < 0 || r.top > innerHeight) return;
   const p = still.matches ? 1 : clamp(-r.top / (r.height - innerHeight)), W = stick.clientWidth, H = stick.clientHeight, w = hp[0].clientWidth, h = w * 1.37;
-  const cx = W / 2, cy = H * .62, dx = Math.min(W * .32, 260), dy = Math.min(H * .2, 170);
-  const A = [[-.1, .1], [1.05, .2], [1.1, 1.1], [-.15, .95]], D = [[-dx, -dy * .55], [dx, -dy * .55], [dx * .82, dy], [-dx * .82, dy]];
-  hp.forEach((e, i) => { const k = io(seg(p, .02 + i * .05, .5 + i * .05)); e.style.transform = `translate(${mix(A[i][0] * W, cx + D[i][0], k) - w / 2}px,${mix(A[i][1] * H, cy + D[i][1], k) - h * .6}px)`; });
-  const f = io(seg(p, .6, .86)); flood.style.transform = `scale(${f * Math.hypot(W, H) / 5})`;
-  house.style.transform = `scale(${1 + .16 * Math.sin(seg(p, .58, .74) * Math.PI)})`;
-  const o = out(seg(p, .74, .92)); ht.style.opacity = o; ht.style.transform = `translateY(${(1 - o) * 60}px)`;
+  const dx = Math.min(W * .2, 170), dy = Math.min(H * .09, 74), cx = W / 2, cy = H * .72;
+  const V = [[-2, -2.6], [2, -2.6], [1, -1.5], [-1, -1.5]].map(([a, b]) => [a * dx * .98, b * dy]), A = [[-.12, .1], [1.1, .16], [1.1, .95], [-.14, .9]];
+  hp.forEach((e, i) => { const k = io(seg(p, .02 + i * .05, .5 + i * .05)); e.style.transform = `translate(${mix(A[i][0] * W, cx + V[i][0], k) - w / 2}px,${mix(A[i][1] * H, cy + V[i][1], k) - h / 2}px)`; });
+  flood.style.transform = `scale(${io(seg(p, .6, .86)) * Math.hypot(W, H) / 5})`; house.style.transform = `scale(${1 + .1 * Math.sin(seg(p, .58, .74) * Math.PI)})`;
+  const o = out(seg(p, .74, .92)); ht.style.opacity = o; ht.style.transform = `translateY(${(1 - o) * 40}px)`;
 }
-addEventListener('scroll', () => requestAnimationFrame(gather), { passive: true }); addEventListener('resize', gather); gather();
-
-seen($('.cut'), () => $('.get').classList.add('landed'), .6);
+addEventListener('scroll', () => requestAnimationFrame(gather), { passive: true });
+const relayout = () => { layout(); gather(); };
+addEventListener('resize', relayout); addEventListener('load', relayout); document.fonts.ready.then(relayout); relayout();
