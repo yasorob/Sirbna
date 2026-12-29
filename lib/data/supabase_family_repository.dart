@@ -135,7 +135,7 @@ class SupabaseFamilyRepository implements FamilyRepository {
   @override
   Future<void> setPhoto(Uint8List? jpeg) async {
     await _call('set_photo', {'photo': jpeg == null ? null : base64Encode(jpeg)});
-    await _reload('members', _loadMembers);
+    _reloadQuietly('members', _loadMembers);
   }
 
   @override
