@@ -147,6 +147,26 @@ def serving():
     )
 
 
+def is_open():
+    return APP + "/.MainActivity" in "\n".join(
+        line for line in shell("dumpsys activity activities").splitlines() if "ActivityRecord{" in line
+    )
+
+
+def check_location(mom, when, near):
+    moved = []
+
+    def arrives():
+        step = near + 0.01 + len(moved) / 1000
+        moved.append(step)
+        adb("emu", "geo", "fix", "46.70", f"{step:.4f}")
+        time.sleep(4)
+        lat = mom.other()["lat"]
+        return lat is not None and near < lat < near + 0.1
+
+    wait(f"the location moves, {when}", arrives, 180)
+
+
 def check_alerts(mom, when):
     mom.run("send_message", body=f"dinner {when}")
     wait(f"a message arrives, {when}", says(f"dinner {when}"))
@@ -204,26 +224,25 @@ def main(apk):
         time.sleep(3)
         size = re.search(r"(\d+)x(\d+)", shell("wm size"))
         w, h = int(size[1]), int(size[2])
-        shell(f"input swipe {w // 2} {h // 2} {w // 2} {h // 12} 150")
+        shot("recents")
+        shell(f"input swipe {w // 2} {h * 6 // 10} {w // 2} {h // 20} 120")
         time.sleep(3)
+        if is_open():
+            shot("recents-after-swipe")
+            # What the swipe does, without the launcher.
+            task = re.search(r"Task\{\w+ #(\d+)[^\n]*" + re.escape(APP), shell("dumpsys activity recents"))
+            print("note  removing the task directly", task and task[1])
+            shell(f"cmd activity task remove {task[1]}" if task else "true")
+            shell(f"am stack remove {task[1]}" if task else "true")
+            time.sleep(3)
         shell("input keyevent KEYCODE_HOME")
-        wait("the app is closed", lambda: "MainActivity" not in shell("dumpsys activity activities"), 15)
+        wait("the app is closed", lambda: not is_open(), 15)
         time.sleep(4)
         wait("the service is still there", serving, 30)
         check_alerts(mom, "app closed")
         # The service waits a little before it takes over from the app.
         time.sleep(60)
-        moved = []
-
-        def arrives():
-            step = 24.80 + len(moved) / 1000
-            moved.append(step)
-            adb("emu", "geo", "fix", "46.70", f"{step:.4f}")
-            time.sleep(4)
-            lat = mom.other()["lat"]
-            return lat is not None and lat > 24.79
-
-        wait("the location moves with the app closed", arrives, 150)
+        check_location(mom, "app closed", 24.9)
 
         adb("reboot")
         adb("wait-for-device", timeout=240)
@@ -233,6 +252,15 @@ def main(apk):
         if wait("the service starts by itself", serving, 120):
             time.sleep(10)
             check_alerts(mom, "after restart")
+            check_location(mom, "after restart", 25.5)
+            call = mom.run("start_call", member=mom.other()["id"], offer="test")
+            wait("a last call rings", says("Call from Mom"))
+            shell("cmd statusbar expand-notifications")
+            time.sleep(1.5)
+            tap("Call from Mom", tries=4)
+            wait("tapping it opens the call", lambda: "Answer" in screen(), 25)
+            shot("answer")
+            mom.run("end_call", call=call)
         if failed:
             print(shell("logcat -d -t 400 | grep -i 'flutter\\|sirbna\\|ForegroundService'")[-6000:])
     except RuntimeError as e:

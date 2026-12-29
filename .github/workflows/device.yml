@@ -21,7 +21,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        api: [34]
+        api: [30, 34, 35]
     steps:
       - uses: actions/checkout@v4
       - name: Let the emulator use the hardware
@@ -42,7 +42,7 @@ jobs:
         if: ${{ !cancelled() }}
         run: |
           cd device-shots
-          git init -q -b device-shots
+          git init -q -b device-shots-${{ matrix.api }}
           git add -A
           git -c user.name="github-actions[bot]" -c user.email="github-actions[bot]@users.noreply.github.com" commit -q -m "Pictures from the phone"
-          git push -q --force "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" device-shots
+          git push -q --force "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" device-shots-${{ matrix.api }}
