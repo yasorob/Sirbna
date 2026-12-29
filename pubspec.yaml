@@ -1,0 +1,45 @@
+name: sirbna
+description: Sirbna is a free family location app.
+publish_to: none
+version: 0.1.0+1
+
+environment:
+  sdk: '>=3.6.0 <4.0.0'
+  flutter: '>=3.27.0'
+
+dependencies:
+  flutter:
+    sdk: flutter
+  flutter_localizations:
+    sdk: flutter
+  flutter_map: ^8.2.0
+  geolocator: ^14.0.0
+  latlong2: ^0.9.1
+  shared_preferences: ^2.3.0
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^5.0.0
+
+flutter:
+  uses-material-design: true
+  assets:
+    - assets/fonts/OFL.txt
+  fonts:
+    - family: Alexandria
+      fonts:
+        - asset: assets/fonts/Alexandria-arabic-400.ttf
+          weight: 400
+        - asset: assets/fonts/Alexandria-arabic-600.ttf
+          weight: 600
+        - asset: assets/fonts/Alexandria-arabic-700.ttf
+          weight: 700
+    - family: AlexandriaLatin
+      fonts:
+        - asset: assets/fonts/Alexandria-latin-400.ttf
+          weight: 400
+        - asset: assets/fonts/Alexandria-latin-600.ttf
+          weight: 600
+        - asset: assets/fonts/Alexandria-latin-700.ttf
+          weight: 700
