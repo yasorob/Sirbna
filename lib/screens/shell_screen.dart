@@ -75,10 +75,12 @@ class ShellScreenState extends State<ShellScreen>
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       _calls.start();
       await _store.start();
+      if (!mounted) return;
+      // First, so that sharing the location needs no notification of its own.
+      await _watch.start(_store.repository.registerDevice);
       await _store.shareMyLocation();
       await _alerts.start();
-      if (!mounted) return;
-      await _watch.start(_store.repository.registerDevice);
+      await _watch.check();
       await _updates.check();
     });
   }

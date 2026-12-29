@@ -3,6 +3,7 @@ name: Build app
 on:
   push:
     branches: [main, app-foundation]
+    paths-ignore: ['tool/device_test.py', '.github/workflows/device.yml', 'supabase/migrations/**', '**.md']
   pull_request:
   workflow_dispatch:
 
