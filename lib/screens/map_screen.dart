@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
@@ -83,11 +84,12 @@ class MapScreenState extends State<MapScreen> {
             position,
       ];
 
-  /// How much of the map lies under the family's sheet and the buttons on it.
+  /// How much of the map lies under the sheet. The buttons above it stand at
+  /// the side, where no one is put.
   double get _covered => _bottom.currentContext?.size?.height ?? 0;
 
   void _moveTo(LatLng position, double zoom) =>
-      _map.move(position, zoom, offset: Offset(0, -_covered / 2 + 40));
+      _map.move(position, zoom, offset: Offset(0, -_covered / 2 + (isShort(context) ? 40 : 70)));
 
   void _showAfterLayout(LatLng position, double zoom) =>
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -245,12 +247,21 @@ class MapScreenState extends State<MapScreen> {
       _moveTo(spots.first, 17);
       return;
     }
+    final top = isShort(context) ? 145.0 : 200.0;
+    // However tall the sheet is, some of the map has to be left.
+    final most = math.max(
+      0.0,
+      _map.camera.nonRotatedSize.height - top - 60,
+    );
     _map.fitCamera(
       CameraFit.coordinates(
         coordinates: spots,
-        padding: isShort(context)
-            ? EdgeInsets.fromLTRB(75, 145, 75, _covered)
-            : EdgeInsets.fromLTRB(75, 200, 75, _covered + 30),
+        padding: EdgeInsets.fromLTRB(
+          75,
+          top,
+          75,
+          math.min(_covered + 24, most),
+        ),
         maxZoom: 17,
       ),
     );
@@ -453,7 +464,6 @@ class MapScreenState extends State<MapScreen> {
         Align(
           alignment: Alignment.bottomCenter,
           child: Column(
-            key: _bottom,
             mainAxisSize: MainAxisSize.min,
             children: [
               Row(
@@ -499,7 +509,7 @@ class MapScreenState extends State<MapScreen> {
                   ),
                 ],
               ),
-              if (!beside) sheet,
+              if (!beside) KeyedSubtree(key: _bottom, child: sheet),
             ],
           ),
         ),
