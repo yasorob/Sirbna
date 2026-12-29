@@ -250,7 +250,8 @@ class MapScreenState extends State<MapScreen> {
       _moveTo(spots.first, 17);
       return;
     }
-    final top = isShort(context) ? 160.0 : 200.0;
+    // The kinds of places take a row of their own on the whole screen.
+    final top = (isShort(context) ? 160.0 : 200.0) + (_expanded ? 40 : 0);
     // However tall the sheet is, some of the map has to be left.
     final most = math.max(
       0.0,
