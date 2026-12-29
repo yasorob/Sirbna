@@ -88,8 +88,11 @@ class MapScreenState extends State<MapScreen> {
   /// the side, where no one is put.
   double get _covered => _bottom.currentContext?.size?.height ?? 0;
 
-  void _moveTo(LatLng position, double zoom) =>
-      _map.move(position, zoom, offset: Offset(0, -_covered / 2 + (isShort(context) ? 40 : 70)));
+  void _moveTo(LatLng position, double zoom) => _map.move(
+        position,
+        zoom,
+        offset: Offset(0, -_covered / 2 + (isShort(context) ? 40 : 70)),
+      );
 
   void _showAfterLayout(LatLng position, double zoom) =>
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -247,7 +250,7 @@ class MapScreenState extends State<MapScreen> {
       _moveTo(spots.first, 17);
       return;
     }
-    final top = isShort(context) ? 145.0 : 200.0;
+    final top = isShort(context) ? 160.0 : 200.0;
     // However tall the sheet is, some of the map has to be left.
     final most = math.max(
       0.0,
@@ -256,12 +259,13 @@ class MapScreenState extends State<MapScreen> {
     _map.fitCamera(
       CameraFit.coordinates(
         coordinates: spots,
-        padding: EdgeInsets.fromLTRB(
-          75,
+        padding: EdgeInsetsDirectional.fromSTEB(
+          // Clear of the buttons, and with room for a name.
+          _isTight(context) ? 75 : 105,
           top,
           75,
-          math.min(_covered + 24, most),
-        ),
+          math.min(_covered + (_isTight(context) ? 85 : 60), most),
+        ).resolve(Directionality.of(context)),
         maxZoom: 17,
       ),
     );
@@ -430,14 +434,22 @@ class MapScreenState extends State<MapScreen> {
                 ),
               ),
               if (_expanded)
-                SizedBox(
-                  height: 48,
-                  child: ListView(
-                    scrollDirection: Axis.horizontal,
-                    padding: const EdgeInsets.fromLTRB(14, 0, 14, 8),
+                SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  padding: const EdgeInsets.fromLTRB(14, 0, 14, 8),
+                  child: Row(
+                    spacing: 8,
                     children: [
                       for (final each in Nearby.values)
-                        Padding(
+                        NearbyChip(
+                          kind: each,
+                          isOn: each == kind,
+                          onTap: () => each == kind ? _closeAll() : _look(each),
+                        ),
+                    ],
+                  ),
+                ),
+              Padding(
                           padding: const EdgeInsetsDirectional.only(end: 8),
                           child: NearbyChip(
                             kind: each,
@@ -472,7 +484,12 @@ class MapScreenState extends State<MapScreen> {
                 children: [
                   Padding(
                     padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
-                    child: Column(
+                    child: Flex(
+                      direction: _isTight(context)
+                          ? Axis.horizontal
+                          : Axis.vertical,
+                      spacing: 8,
+                      mainAxisSize: MainAxisSize.min,
                       children: [
                         _MapButton(
                           tooltip:
@@ -527,6 +544,10 @@ class MapScreenState extends State<MapScreen> {
     );
   }
 }
+
+/// Too low, or with letters too large, for a column of buttons.
+bool _isTight(BuildContext context) =>
+    isShort(context) || MediaQuery.textScalerOf(context).scale(10) > 12.5;
 
 class _SearchBar extends StatelessWidget {
   const _SearchBar({required this.onTap});
@@ -600,25 +621,22 @@ class _MapButton extends StatelessWidget {
   final VoidCallback onTap;
 
   @override
-  Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.only(top: 8),
-        child: Tooltip(
-          message: tooltip,
-          child: Semantics(
-            button: true,
-            label: tooltip,
-            child: Material(
-              color: context.palette.surface,
-              elevation: 2,
-              shadowColor: const Color(0x6612304A),
+  Widget build(BuildContext context) => Tooltip(
+        message: tooltip,
+        child: Semantics(
+          button: true,
+          label: tooltip,
+          child: Material(
+            color: context.palette.surface,
+            elevation: 2,
+            shadowColor: const Color(0x6612304A),
+            borderRadius: BorderRadius.circular(15),
+            child: InkWell(
               borderRadius: BorderRadius.circular(15),
-              child: InkWell(
-                borderRadius: BorderRadius.circular(15),
-                onTap: onTap,
-                child: SizedBox.square(
-                  dimension: 46,
-                  child: Icon(icon, color: context.palette.accent),
-                ),
+              onTap: onTap,
+              child: SizedBox.square(
+                dimension: 46,
+                child: Icon(icon, color: context.palette.accent),
               ),
             ),
           ),
@@ -924,7 +942,7 @@ class _FamilySheet extends StatelessWidget {
               onPressed: asking ? null : onAsk,
               child: Text(asking ? s.asking : s.whereAreYou),
             ),
-          if (!isShort(context)) ...[
+          if (!_isTight(context)) ...[
             const SizedBox(height: 6),
             Text(
               alone ? s.aloneNote : s.askNote,

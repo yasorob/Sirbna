@@ -269,6 +269,8 @@ void main() {
       await tester.tap(find.byTooltip(s.close));
       await tester.pump(const Duration(milliseconds: 400));
       await tester.tap(find.byTooltip(s.expandMap));
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.tap(find.byTooltip(s.showEveryone));
       await shoot('full-map');
       await tester.tap(find.byTooltip(s.shrinkMap));
       await tester.pump(const Duration(milliseconds: 400));
