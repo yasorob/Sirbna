@@ -81,9 +81,10 @@ class FakeRepository implements FamilyRepository {
   Future<void> renameFamily(String name) async => _enter(name);
 
   @override
-  Future<void> leaveFamily() async {
+  Future<String?> leaveFamily({bool keep = false}) async {
     _check();
     family = null;
+    return keep ? 'AAAABBBBCCCCDDDD' : null;
   }
 
   @override
@@ -116,6 +117,12 @@ class FakeRepository implements FamilyRepository {
   Future<String> myReturnCode() async {
     _check();
     return '1234ABCD5678EF90';
+  }
+
+  @override
+  Future<String> newReturnCode() async {
+    _check();
+    return '9999888877776666';
   }
 
   @override

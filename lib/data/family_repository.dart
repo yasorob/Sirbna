@@ -44,8 +44,10 @@ abstract class FamilyRepository {
 
   Future<void> renameFamily(String name);
 
-  /// Also erases this person's data from the server.
-  Future<void> leaveFamily();
+  /// Also erases this person's data from the server. With [keep], the family
+  /// of the last person to leave waits for a week instead, and this returns
+  /// the code that brings it back.
+  Future<String?> leaveFamily({bool keep = false});
 
   Future<void> removeMember(String memberId);
 
@@ -63,6 +65,9 @@ abstract class FamilyRepository {
 
   /// The code this person keeps, to come back with.
   Future<String> myReturnCode();
+
+  /// Replaces it, for when others have seen it.
+  Future<String> newReturnCode();
 
   /// A one-day code for someone else who lost theirs.
   Future<String> makeReturnCode(String memberId);

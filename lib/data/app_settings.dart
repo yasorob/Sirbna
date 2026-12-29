@@ -45,6 +45,22 @@ class AppSettings extends ChangeNotifier {
   bool get hideSteps => _read<bool>('hide_steps') ?? false;
   set hideSteps(bool value) => _write('hide_steps', value);
 
+  /// The family this phone was the last to leave, while it can be taken back.
+  ({String code, DateTime until, String name})? get keptFamily {
+    final parts = (_read<String>('kept_family') ?? '').split('\n');
+    if (parts.length != 3) return null;
+    final until = DateTime.tryParse(parts[1]);
+    if (until == null || !until.isAfter(DateTime.now())) return null;
+    return (code: parts[0], until: until, name: parts[2]);
+  }
+
+  void keepFamily(String code, String name) {
+    final until = DateTime.now().add(const Duration(days: 7));
+    _write('kept_family', '$code\n${until.toIso8601String()}\n$name');
+  }
+
+  void forgetKeptFamily() => _write('kept_family', '');
+
   bool get placeAlerts => _read<bool>('place_alerts') ?? true;
   set placeAlerts(bool value) => _write('place_alerts', value);
 

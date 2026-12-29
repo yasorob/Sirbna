@@ -565,4 +565,24 @@ void main() {
     expect(repository.admins, [('سارة', true)]);
     await close(tester);
   });
+
+  testWidgets('the last one out can take the family back', (tester) async {
+    await open(tester);
+    repository.members.add([person('نورة', isMe: true, isAdmin: true)]);
+    await settle(tester);
+    await tester.tap(find.text(s.account));
+    await settle(tester);
+    await scrollTo(tester, find.text(s.leave));
+    await tester.tap(find.text(s.leave));
+    await settle(tester);
+    await tester.tap(find.text(s.leaveAndKeep));
+    await settle(tester);
+    expect(find.byType(WelcomeScreen), findsOneWidget);
+    expect(find.text(s.keptDays(7)), findsOneWidget);
+    await tester.tap(find.text(s.takeItBack));
+    await settle(tester);
+    expect(repository.rejoinedWith, 'AAAABBBBCCCCDDDD');
+    expect(settings.keptFamily, isNull);
+    await close(tester);
+  });
 }

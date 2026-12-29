@@ -242,7 +242,6 @@ test('someone who deleted the app comes back as the same person', async () => {
   assert.equal((await as('newPhone', 'select * from events where member_id = $1', [people.newPhone])).length, 1);
   assert.equal((await as('newPhone', "select * from messages where kind = 'text' and member_id = $1", [people.newPhone])).length, 1);
   assert.deepEqual(await as('sara', 'select * from members'), []);
-  await assert.rejects(as('stranger', 'select rejoin_family($1)', [code]), /bad_code/);
 });
 
 test('the family can let back in someone who lost their code', async () => {
@@ -457,4 +456,47 @@ test('joining with a name that is already there points to coming back', async ()
   const [{ invite_code }] = await as('mom', 'select invite_code from families');
   await assert.rejects(as('newPhone', "select join_family($1, ' سارة ')", [invite_code]), /name_taken/);
   await as('newPhone', "select join_family($1, 'سارة الصغيرة')", [invite_code]);
+});
+
+test('a return code stays the same until its owner changes it', async () => {
+  await family();
+  const mine = async (who, f = 'my_return_code') =>
+    Object.values((await as(who, `select ${f}()`))[0])[0];
+  const code = await mine('sara');
+  await as('newPhone', 'select rejoin_family($1)', [code]);
+  assert.equal(await mine('newPhone'), code);
+  // Also after coming back with a code that someone else made.
+  const [{ make_return_code: once }] = await as('mom', 'select make_return_code($1)', [people.newPhone]);
+  await as('sara', 'select rejoin_family($1)', [once]);
+  assert.equal(await mine('sara'), code);
+  await assert.rejects(as('stranger', 'select rejoin_family($1)', [once]), /bad_code/);
+  assert.notEqual(await mine('sara', 'new_return_code'), code);
+  await assert.rejects(as('stranger', 'select rejoin_family($1)', [code]), /bad_code/);
+});
+
+test('the last one to leave has a week to take the family back', async () => {
+  const id = await family();
+  const leave = async (who, keep) =>
+    (await as(who, 'select leave_family($1)', [keep]))[0].leave_family;
+  assert.equal(await leave('sara', true), null);
+  await go('mom', HOME);
+  const [{ invite_code }] = await as('mom', 'select invite_code from families');
+  const code = await leave('mom', true);
+  assert.match(code, /^[0-9A-F]{16}$/);
+  // Nobody sees it or gets into it meanwhile, and the phone is free.
+  assert.deepEqual(await as('mom', 'select * from families'), []);
+  await assert.rejects(as('sara', "select join_family($1, 'سارة')", [invite_code]), /bad_code/);
+  await as('mom', "select create_family('ثانية', 'أمي')");
+  await assert.rejects(as('mom', 'select rejoin_family($1)', [code]), /already/);
+  assert.equal(await leave('mom', false), null);
+  assert.equal((await as('mom', 'select rejoin_family($1) as id', [code]))[0].id, id);
+  const [me] = await as('mom', 'select name, role, lat from members');
+  assert.deepEqual(me, { name: 'أمي', role: 'admin', lat: null });
+  assert.equal((await as('mom', 'select * from places')).length, 1);
+  // Too late.
+  const again = await leave('mom', true);
+  await db.query("update families set erase_at = now() - interval '1 minute'");
+  await assert.rejects(as('mom', 'select rejoin_family($1)', [again]), /bad_code/);
+  await db.query('select private.erase_closed()');
+  assert.equal((await db.query('select * from families')).rows.length, 0);
 });

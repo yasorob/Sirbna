@@ -102,7 +102,8 @@ class SupabaseFamilyRepository implements FamilyRepository {
       _call('rename_family', {'new_name': name});
 
   @override
-  Future<void> leaveFamily() => _call('leave_family');
+  Future<String?> leaveFamily({bool keep = false}) =>
+      _get('leave_family', {'keep': keep});
 
   @override
   Future<void> removeMember(String memberId) async {
@@ -140,6 +141,9 @@ class SupabaseFamilyRepository implements FamilyRepository {
 
   @override
   Future<String> myReturnCode() => _get('my_return_code');
+
+  @override
+  Future<String> newReturnCode() => _get('new_return_code');
 
   @override
   Future<String> makeReturnCode(String memberId) =>

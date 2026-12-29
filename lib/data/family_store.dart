@@ -206,11 +206,12 @@ class FamilyStore extends ChangeNotifier {
     _notify();
   }
 
-  Future<void> leaveFamily() async {
+  Future<String?> leaveFamily({bool keep = false}) async {
     _leaving = true;
     try {
-      await repository.leaveFamily();
+      final code = await repository.leaveFamily(keep: keep);
       await _forgetFamily();
+      return code;
     } finally {
       _leaving = false;
     }

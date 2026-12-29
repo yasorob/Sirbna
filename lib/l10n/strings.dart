@@ -353,7 +353,7 @@ class S {
       'joined' => _('انضمام $who للسرب', '$who joined the flock'),
       'left' => _('خروج $who من العائلة', '$who left the family'),
       'removed' => _('إخراج $about من العائلة', '$who removed $about'),
-      'returned' => _('رجوع $who من جوال جديد', '$who is back on a new phone'),
+      'returned' => _('رجوع $who للسرب', '$who is back'),
       'renamed' => _('اسم العائلة صار «$about»', 'The family is now “$about”'),
       'return_code' =>
         _('رمز رجوع لـ$about طلّعه $who', '$who made a return code for $about'),
@@ -489,8 +489,14 @@ class S {
         "Don't share it. Whoever has it can enter as you.",
       );
   String get returnOnce => _(
-        'بعد ما ترجع به، يطلع لك رمز جديد.',
-        "After you use it, you'll get a new one.",
+        'رمزك ثابت وما يتغيّر، حتى بعد ما ترجع به. احفظه مرة وحدة.',
+        'Your code stays the same, also after you use it. You only need to keep it once.',
+      );
+  String get changeCode => _('غيّر رمزي', 'Change my code');
+  String get changeCodeQuestion => _('تغيّر رمز الرجوع؟', 'Change your return code?');
+  String get changeCodeNote => _(
+        'غيّره بس إذا أحد ثاني شافه. القديم ما عاد يشتغل، فاحفظ الجديد بداله.',
+        'Only needed if someone else has seen it. The old one stops working, so keep the new one instead.',
       );
   String get familySettings => _('العائلة', 'Family');
   String get renameFamily => _('غيّر اسم العائلة', 'Rename the family');
@@ -520,9 +526,18 @@ class S {
         "You're the only admin, so $name becomes the admin.",
       );
   String get leaveLast => _(
-        'أنت آخر واحد، فتنحذف العائلة كلها.',
-        "You're the last one, so the whole family is erased.",
+        'أنت آخر واحد في العائلة. نقدر نحفظها لك سبعة أيام، ترجع لها بضغطة إذا غيّرت رايك. بعدها تنحذف بكل اللي فيها.',
+        "You're the last one in the family. We can keep it for seven days, so you can take it back with one tap. After that it is erased with everything in it.",
       );
+  String get leaveAndKeep => _('اطلع واحفظها 7 أيام', 'Leave, keep it 7 days');
+  String get eraseNow => _('احذفها الحين', 'Erase it now');
+  String keptFamily(String name) => _('«$name» محفوظة لك', '“$name” is kept for you');
+  String keptDays(int days) => switch (days) {
+        <= 1 => _('باقي لها أقل من يوم، وبعدها تنحذف.', 'Less than a day left, then it is erased.'),
+        2 => _('باقي لها يومين، وبعدها تنحذف.', '2 days left, then it is erased.'),
+        _ => _('باقي لها $days أيام، وبعدها تنحذف.', '$days days left, then it is erased.'),
+      };
+  String get takeItBack => _('رجّع عائلتي', 'Take my family back');
   String get leaveNow => _('اطلع واحذف', 'Leave and erase');
 
   // Invite --------------------------------------------------------------------

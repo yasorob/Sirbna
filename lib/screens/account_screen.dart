@@ -27,19 +27,57 @@ class AccountScreen extends StatelessWidget {
 
   Future<void> _leave(BuildContext context, FamilyStore store) async {
     final s = S.of(context);
+    if (store.members.length == 1) return _leaveLast(context, store);
     final next = store.nextAdmin;
     final sure = await askFirst(
       context,
       title: s.leaveQuestion,
       note: [
         s.leaveNote,
-        if (store.members.length == 1) s.leaveLast,
         if (next != null) s.leaveAdmin(next.name),
       ].join('\n\n'),
       yes: s.leaveNow,
     );
     if (!sure || !context.mounted) return;
     await runOrExplain(context, store.leaveFamily);
+  }
+
+  /// The family goes with its last person, but not before a week, unless they
+  /// want it gone.
+  Future<void> _leaveLast(BuildContext context, FamilyStore store) async {
+    final s = S.of(context);
+    final settings = AppScope.read(context);
+    final name = store.family?.name ?? '';
+    final keep = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        scrollable: true,
+        title: Text(s.leaveQuestion),
+        content: Text(s.leaveLast),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: Text(s.cancel),
+          ),
+          TextButton(
+            style: TextButton.styleFrom(
+              foregroundColor: context.palette.danger,
+            ),
+            onPressed: () => Navigator.pop(context, false),
+            child: Text(s.eraseNow),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: Text(s.leaveAndKeep),
+          ),
+        ],
+      ),
+    );
+    if (keep == null || !context.mounted) return;
+    await runOrExplain(context, () async {
+      final code = await store.leaveFamily(keep: keep);
+      if (code != null) settings.keepFamily(code, name);
+    });
   }
 
   @override
@@ -171,7 +209,7 @@ class AccountScreen extends StatelessWidget {
                 onTap: () => showLicensePage(
                   context: context,
                   applicationName: s.appName,
-                  applicationVersion: '0.5.0',
+                  applicationVersion: '0.5.1',
                 ),
               ),
               OptionRow(

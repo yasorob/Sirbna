@@ -39,6 +39,7 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
   Future<void> _go() async {
     if (_busy) return;
     final store = StoreScope.read(context);
+    final settings = AppScope.read(context);
     final s = S.of(context);
     final myName = _myName.text.trim();
     final family = _family.text.trim();
@@ -63,7 +64,11 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
         _Way.join => store.joinFamily(code, myName),
         _Way.comeBack => store.rejoinFamily(code),
       };
+      settings.forgetKeptFamily();
     } on FamilyException catch (e) {
+      if (e.error == FamilyError.badCode && code == settings.keptFamily?.code) {
+        settings.forgetKeptFamily();
+      }
       if (mounted) setState(() => _error = s.error(e.error));
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -145,6 +150,39 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
     );
   }
 
+  /// One tap back into the family this phone was the last to leave.
+  Widget _kept(S s, ({String code, DateTime until, String name}) kept) {
+    final text = Theme.of(context).textTheme;
+    final days = (kept.until.difference(DateTime.now()).inHours / 24).ceil();
+    return Container(
+      margin: const EdgeInsets.only(bottom: 16),
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: context.palette.soft,
+        borderRadius: BorderRadius.circular(20),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(s.keptFamily(kept.name), style: text.titleMedium),
+          Text(s.keptDays(days), style: text.bodyMedium),
+          const SizedBox(height: 10),
+          FilledButton.icon(
+            onPressed: _busy
+                ? null
+                : () {
+                    setState(() => _way = _Way.comeBack);
+                    _code.text = kept.code;
+                    _go();
+                  },
+            icon: const Icon(Icons.replay_rounded),
+            label: Text(s.takeItBack),
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _logo(S s, double width) => Column(
         children: [
           SirbnaLogo(
@@ -180,6 +218,7 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          if (AppScope.of(context).keptFamily case final kept?) _kept(s, kept),
           if (removed)
             Padding(
               padding: const EdgeInsets.only(bottom: 14),
