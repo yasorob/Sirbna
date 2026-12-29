@@ -41,7 +41,9 @@ jobs:
       - run: flutter test --exclude-tags screens
       # Pictures of the screens, to check the design by eye.
       - run: flutter test --tags screens --update-goldens
+        if: ${{ !cancelled() }}
       - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
         with:
           name: screens
           path: test/screens

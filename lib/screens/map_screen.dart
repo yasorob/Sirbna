@@ -158,7 +158,12 @@ class _MapScreenState extends State<MapScreen> {
                       child: const Icon(Icons.zoom_out_map_rounded),
                     ),
                   ),
-                  const MapCredit(),
+                  const Flexible(
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: MapCredit(),
+                    ),
+                  ),
                 ],
               ),
               _FamilySheet(
