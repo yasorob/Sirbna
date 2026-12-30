@@ -31,10 +31,15 @@ Sirbna answers before you ask. Our promise is three words: **care, not control.*
 | **Map** | Where everyone is, live, with battery level and time of last update |
 | **Where are you?** | One question reaches everyone, and they answer with one tap |
 | **Arrivals** | Save home, school and work, and hear the moment someone arrives or leaves |
-| **Chat** | Family only: replies, reactions, your location, and who has seen it |
+| **On my way** | They see where you are going and about how long is left, and hear when you arrive |
+| **Meet up** | A place and a time, and everyone says whether they are coming |
+| **If someone doesn’t arrive** | “If Sara isn’t at school by 7:30, tell us” |
+| **Day route** | The way, the stops and the top speed, only for those who turn it on for themselves, erased after 7 days |
+| **Chat** | Family only: photos, voice notes, replies, reactions, and who has seen it |
 | **Calls** | Voice, phone to phone, inside the app |
 | **Search** | Food, pharmacies, mosques and fuel nearby, sent to the family in one tap |
 | **SOS** | Hold for three seconds to send your location in a red alert, and cancel if you are fine |
+| **Widgets** | Family, Where are you? and SOS on the home screen (Android) |
 | **History** | Who arrived, who left and when, for the last 30 days |
 | **Your look** | A photo or an icon and a colour for each person, day and night, Arabic and English |
 | **Return code** | New phone? Come back with the same name and history |
@@ -49,7 +54,7 @@ Sirbna answers before you ask. Our promise is three words: **care, not control.*
 
 - **Pause whenever you like:** for an hour, for four, or until you resume. Not even an admin can switch it back on for you.
 - **No ads, and your data is never sold.**
-- **We forget quickly:** places are erased after 30 days, messages after 180.
+- **We forget quickly:** day routes are erased after 7 days, places, photos and voice notes after 30, messages after 180.
 - **Family only:** nobody joins without an invite code from you.
 
 ## Try it
@@ -59,7 +64,7 @@ Sirbna answers before you ask. Our promise is three words: **care, not control.*
 3. Send the invite code, and your family appears on your map.
 
 > [!IMPORTANT]
-> This is a test version. On Android, alerts arrive even when the app is closed. In a browser they arrive only while it is open. Everything needs internet on both sides, so never rely on SOS alone in danger: **call emergency services first.**
+> This is a test version. On Android, alerts arrive even when the app is closed. On an iPhone, add it to your Home Screen from Safari and allow notifications; your own location updates only while it is open. Everything needs internet on both sides, so never rely on SOS alone in danger: **call emergency services first.**
 
 ## The brand
 
