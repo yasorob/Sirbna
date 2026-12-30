@@ -291,4 +291,36 @@ void main() {
     await pumpEventQueue();
     expect(repository.sent, isEmpty);
   });
+
+  test('behind another app it sends where I am, and reads nothing', () async {
+    repository.members.add([me(at: home)]);
+    await pumpEventQueue();
+    store.inFront = false;
+    expect(repository.isAwake, isFalse);
+    store.inFront = true;
+    expect(repository.isAwake, isTrue);
+  });
+
+  test('a speed goes along once', () async {
+    repository.members.add([me(at: home)]);
+    await pumpEventQueue();
+    location
+      ..speed = 88
+      ..emit(away);
+    await pumpEventQueue();
+    expect(repository.speeds.last, 88);
+    location.emit(home);
+    await pumpEventQueue();
+    expect(repository.speeds.last, isNull);
+  });
+
+  test('a photo that did not go out can be sent again', () async {
+    repository.error = FamilyError.offline;
+    await store.sendMedia(MediaKind.photo, drawnPhoto());
+    expect(store.outgoing.single.failed, isTrue);
+    repository.error = null;
+    await store.resend(store.outgoing.single);
+    expect(store.outgoing, isEmpty);
+    expect(repository.mediaSent.single.$1, MediaKind.photo);
+  });
 }

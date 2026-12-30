@@ -6,6 +6,7 @@ import 'package:latlong2/latlong.dart';
 import 'family_repository.dart';
 import 'location_service.dart';
 import 'models.dart';
+import 'plans.dart';
 import 'seen_alerts.dart';
 
 enum StoreStatus { loading, offline, noFamily, ready }
@@ -46,6 +47,7 @@ class FamilyStore extends ChangeNotifier {
   int _lastKey = 0;
   bool _chatOpen = false;
   bool _leaving = false;
+  bool _inFront = true;
 
   StoreStatus status = StoreStatus.loading;
   Family? family;
@@ -63,6 +65,8 @@ class FamilyStore extends ChangeNotifier {
   List<FamilyMessage> chat = const [];
   List<OutgoingMessage> outgoing = const [];
   List<Reaction> reactions = const [];
+
+  Plans plans = const Plans();
 
   /// True after this phone lost its place in the family, until the person
   /// has read why.
@@ -240,6 +244,7 @@ class FamilyStore extends ChangeNotifier {
     chat = const [];
     outgoing = const [];
     reactions = const [];
+    plans = const Plans();
     _newestLine = null;
     _readHere = 0;
     _chatOpen = false;
@@ -296,18 +301,30 @@ class FamilyStore extends ChangeNotifier {
           _notify();
         }),
       )
+      ..add(
+        repository.watchPlans().listen((next) {
+          plans = next;
+          _notify();
+        }),
+      )
       ..add(repository.watchFamily().listen((_) => unawaited(_checkFamily())));
     // Shows the family that a phone lying still is still on, and catches up
     // on anything a weak connection missed.
     _timer = Timer.periodic(_heartbeat, (_) {
       unawaited(_sendLocation());
       unawaited(recheckLocation());
-      unawaited(refresh());
+      // Behind another app there is nobody to show it to. Coming back reads it.
+      if (_inFront) unawaited(refresh());
     });
     await _track(repository.start);
   }
 
   Future<void> refresh() => _track(repository.refresh);
+
+  set inFront(bool inFront) {
+    _inFront = inFront;
+    repository.awake = inFront;
+  }
 
   Future<void> _track(Future<void> Function() run) async {
     try {
@@ -418,6 +435,24 @@ class FamilyStore extends ChangeNotifier {
         ),
       );
 
+  Future<void> sendMedia(
+    MediaKind media,
+    Uint8List bytes, {
+    int? seconds,
+    int? replyTo,
+  }) =>
+      _deliver(
+        OutgoingMessage(
+          key: ++_lastKey,
+          text: '',
+          at: _now(),
+          replyTo: replyTo,
+          media: media,
+          bytes: bytes,
+          seconds: seconds,
+        ),
+      );
+
   Future<void> resend(OutgoingMessage message) =>
       _deliver(message.withFailed(false));
 
@@ -436,11 +471,21 @@ class FamilyStore extends ChangeNotifier {
     outgoing = [...outgoing, message];
     _notify();
     try {
-      await repository.sendMessage(
-        message.text,
-        replyTo: message.replyTo,
-        position: message.position,
-      );
+      final bytes = message.bytes;
+      if (message.media case final media? when bytes != null) {
+        await repository.sendMedia(
+          media,
+          bytes,
+          seconds: message.seconds,
+          replyTo: message.replyTo,
+        );
+      } else {
+        await repository.sendMessage(
+          message.text,
+          replyTo: message.replyTo,
+          position: message.position,
+        );
+      }
       _dropOutgoing(message.key);
     } on FamilyException {
       outgoing = [
@@ -528,7 +573,14 @@ class FamilyStore extends ChangeNotifier {
     final self = me;
     if (position == null || self == null || self.isPausedAt(_now())) return;
     final battery = await location.batteryLevel();
-    await _track(() => repository.updateMyLocation(position, battery: battery));
+    final speed = location.takeSpeed();
+    await _track(
+      () => repository.updateMyLocation(
+        position,
+        battery: battery,
+        speed: speed,
+      ),
+    );
   }
 
   Future<void> setPausedUntil(DateTime? until) async {

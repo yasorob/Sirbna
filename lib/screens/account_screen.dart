@@ -18,6 +18,7 @@ import 'help_screen.dart';
 import 'invite_screen.dart';
 import 'profile_screen.dart';
 import 'return_code_screen.dart';
+import 'route_screen.dart';
 import 'shell_screen.dart';
 
 /// Me: my look, my sharing, the family, and this phone's settings.
@@ -138,6 +139,14 @@ class AccountScreen extends StatelessWidget {
                 icon: Icons.face_rounded,
                 title: s.profile,
                 onTap: () => _open(context, const ProfileScreen()),
+              ),
+              OptionRow(
+                icon: Icons.route_rounded,
+                title: s.dayRoute,
+                onTap: () {
+                  final id = store.me?.id;
+                  if (id != null) _open(context, RouteScreen(memberId: id));
+                },
               ),
               OptionRow(
                 icon: Icons.replay_rounded,

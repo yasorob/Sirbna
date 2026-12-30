@@ -69,4 +69,14 @@ void main() {
     expect(read.isSosOpen, isTrue);
     expect(read.pausedUntil, isNotNull);
   });
+
+  test('someone who has not arrived comes through with chat alerts off', () {
+    final late = message(1, 'system', 'Sara', 'late')..['extra'] = 'School|07:30';
+    final alerts = WatchNews.of(news(messages: [late, message(2, 'text', 'Dad', '📷')]))
+        .alerts(s, places: true, chat: false);
+    expect(alerts.single.body, contains('School'));
+    final photo = WatchNews.of(news(messages: [message(2, 'text', 'Dad', '📷')]))
+        .alerts(s, places: true, chat: true);
+    expect(photo.single.body, '📷 Photo');
+  });
 }

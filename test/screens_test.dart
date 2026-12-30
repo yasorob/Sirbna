@@ -15,6 +15,10 @@ import 'package:sirbna/data/family_store.dart';
 import 'package:sirbna/data/models.dart';
 import 'package:sirbna/data/place_search.dart';
 import 'package:sirbna/l10n/strings.dart';
+import 'package:sirbna/data/plans.dart';
+import 'package:sirbna/screens/route_screen.dart';
+import 'package:sirbna/screens/plan_sheets.dart';
+import 'package:sirbna/screens/checks_screen.dart';
 import 'package:sirbna/screens/always_on_screen.dart';
 import 'package:sirbna/screens/family_screen.dart';
 import 'package:sirbna/screens/help_screen.dart';
@@ -170,7 +174,7 @@ void main() {
           battery: 76,
           photo: photos[0],
           color: 5,
-          lastRead: 10,
+          lastRead: 11,
         ),
         Member(
           id: 'dad',
@@ -178,8 +182,9 @@ void main() {
           position: const LatLng(24.77434, 46.63862),
           updatedAt: now,
           battery: 62,
+          sharesRoute: true,
           phone: '0500000000',
-          lastRead: 10,
+          lastRead: 11,
         ),
         Member(
           id: 'sara',
@@ -213,7 +218,21 @@ void main() {
             position: at,
             extra: extra,
           );
+      FamilyMessage media(int id, String who, String name, MediaKind kind) =>
+          FamilyMessage(
+            id: id,
+            kind: MessageKind.text,
+            memberId: who,
+            memberName: name,
+            at: now.subtract(Duration(minutes: 60 - id * 4)),
+            isMine: who == 'me',
+            text: '🎤',
+            media: kind,
+            seconds: 14,
+          );
       repository.chat.add([
+        media(11, 'me', names.$1, MediaKind.voice),
+        media(10, 'dad', names.$2, MediaKind.photo),
         line(9, 'me', names.$1, MessageKind.text,
             english ? 'See you at dinner!' : 'أشوفكم على العشاء!'),
         line(8, 'sara', names.$3, MessageKind.location, null,
@@ -256,6 +275,23 @@ void main() {
             at: now.subtract(Duration(hours: hours)),
           ),
       ]);
+      RoutePoint point(int from, int until, double lat, double lng, [int? v]) =>
+          RoutePoint(
+            from: DateTime(now.year, now.month, now.day, 7, from),
+            until: DateTime(now.year, now.month, now.day, 7, until),
+            position: LatLng(lat, lng),
+            speed: v,
+          );
+      repository.route = DayRoute([
+        point(0, 40, 24.7743, 46.6386),
+        point(42, 42, 24.7760, 46.6440, 48),
+        point(44, 44, 24.7790, 46.6480, 71),
+        point(46, 75, 24.7812, 46.6502),
+        point(78, 78, 24.7750, 46.6540, 64),
+        point(81, 260, 24.7700, 46.6560),
+      ]);
+      repository.kept[10] = photos[1];
+      repository.kept[11] = photos[0];
       await shoot('map');
       PlaceSearch.shared = FakePhoton().search;
       await tester.tap(find.text(s.searchMap));
@@ -274,6 +310,42 @@ void main() {
       await shoot('full-map');
       await tester.tap(find.byTooltip(s.shrinkMap));
       await tester.pump(const Duration(milliseconds: 400));
+      const park = LatLng(24.7700, 46.6560);
+      final parkName = english ? 'Family park' : 'حديقة الحي';
+      repository.plans.add(
+        Plans(
+          trips: [
+            Trip(
+              memberId: 'sara',
+              name: s.placeIdeas[0].$2,
+              to: const LatLng(24.7743, 46.6386),
+              radius: 150,
+              startedAt: now,
+              from: const LatLng(24.7812, 46.6502),
+            ),
+          ],
+          meetup: Meetup(
+            name: parkName,
+            position: park,
+            at: DateTime(now.year, now.month, now.day, 23, 30),
+            madeBy: 'dad',
+            answers: const {'dad': true, 'sara': false},
+          ),
+          checks: const [
+            ArrivalCheck(
+              id: 'c',
+              memberId: 'sara',
+              placeId: 's',
+              hour: 7,
+              minute: 30,
+              days: {7, 1, 2, 3, 4},
+            ),
+          ],
+        ),
+      );
+      await settle();
+      await tester.tap(find.byTooltip(s.showEveryone));
+      await shoot('plans');
       for (final (tab, name) in [
         (s.chat, 'chat'),
         (s.places, 'places'),
@@ -292,12 +364,23 @@ void main() {
       }
 
       final shell = tester.element(find.byType(ShellScreen));
+      showMeetup(shell).ignore();
+      await shoot('meetup');
+      Navigator.of(shell).pop();
+      await settle();
+      goThere(shell).ignore();
+      await shoot('where-to');
+      Navigator.of(shell).pop();
+      await settle();
       showMemberSheet(shell, 'sara').ignore();
       await shoot('person');
       Navigator.of(shell).pop();
       await settle();
 
       for (final (name, screen) in [
+        ('late', const ChecksScreen()),
+        ('route-off', const RouteScreen(memberId: 'me')),
+        ('route', const RouteScreen(memberId: 'dad')),
         ('family', const FamilyScreen()),
         ('profile', const ProfileScreen()),
         ('place', PlaceEditor(place: store.places[1])),

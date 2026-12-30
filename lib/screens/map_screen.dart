@@ -13,6 +13,7 @@ import '../data/family_store.dart';
 import '../data/location_service.dart';
 import '../data/models.dart';
 import '../data/place_search.dart';
+import '../data/plans.dart';
 import '../l10n/strings.dart';
 import '../theme.dart';
 import '../widgets/base_map.dart';
@@ -25,6 +26,7 @@ import 'ask_sheet.dart';
 import 'invite_screen.dart';
 import 'map_cards.dart';
 import 'member_sheet.dart';
+import 'plan_sheets.dart';
 import 'search_screen.dart';
 import 'sos_screen.dart';
 
@@ -240,6 +242,21 @@ class MapScreenState extends State<MapScreen> {
 
   void _showEveryone(FamilyStore store) => _fit(_spots(store));
 
+  /// The person and where they are going, both in view.
+  void _showTrip(FamilyStore store, Trip trip) {
+    _closeAll();
+    final member = store.memberById(trip.memberId);
+    final at = member == null
+        ? null
+        : member.isMe
+            ? store.myPosition ?? member.position
+            : member.position;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _fit([if (at != null) at, trip.to]);
+    });
+    if (member?.isMe ?? false) showMemberSheet(context, trip.memberId);
+  }
+
   void _fit(List<LatLng> spots) {
     if (spots.isEmpty) return;
     const distance = Distance();
@@ -251,7 +268,8 @@ class MapScreenState extends State<MapScreen> {
       return;
     }
     // The kinds of places take a row of their own on the whole screen.
-    final top = (isShort(context) ? 160.0 : 200.0) + (_expanded ? 40 : 0);
+    final top = (isShort(context) ? 160.0 : 200.0) + (_expanded ? 40 : 0) +
+        (PlanChips.isEmpty(StoreScope.read(context)) ? 0 : 42);
     // However tall the sheet is, some of the map has to be left.
     final most = math.max(
       0.0,
@@ -398,6 +416,7 @@ class MapScreenState extends State<MapScreen> {
                     ),
                   ],
                 ),
+              _PlanLayer(plans: store.plans),
               MemberLayer(
                 store: store,
                 onTap: (members) {
@@ -450,6 +469,8 @@ class MapScreenState extends State<MapScreen> {
                     ],
                   ),
                 ),
+              if (!PlanChips.isEmpty(store))
+                PlanChips(store: store, onTrip: (trip) => _showTrip(store, trip)),
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 14),
                 child: kind != null && _movedOn && spot == null
@@ -915,7 +936,8 @@ class _FamilySheet extends StatelessWidget {
           else
             ConstrainedBox(
               constraints: BoxConstraints(
-                maxHeight: MediaQuery.sizeOf(context).height * 0.24,
+                maxHeight: MediaQuery.sizeOf(context).height *
+                    (_isTight(context) ? 0.18 : 0.24),
               ),
               child: list,
             ),
@@ -931,10 +953,43 @@ class _FamilySheet extends StatelessWidget {
               onPressed: asking ? null : onAsk,
               child: Text(asking ? s.asking : s.whereAreYou),
             ),
-          if (!_isTight(context)) ...[
+          if (!alone)
+            Padding(
+              padding: const EdgeInsets.only(top: 4),
+              child: Row(
+                children: [
+                  for (final (icon, label, onTap) in [
+                    (
+                      Icons.navigation_rounded,
+                      s.onMyWay,
+                      () => goThere(context),
+                    ),
+                    (
+                      Icons.flag_rounded,
+                      s.meetUp,
+                      () => store.plans.meetup == null
+                          ? planMeetup(context)
+                          : showMeetup(context),
+                    ),
+                  ])
+                    Expanded(
+                      child: TextButton.icon(
+                        onPressed: onTap,
+                        icon: Icon(icon, size: 20),
+                        label: Text(
+                          label,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            )
+          else if (!_isTight(context)) ...[
             const SizedBox(height: 6),
             Text(
-              alone ? s.aloneNote : s.askNote,
+              s.aloneNote,
               textAlign: TextAlign.center,
               style: text.bodySmall,
             ),
@@ -1121,6 +1176,55 @@ class _PlaceLayer extends StatelessWidget {
               ),
               child: Icon(placeIcon(place), size: 16, color: Colors.white),
             ),
+          ),
+      ],
+    );
+  }
+}
+
+/// Where the family is meeting, and where people are on their way to.
+class _PlanLayer extends StatelessWidget {
+  const _PlanLayer({required this.plans});
+
+  final Plans plans;
+
+  @override
+  Widget build(BuildContext context) {
+    final meetup = plans.meetup;
+    Marker flag(LatLng at, IconData icon, Color color, Color ink) => Marker(
+          point: at,
+          width: 36,
+          height: 36,
+          child: IgnorePointer(
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                color: color,
+                shape: BoxShape.circle,
+                border: Border.all(color: Colors.white, width: 2.5),
+                boxShadow: const [
+                  BoxShadow(color: Color(0x4012304A), blurRadius: 6),
+                ],
+              ),
+              child: Icon(icon, size: 19, color: ink),
+            ),
+          ),
+        );
+    return MarkerLayer(
+      markers: [
+        for (final trip in plans.trips)
+          if (trip.to != meetup?.position)
+            flag(
+              trip.to,
+              Icons.sports_score_rounded,
+              SirbnaColors.navy,
+              Colors.white,
+            ),
+        if (meetup != null)
+          flag(
+            meetup.position,
+            Icons.flag_rounded,
+            SirbnaColors.gold,
+            SirbnaColors.navy,
           ),
       ],
     );

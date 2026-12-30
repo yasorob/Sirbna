@@ -9,12 +9,16 @@ class Family {
     required this.name,
     required this.inviteCode,
     required this.inviteExpiresAt,
+    this.speedLimit,
   });
 
   final String id;
   final String name;
   final String inviteCode;
   final DateTime inviteExpiresAt;
+
+  /// In km/h. Null when the family doesn't want speed alerts.
+  final int? speedLimit;
 }
 
 /// One person in the family.
@@ -33,6 +37,7 @@ class Member {
     this.photo,
     this.phone,
     this.lastRead = 0,
+    this.sharesRoute = false,
   });
 
   final String id;
@@ -62,6 +67,9 @@ class Member {
   /// The newest chat message this person has seen.
   final int lastRead;
 
+  /// Whether the family can see where this person went during the day.
+  final bool sharesRoute;
+
   bool isPausedAt(DateTime now) => pausedUntil?.isAfter(now) ?? false;
 
   /// Two letters, because many Arabic family names start with the same one.
@@ -81,6 +89,7 @@ class Member {
         photo: photo,
         phone: phone,
         lastRead: lastRead,
+        sharesRoute: sharesRoute,
       );
 }
 
@@ -153,6 +162,8 @@ class FamilyEvent {
   final bool alert;
 }
 
+enum MediaKind { photo, voice }
+
 enum MessageKind { text, location, ask, reply, sos, system }
 
 /// One line in the family's chat, or a call for help.
@@ -170,6 +181,8 @@ class FamilyMessage {
     this.replyTo,
     this.isDeleted = false,
     this.isOver = false,
+    this.media,
+    this.seconds,
   });
 
   final int id;
@@ -195,6 +208,12 @@ class FamilyMessage {
 
   /// For a call for help: whether it was cancelled.
   final bool isOver;
+
+  /// For a photo or a voice note, which is read separately.
+  final MediaKind? media;
+
+  /// How long the voice note is.
+  final int? seconds;
 }
 
 /// A message on its way to the server.
@@ -206,6 +225,9 @@ class OutgoingMessage {
     this.replyTo,
     this.position,
     this.failed = false,
+    this.media,
+    this.bytes,
+    this.seconds,
   });
 
   final int key;
@@ -214,6 +236,9 @@ class OutgoingMessage {
   final int? replyTo;
   final LatLng? position;
   final bool failed;
+  final MediaKind? media;
+  final Uint8List? bytes;
+  final int? seconds;
 
   OutgoingMessage withFailed(bool failed) => OutgoingMessage(
         key: key,
@@ -222,6 +247,9 @@ class OutgoingMessage {
         replyTo: replyTo,
         position: position,
         failed: failed,
+        media: media,
+        bytes: bytes,
+        seconds: seconds,
       );
 }
 

@@ -59,7 +59,9 @@ class WatchNews {
     final lines = [
       for (final m in _messages)
         // A question waits for an answer, so it always comes through.
-        if (m.kind != MessageKind.sos && (chat || m.kind == MessageKind.ask))
+        // So does someone who hasn't arrived, or drives too fast.
+        if (m.kind != MessageKind.sos &&
+            (chat || m.kind == MessageKind.ask || isWarning(m)))
           if (s.messageLine(m) case final line when line.isNotEmpty) (m, line),
     ];
     final (first, firstLine) = lines.firstOrNull ?? (null, '');
@@ -98,3 +100,8 @@ class WatchNews {
     ];
   }
 }
+
+/// Lines that come through even when chat alerts are off.
+bool isWarning(FamilyMessage m) =>
+    m.kind == MessageKind.system &&
+    const {'late', 'late_unknown', 'speed'}.contains(m.text);

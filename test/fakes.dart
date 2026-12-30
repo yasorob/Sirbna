@@ -13,7 +13,9 @@ import 'package:sirbna/data/family_repository.dart';
 import 'package:sirbna/data/location_service.dart';
 import 'package:sirbna/data/models.dart';
 import 'package:sirbna/data/place_search.dart';
+import 'package:sirbna/data/plans.dart';
 import 'package:sirbna/data/seen_alerts.dart';
+import 'package:sirbna/data/voice.dart';
 
 class FakeRepository implements FamilyRepository {
   final members = StreamController<List<Member>>.broadcast();
@@ -24,6 +26,20 @@ class FakeRepository implements FamilyRepository {
   final sosCalls = StreamController<List<FamilyMessage>>.broadcast();
   final calls = StreamController<List<CallInfo>>.broadcast();
   final familyChanges = StreamController<void>.broadcast();
+
+  final plans = StreamController<Plans>.broadcast();
+  final trips = <(String, LatLng, double)>[];
+  final meetups = <(String, LatLng, DateTime?)>[];
+  final coming = <bool>[];
+  final checks = <ArrivalCheck>[];
+  final routeSharing = <bool>[];
+  final mediaSent = <(MediaKind, int, int?)>[];
+  final kept = <int, Uint8List>{};
+  int? speedLimit;
+  DayRoute route = DayRoute(const []);
+  bool isAwake = true;
+  int refreshes = 0;
+  final speeds = <int?>[];
 
   final sent = <LatLng>[];
   final sos = <LatLng?>[];
@@ -164,14 +180,22 @@ class FakeRepository implements FamilyRepository {
   Future<void> start() async => _check();
 
   @override
-  Future<void> refresh() async => _check();
+  Future<void> refresh() async {
+    refreshes++;
+    _check();
+  }
 
   @override
   Future<void> stop() async {}
 
   @override
-  Future<void> updateMyLocation(LatLng position, {int? battery}) async {
+  Future<void> updateMyLocation(
+    LatLng position, {
+    int? battery,
+    int? speed,
+  }) async {
     _check();
+    speeds.add(speed);
     sent.add(position);
   }
 
@@ -196,6 +220,81 @@ class FakeRepository implements FamilyRepository {
 
   @override
   Future<void> deleteMessage(int id) async => _check();
+
+  @override
+  Future<int> sendMedia(
+    MediaKind kind,
+    Uint8List bytes, {
+    int? seconds,
+    int? replyTo,
+  }) async {
+    _check();
+    mediaSent.add((kind, bytes.length, seconds));
+    return 2000 + mediaSent.length;
+  }
+
+  @override
+  Future<Uint8List?> media(int messageId) async {
+    _check();
+    return kept[messageId];
+  }
+
+  @override
+  Stream<Plans> watchPlans() => plans.stream;
+
+  @override
+  Future<void> startTrip(String name, LatLng to, {double radius = 120}) async {
+    _check();
+    trips.add((name, to, radius));
+  }
+
+  @override
+  Future<void> stopTrip() async => _check();
+
+  @override
+  Future<void> setMeetup(String name, LatLng position, DateTime? at) async {
+    _check();
+    meetups.add((name, position, at));
+  }
+
+  @override
+  Future<void> answerMeetup(bool coming) async {
+    _check();
+    this.coming.add(coming);
+  }
+
+  @override
+  Future<void> endMeetup() async => _check();
+
+  @override
+  Future<void> saveCheck(ArrivalCheck check) async {
+    _check();
+    checks.add(check);
+  }
+
+  @override
+  Future<void> deleteCheck(String id) async => _check();
+
+  @override
+  Future<void> setRouteSharing(bool on) async {
+    _check();
+    routeSharing.add(on);
+  }
+
+  @override
+  Future<DayRoute> routeOf(String memberId, DateTime from, DateTime to) async {
+    _check();
+    return route;
+  }
+
+  @override
+  Future<void> setSpeedLimit(int? limit) async {
+    _check();
+    speedLimit = limit;
+  }
+
+  @override
+  set awake(bool awake) => isAwake = awake;
 
   @override
   Future<void> react(int messageId, String? emoji) async {
@@ -374,6 +473,15 @@ class FakeLocation implements LocationService {
   @override
   Stream<LatLng> watch() => _positions.stream;
 
+  int? speed;
+
+  @override
+  int? takeSpeed() {
+    final now = speed;
+    speed = null;
+    return now;
+  }
+
   @override
   Future<int?> batteryLevel() async => 80;
 }
@@ -438,4 +546,21 @@ class FakePhoton {
           );
         }),
       );
+}
+
+class FakeRecorder implements VoiceRecorder {
+  bool allowed = true;
+  bool cancelled = false;
+
+  @override
+  Future<bool> start() async => allowed;
+
+  @override
+  Future<Uint8List?> stop() async => Uint8List.fromList(List.filled(900, 1));
+
+  @override
+  Future<void> cancel() async => cancelled = true;
+
+  @override
+  Future<void> dispose() async {}
 }

@@ -73,6 +73,34 @@ class S {
             'On another call right now.',
           ),
         FamilyError.callOver => _('المكالمة انتهت.', 'That call is over.'),
+        FamilyError.paused => _(
+            'مشاركتك متوقفة. رجّعها أول عشان يشوفون طريقك.',
+            'Your sharing is paused. Resume it first, so they can follow.',
+          ),
+        FamilyError.alreadyThere =>
+          _('أنت هناك الحين.', "You're already there."),
+        FamilyError.meetupOver =>
+          _('اللقاء هذا انتهى.', 'That meeting is over.'),
+        FamilyError.badTime => _(
+            'اختر وقت جاي، خلال أسبوع.',
+            'Pick a time that is still to come, within a week.',
+          ),
+        FamilyError.tooMany => _(
+            'وصلتوا 30 تنبيه تأخير، وهذا الحد الأقصى.',
+            'The family has 30 late alerts, which is the most it can have.',
+          ),
+        FamilyError.notYours => _(
+            'هذي لصاحبها أو للمشرف بس.',
+            'Only whoever made it, or an admin, can do this.',
+          ),
+        FamilyError.notShared => _(
+            'طريق اليوم مو مشغّل عنده.',
+            'They have not turned on their day route.',
+          ),
+        FamilyError.tooBig => _(
+            'الملف كبير. جرّب أصغر.',
+            'That is too large to send. Try a smaller one.',
+          ),
         FamilyError.other => _(
             'صار خطأ. حاول مرة ثانية.',
             'Something went wrong. Try again.',
@@ -248,13 +276,184 @@ class S {
       );
   String get whereAreYou => _('وينكم؟', 'Where are you?');
   String get asking => _('نسألهم...', 'Asking...');
-  String get askNote => _(
-        'يسأل العائلة كلها، ويردّون عليك بضغطة وحدة.',
-        'Asks the whole family, and they answer with one tap.',
-      );
   String get sharingPaused => _('المشاركة متوقفة', 'Sharing is paused');
   String get noLocationYet => _('المكان ما وصل للحين', 'No location yet');
   String and(String a, String b) => _('$a و$b', '$a and $b');
+
+  // On my way, and meeting up -------------------------------------------------
+
+  String get onMyWay => _('أنا بالطريق', 'On my way');
+  String get meetUp => _('نتقابل', 'Meet up');
+  String get meetHere => _('نتقابل هنا', 'Meet here');
+  String get whereTo => _('وين رايح؟', 'Where to?');
+  String get whereToNote => _(
+        'تشوف العائلة طريقك وكم باقي لك، ويوصلهم خبر أول ما توصل.',
+        'Your family follows you there, sees about how long is left, and hears when you arrive.',
+      );
+  String get whereMeet => _('وين نتقابل؟', 'Where shall we meet?');
+  String get searchOther => _('مكان ثاني', 'Somewhere else');
+  String get whereIAm => _('مكاني الحين', 'Where I am now');
+  String duration(Duration d) {
+    final minutes = (d.inSeconds / 60).ceil();
+    if (minutes < 60) return _('$minutes د', '$minutes min');
+    final hours = minutes ~/ 60;
+    final rest = minutes % 60;
+    if (rest == 0) return _('$hours س', '$hours h');
+    return _('$hours س و$rest د', '$hours h $rest min');
+  }
+
+  String about(Duration d) => _('تقريباً ${duration(d)}', 'about ${duration(d)}');
+  String wayTo(String place) => _('بالطريق إلى $place', 'On the way to $place');
+  String get endTrip => _('ألغِ الطريق', 'End the trip');
+  String get etaNote => _(
+        'الوقت تقدير من المسافة والسرعة، وما يحسب الزحمة.',
+        "The time is a guess from distance and speed. It doesn't know the traffic.",
+      );
+  String meetAt(String place, DateTime? at, DateTime now) {
+    if (at == null) return _('اللقاء: $place', 'Meeting at $place');
+    final day = _sameDay(at, now) ? '' : ' ${weekday(at.weekday)}';
+    return _('اللقاء: $place$day ${clock(at)}', 'Meeting at $place,$day ${clock(at)}');
+  }
+
+  static bool _sameDay(DateTime a, DateTime b) =>
+      a.year == b.year && a.month == b.month && a.day == b.day;
+  String get when => _('متى؟', 'When?');
+  String get rightNow => _('الحين', 'Now');
+  String get pickTime => _('اختر وقت', 'Pick a time');
+  String get tellFamily => _('بلّغ العائلة', 'Tell the family');
+  String get imComing => _('جاي', "I'm coming");
+  String get cantCome => _('ما أقدر', "I can't");
+  String get isComing => _('جاي', 'Coming');
+  String get notComing => _('ما يقدر', "Can't come");
+  String get noAnswerYet => _('ما رد للحين', 'No answer yet');
+  String get isThere => _('وصل', 'There');
+  String comingCount(int n) => _('$n جايين', '$n coming');
+  String get endMeet => _('ألغِ اللقاء', 'Cancel the meeting');
+  String endMeetQuestion(String place) =>
+      _('تلغي اللقاء في $place؟', 'Cancel the meeting at $place?');
+  String get endMeetNote =>
+      _('يوصل خبر للعائلة كلها.', 'The whole family is told.');
+
+  // "Didn't arrive" -----------------------------------------------------------
+
+  String get checks => _('إذا ما وصل أحد', "If someone doesn't arrive");
+  String get checksNote => _(
+        'اختر الشخص والمكان والوقت. إذا جا الوقت وما وصل، يوصلكم تنبيه.',
+        "Pick a person, a place and a time. If they aren't there by then, you all get an alert.",
+      );
+  String get checksEmpty => _(
+        'مثلاً: إذا سارة ما وصلت المدرسة قبل 7:30، بلّغونا.',
+        "For example: if Sara isn't at school by 7:30, tell us.",
+      );
+  String get checksSeen => _(
+        'العائلة كلها تشوف هذي التنبيهات، حتى الشخص نفسه.',
+        'The whole family can see these alerts, including the person they are about.',
+      );
+  String get addCheck => _('أضف تنبيه تأخير', 'Add a late alert');
+  String get who => _('مين؟', 'Who?');
+  String get where => _('وين؟', 'Where?');
+  String get byWhen => _('قبل أي ساعة؟', 'By what time?');
+  String get whichDays => _('أي أيام؟', 'On which days?');
+  String checkLine(String place, String time) =>
+      _('$place قبل $time', '$place by $time');
+  String get needPlaceFirst => _(
+        'احفظ مكان أول، مثل المدرسة، ثم ارجع هنا.',
+        'Save a place first, such as school, then come back here.',
+      );
+  String get checkDeleted => _('حذفنا التنبيه', 'Alert deleted');
+  String weekday(int day) => switch (day) {
+        1 => _('الاثنين', 'Mon'),
+        2 => _('الثلاثاء', 'Tue'),
+        3 => _('الأربعاء', 'Wed'),
+        4 => _('الخميس', 'Thu'),
+        5 => _('الجمعة', 'Fri'),
+        6 => _('السبت', 'Sat'),
+        _ => _('الأحد', 'Sun'),
+      };
+  String days(Set<int> days) {
+    if (days.length == 7) return _('كل يوم', 'Every day');
+    // From Sunday, as the week starts here.
+    return [
+      for (final d in const [7, 1, 2, 3, 4, 5, 6])
+        if (days.contains(d)) weekday(d),
+    ].join(en ? ', ' : '، ');
+  }
+
+  // Day route and driving -----------------------------------------------------
+
+  String get dayRoute => _('طريق اليوم', 'Day route');
+  String routeOf(String name) => _('طريق $name', "$name's route");
+  String get routeOffer => _(
+        'شغّله عشان تشوف العائلة طريقك خلال اليوم: وين مريت، وكم جلست، وأعلى سرعة. أنت بس تقدر تشغّله أو توقّفه. ينحذف كل شي بعد 7 أيام، وإذا وقّفته ينحذف على طول.',
+        'Turn it on to let your family see your way through the day: where you went, how long you stayed, and your top speed. Only you can turn it on or off. Everything is erased after 7 days, and at once when you turn it off.',
+      );
+  String get shareRoute => _('شارك طريقي', 'Share my route');
+  String get stopRouteQuestion =>
+      _('توقّف طريق اليوم؟', 'Stop sharing your route?');
+  String get stopRouteNote => _(
+        'ينحذف طريقك المحفوظ كله، وما يرجع.',
+        'The routes saved so far are erased for good.',
+      );
+  String get stopRoute => _('وقّفه', 'Stop it');
+  String routeOffFor(String name) => _(
+        '$name ما شغّل طريق اليوم. كل واحد يشغّله لنفسه من صفحته.',
+        "$name hasn't turned on the day route. Each person turns it on for themselves, on their own page.",
+      );
+  String get routeEmpty => _(
+        'ما فيه طريق محفوظ لهذا اليوم.',
+        'No route was saved for this day.',
+      );
+  String get routeRough => _(
+        'الخط يوصل بين نقاط، فممكن يقطع بين الشوارع.',
+        'The line joins separate points, so it can cut across streets.',
+      );
+  String get distanceWord => _('المسافة', 'Distance');
+  String get drivingWord => _('بالسيارة', 'Driving');
+  String get topSpeedWord => _('أعلى سرعة', 'Top speed');
+  String km(double meters) => meters < 1000
+      ? _('${(meters / 10).round() * 10} م', '${(meters / 10).round() * 10} m')
+      : _('${(meters / 1000).toStringAsFixed(1)} كم', '${(meters / 1000).toStringAsFixed(1)} km');
+  String kmh(int speed) => _('$speed كم/س', '$speed km/h');
+  String get aStop => _('وقفة', 'A stop');
+  String get speedAlerts => _('تنبيه السرعة', 'Speed alert');
+  String get speedAlertsNote => _(
+        'إذا أحد شغّل «طريق اليوم» وتعدّى هذي السرعة، يوصلكم تنبيه. السرعة من الـGPS وتقريبية.',
+        'You all get an alert when someone who has turned on “Day route” goes faster than this. The speed comes from GPS, so it is approximate.',
+      );
+  String get noSpeedAlert => _('بدون', 'Off');
+
+  // Photos and voice notes ----------------------------------------------------
+
+  String get photo => _('صورة', 'Photo');
+  String get voiceNote => _('رسالة صوتية', 'Voice note');
+  String get recordVoice => _('سجّل رسالة صوتية', 'Record a voice note');
+  String get voiceNoMic => _(
+        'اسمح للتطبيق بالمايكروفون عشان تسجّل.',
+        'Allow the microphone to record.',
+      );
+  String get recording => _('نسجّل...', 'Recording...');
+  String get attach => _('أرسل صورة أو مكانك', 'Send a photo or your location');
+  String get play => _('شغّل', 'Play');
+  String get stop => _('وقّف', 'Stop');
+  String get mediaGone => _(
+        'ما عاد محفوظ. ننظّف الصور والصوت بعد 30 يوم.',
+        'No longer kept. Photos and voice notes are erased after 30 days.',
+      );
+  String get mediaRetry => _('ما وصل. اضغط للإعادة', "Didn't load. Tap to retry");
+  String get cantPlay =>
+      _('ما قدرنا نشغّل الصوت على هذا الجهاز.', "Couldn't play that here.");
+
+  /// What a photo or voice note is called where it can't be shown.
+  String? mediaWord(FamilyMessage m) => switch (m.media) {
+        MediaKind.photo => photo,
+        MediaKind.voice => voiceNote,
+        // The alerts of a closed app only get the text.
+        null => switch (m.text) {
+            '📷' => '📷 $photo',
+            '🎤' => '🎤 $voiceNote',
+            _ => null,
+          },
+      };
 
   // Asking and answering ------------------------------------------------------
 
@@ -382,8 +581,8 @@ class S {
         "We don't know where you are yet. Allow location and try again.",
       );
   String get chatKept => _(
-        'تنحذف الرسائل بعد 180 يوم، والأماكن المرسلة بعد 30 يوم.',
-        'Messages are erased after 180 days, and sent locations after 30.',
+        'تنحذف الرسائل بعد 180 يوم، والصور والصوت والأماكن المرسلة بعد 30 يوم.',
+        'Messages are erased after 180 days. Photos, voice notes and sent locations go after 30.',
       );
 
   /// A line the server wrote, such as someone joining.
@@ -403,8 +602,45 @@ class S {
         _('$about ترك الإشراف', '$about is no longer an admin'),
       'battery' =>
         _('بطارية $who وصلت $about%', "$who's battery is at $about%"),
+      'going' => _('$who بالطريق إلى $about', '$who is on the way to $about'),
+      'going_off' =>
+        _('$who ألغى الطريق إلى $about', '$who ended the trip to $about'),
+      'got_there' => _('وصول $who إلى $about', '$who arrived at $about'),
+      'meet' => _meet(who, about),
+      'meet_off' => _('إلغاء اللقاء في $about', 'The meeting at $about is cancelled'),
+      'late' => _late(who, about, known: true),
+      'late_unknown' => _late(who, about, known: false),
+      'speed' => _('سرعة $who وصلت $about كم/س', '$who is driving at $about km/h'),
       _ => '',
     };
+  }
+
+  String _meet(String who, String about) {
+    final (place, end) = _split(about);
+    final seconds = int.tryParse(end);
+    final at = seconds == null
+        ? null
+        : DateTime.fromMillisecondsSinceEpoch(seconds * 1000);
+    final time = at == null ? '' : ' ${weekday(at.weekday)} ${clock(at)}';
+    return _('$who: نتقابل في $place$time', '$who: let’s meet at $place$time');
+  }
+
+  String _late(String who, String about, {required bool known}) {
+    final (place, time) = _split(about);
+    return known
+        ? _(
+            '$who ما وصل $place. كان المفروض قبل $time',
+            '$who isn’t at $place yet. Expected by $time',
+          )
+        : _(
+            'ما نعرف إذا $who وصل $place قبل $time. موقعه ما يوصلنا',
+            'We can’t tell whether $who reached $place by $time. Their location isn’t coming through',
+          );
+  }
+
+  static (String, String) _split(String about) {
+    final i = about.lastIndexOf('|');
+    return i < 0 ? (about, '') : (about.substring(0, i), about.substring(i + 1));
   }
 
   String get askedLine => _('وينكم؟', 'Where are you?');
@@ -660,7 +896,7 @@ class S {
         MessageKind.location =>
           (m.text ?? '').isEmpty ? theirLocation : m.text!,
         MessageKind.sos => sosLine,
-        _ => quick(m.text ?? ''),
+        _ => mediaWord(m) ?? quick(m.text ?? ''),
       };
   String get openSettings => _('افتح الإعدادات', 'Open settings');
   String get callBack => _('اتصل', 'Call');
@@ -806,6 +1042,14 @@ class S {
           ),
         ),
         (
+          IconKey.way,
+          _('بالطريق، ونتقابل، وطريق اليوم', 'On my way, meeting up, and the day route'),
+          _(
+            '«أنا بالطريق» توري العائلة وين رايح وكم باقي لك، ويوصلهم خبر إذا وصلت. و«نتقابل» تحدد مكان ووقت، وكل واحد يقول جاي أو ما يقدر. $etaNote\n\n«طريق اليوم» مقفول لين يشغّله كل واحد لنفسه من صفحته، وينحذف بعد 7 أيام. وتنبيه التأخير تلقاه في «الأماكن».',
+            '“On my way” shows your family where you are going and about how long is left, and tells them when you arrive. “Meet up” sets a place and a time, and everyone says whether they are coming. $etaNote\n\n“Day route” is off until each person turns it on for themselves, on their own page, and is erased after 7 days. Late alerts are under “Places”.',
+          ),
+        ),
+        (
           IconKey.gps,
           _('دقة المكان', 'How exact locations are'),
           _(
@@ -838,7 +1082,19 @@ class S {
 }
 
 /// Which icon a help topic shows.
-enum IconKey { ask, sos, comeBack, admin, battery, iphone, call, map, gps, bell }
+enum IconKey {
+  ask,
+  sos,
+  comeBack,
+  admin,
+  battery,
+  iphone,
+  call,
+  map,
+  way,
+  gps,
+  bell,
+}
 
 /// "14:05", the same in both languages.
 String clock(DateTime at) => '${at.hour.toString().padLeft(2, '0')}:'

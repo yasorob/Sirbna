@@ -12,6 +12,7 @@ import '../widgets/open_link.dart';
 import '../widgets/round_action.dart';
 import '../widgets/run_or_explain.dart';
 import 'place_editor.dart';
+import 'plan_sheets.dart';
 import 'search_screen.dart';
 
 /// What lies at the bottom of the map, or next to it on a wide screen.
@@ -127,6 +128,21 @@ class SpotCard extends StatelessWidget {
                   label: s.directions,
                   onTap: () => openLink(context, directionsLink(spot.position)),
                 ),
+                RoundAction(
+                  icon: Icons.navigation_rounded,
+                  label: s.onMyWay,
+                  onTap: () => goThere(context, spot: spot),
+                ),
+                RoundAction(
+                  icon: Icons.flag_rounded,
+                  label: s.meetHere,
+                  onTap: () => planMeetup(context, spot: spot),
+                ),
+              ],
+            ),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
                 RoundAction(
                   icon: Icons.forum_rounded,
                   label: s.sendToFamily,

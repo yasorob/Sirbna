@@ -15,7 +15,10 @@ import '../widgets/member_pin.dart';
 import '../widgets/open_link.dart';
 import '../widgets/round_action.dart';
 import '../widgets/run_or_explain.dart';
+import 'checks_screen.dart';
+import 'plan_sheets.dart';
 import 'profile_screen.dart';
+import 'route_screen.dart';
 import 'shell_screen.dart';
 
 /// Where someone is, in a few words.
@@ -23,6 +26,9 @@ String whereabouts(S s, FamilyStore store, Member member) {
   if (member.isPausedAt(store.now)) return s.sharingPaused;
   final updatedAt = member.updatedAt;
   if (updatedAt == null) return s.noLocationYet;
+  if (store.plans.tripOf(member.id) case final trip?) {
+    return tripLine(s, store, member, trip);
+  }
   final distance = member.isMe ? null : store.distanceTo(member);
   final where = store.placeOf(member)?.name ??
       (distance == null ? null : s.distance(distance));
@@ -245,6 +251,38 @@ class _MemberSheet extends StatelessWidget {
             ],
             if (position != null)
               _Address(key: ValueKey(member.id), position: position),
+            if (member.isMe && store.plans.tripOf(member.id) != null)
+              ListTile(
+                leading: const Icon(Icons.wrong_location_rounded),
+                title: Text(s.endTrip),
+                subtitle: Text(s.etaNote),
+                onTap: () async {
+                  final navigator = Navigator.of(context);
+                  final ended =
+                      await runOrExplain(context, store.repository.stopTrip);
+                  if (ended) navigator.pop();
+                },
+              ),
+            for (final (icon, title, page) in [
+              (
+                Icons.route_rounded,
+                s.dayRoute,
+                RouteScreen(memberId: member.id) as Widget,
+              ),
+              if (!member.isMe)
+                (
+                  Icons.alarm_rounded,
+                  s.checks,
+                  ChecksScreen(memberId: member.id) as Widget,
+                ),
+            ])
+              ListTile(
+                leading: Icon(icon),
+                title: Text(title),
+                onTap: () => Navigator.of(context).pushReplacement(
+                  MaterialPageRoute<void>(builder: (_) => page),
+                ),
+              ),
             if (member.isMe)
               ListTile(
                 leading: const Icon(Icons.photo_camera_rounded),

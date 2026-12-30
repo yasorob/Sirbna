@@ -12,6 +12,8 @@ import '../widgets/base_map.dart';
 import '../widgets/brand_header.dart';
 import '../widgets/layout.dart';
 import '../widgets/run_or_explain.dart';
+import '../widgets/option_row.dart';
+import 'checks_screen.dart';
 import 'place_editor.dart';
 
 class PlacesScreen extends StatelessWidget {
@@ -116,6 +118,16 @@ class PlacesScreen extends StatelessWidget {
                           ],
                         ),
                       ),
+                    ),
+                  ),
+                ),
+              if (store.places.isNotEmpty && store.members.length > 1)
+                OptionRow(
+                  icon: Icons.alarm_rounded,
+                  title: s.checks,
+                  onTap: () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => const ChecksScreen(),
                     ),
                   ),
                 ),

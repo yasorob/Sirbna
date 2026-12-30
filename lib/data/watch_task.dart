@@ -12,6 +12,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../l10n/strings.dart';
 import 'alert_player.dart';
 import 'fix_filter.dart';
+import 'location_service.dart';
 import 'notifications.dart';
 import 'supabase_config.dart';
 import 'watch_news.dart';
@@ -37,6 +38,7 @@ class WatchTask extends TaskHandler {
   Map<String, dynamic>? _config;
   StreamSubscription<Position>? _gps;
   LatLng? _position;
+  int? _speed;
   DateTime? _heardApp;
   DateTime? _syncedAt;
   bool _front = false;
@@ -154,6 +156,7 @@ class WatchTask extends TaskHandler {
         final at = LatLng(p.latitude, p.longitude);
         if (!filter.accepts(at, p.accuracy, p.timestamp)) return;
         _position = at;
+        _speed = kilometersPerHour(p);
         unawaited(_sync());
       },
       onError: (Object _) => _gps = null,
@@ -185,12 +188,15 @@ class WatchTask extends TaskHandler {
       do {
         _syncAgain = false;
         final position = _appIsHere || _isPaused ? null : _position;
+        final speed = _speed;
+        _speed = null;
         final answer = await client.rpc<dynamic>('device_sync', params: {
           'device_key': key,
           if (position != null) ...{
             'new_lat': position.latitude,
             'new_lng': position.longitude,
             'new_battery': await _battery(),
+            if (speed != null) 'new_speed': speed,
           },
         }).timeout(const Duration(seconds: 15));
         if (answer == null) {

@@ -11,6 +11,7 @@ import '../data/family_store.dart';
 import '../data/models.dart';
 import '../data/place_search.dart';
 import '../data/update_check.dart';
+import '../data/watch_news.dart' show isWarning;
 import '../l10n/strings.dart';
 import '../widgets/layout.dart';
 import '../widgets/run_or_explain.dart';
@@ -112,6 +113,7 @@ class ShellScreenState extends State<ShellScreen>
     final inFront = state == AppLifecycleState.resumed;
     _alerts.inFront = inFront;
     _watch.inFront = inFront;
+    _store.inFront = inFront;
     _store.chatOpen = inFront && _tab == _chatTab;
     if (!inFront) return;
     unawaited(_alerts.clear(AlertKind.chat));
@@ -250,7 +252,8 @@ class ShellScreenState extends State<ShellScreen>
     final ask = message.kind == MessageKind.ask;
     final reading = _alerts.inFront && _tab == _chatTab;
     // A question waits for an answer, so it always comes through.
-    if ((_settings.chatAlerts && !reading) || ask) {
+    final mustSee = ask || isWarning(message);
+    if ((_settings.chatAlerts && !reading) || mustSee) {
       unawaited(
         _alerts.show(
           AlertKind.chat,
@@ -261,7 +264,9 @@ class ShellScreenState extends State<ShellScreen>
     }
     if (ask) {
       unawaited(_reply(message));
-    } else if (!reading && _alerts.inFront && _settings.chatAlerts) {
+    } else if (!reading &&
+        _alerts.inFront &&
+        (_settings.chatAlerts || mustSee)) {
       _show(
         system ? text : '${message.memberName}: $text',
         action: SnackBarAction(

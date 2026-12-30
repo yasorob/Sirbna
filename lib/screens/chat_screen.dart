@@ -1,7 +1,9 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
+import 'package:image_picker/image_picker.dart' show ImageSource;
 
 import '../app.dart';
 import '../brand/flight.dart';
@@ -14,6 +16,7 @@ import '../theme.dart';
 import '../widgets/brand_header.dart';
 import '../widgets/member_pin.dart';
 import '../widgets/run_or_explain.dart';
+import 'chat_media.dart';
 import 'member_sheet.dart';
 
 /// The family's own chat.
@@ -35,6 +38,7 @@ class _ChatScreenState extends State<ChatScreen> {
   final _focus = FocusNode();
   FamilyMessage? _replyTo;
   bool _loadingOlder = false;
+  bool _recording = false;
 
   @override
   void dispose() {
@@ -60,6 +64,61 @@ class _ChatScreenState extends State<ChatScreen> {
       return;
     }
     unawaited(store.sendMessage('', position: position));
+  }
+
+  /// A photo, or where I am.
+  Future<void> _attach(FamilyStore store) async {
+    final s = S.of(context);
+    final picked = await showModalBottomSheet<Object>(
+      context: context,
+      isScrollControlled: true,
+      builder: (context) => SafeArea(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(12, 16, 12, 10),
+          child: Column(
+            children: [
+              for (final (value, icon, label) in [
+                // A phone's browser offers its camera by itself.
+                if (!kIsWeb)
+                  (ImageSource.camera, Icons.photo_camera_rounded, s.takePhoto),
+                (ImageSource.gallery, Icons.photo_library_rounded, s.fromGallery),
+                ('here', Icons.add_location_alt_rounded, s.shareLocation),
+              ])
+                ListTile(
+                  leading: Icon(icon, color: context.palette.accent),
+                  title: Text(label),
+                  onTap: () => Navigator.pop(context, value as Object),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+    if (picked == null || !mounted) return;
+    if (picked is! ImageSource) {
+      _sendLocation(store);
+      return;
+    }
+    final photo = await pickChatPhoto(context, picked);
+    if (photo == null || !mounted) return;
+    unawaited(
+      store.sendMedia(MediaKind.photo, photo, replyTo: _replyTo?.id),
+    );
+    setState(() => _replyTo = null);
+  }
+
+  void _recorded(FamilyStore store, Uint8List? bytes, int seconds) {
+    setState(() => _recording = false);
+    if (bytes == null) return;
+    unawaited(
+      store.sendMedia(
+        MediaKind.voice,
+        bytes,
+        seconds: seconds,
+        replyTo: _replyTo?.id,
+      ),
+    );
+    setState(() => _replyTo = null);
   }
 
   Future<void> _older(FamilyStore store) async {
@@ -109,7 +168,7 @@ class _ChatScreenState extends State<ChatScreen> {
               const SizedBox(height: 10),
               for (final (key, icon, label) in [
                 ('reply', Icons.reply_rounded, s.answer),
-                if (message.kind == MessageKind.text)
+                if (message.kind == MessageKind.text && message.media == null)
                   ('copy', Icons.copy_rounded, s.copy),
                 if (canDelete)
                   ('delete', Icons.delete_outline_rounded, s.delete),
@@ -288,14 +347,19 @@ class _ChatScreenState extends State<ChatScreen> {
                 ),
               ),
             const SizedBox(height: 4),
+            if (_recording)
+              RecordBar(
+                onDone: (bytes, seconds) => _recorded(store, bytes, seconds),
+              )
+            else
             Row(
               crossAxisAlignment: CrossAxisAlignment.end,
               children: [
                 IconButton(
-                  tooltip: s.shareLocation,
+                  tooltip: s.attach,
                   color: palette.accent,
-                  icon: const Icon(Icons.add_location_alt_rounded),
-                  onPressed: () => _sendLocation(store),
+                  icon: const Icon(Icons.add_circle_outline_rounded),
+                  onPressed: () => _attach(store),
                 ),
                 Expanded(
                   child: TextField(
@@ -314,13 +378,24 @@ class _ChatScreenState extends State<ChatScreen> {
                   ),
                 ),
                 const SizedBox(width: 6),
-                IconButton.filled(
-                  tooltip: s.send,
-                  style: IconButton.styleFrom(
-                    minimumSize: const Size.square(48),
-                  ),
-                  icon: const Icon(Icons.send_rounded),
-                  onPressed: () => _send(store, _text.text),
+                // Nothing written yet: the button records instead.
+                ValueListenableBuilder(
+                  valueListenable: _text,
+                  builder: (context, value, _) {
+                    final empty = value.text.trim().isEmpty;
+                    return IconButton.filled(
+                      tooltip: empty ? s.recordVoice : s.send,
+                      style: IconButton.styleFrom(
+                        minimumSize: const Size.square(48),
+                      ),
+                      icon: Icon(
+                        empty ? Icons.mic_rounded : Icons.send_rounded,
+                      ),
+                      onPressed: () => empty
+                          ? setState(() => _recording = true)
+                          : _send(store, _text.text),
+                    );
+                  },
                 ),
               ],
             ),
@@ -338,7 +413,7 @@ String _preview(S s, FamilyMessage m) {
       (m.text ?? '').isEmpty ? s.theirLocation : m.text!,
     MessageKind.ask => s.askedLine,
     MessageKind.sos => s.sosLine,
-    _ => s.quick(m.text ?? ''),
+    _ => s.mediaWord(m) ?? s.quick(m.text ?? ''),
   };
 }
 
@@ -588,6 +663,18 @@ class _Bubble extends StatelessWidget {
         style: style?.copyWith(fontStyle: FontStyle.italic),
       );
     }
+    switch (message.media) {
+      case MediaKind.photo:
+        return PhotoContent(store: store, id: message.id, ink: ink);
+      case MediaKind.voice:
+        return VoiceContent(
+          store: store,
+          id: message.id,
+          seconds: message.seconds ?? 0,
+          ink: ink,
+        );
+      case null:
+    }
     final (icon, label) = switch (message.kind) {
       MessageKind.location => (
           Icons.place_rounded,
@@ -645,8 +732,13 @@ class _Outgoing extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
+              if (message.media == MediaKind.photo && message.bytes != null)
+                PhotoThumb(bytes: message.bytes!)
+              else
               Text(
-                message.position == null
+                message.media == MediaKind.voice
+                    ? s.voiceNote
+                    : message.position == null
                     ? s.quick(message.text)
                     : s.theirLocation,
                 style: text.bodyLarge?.copyWith(color: Colors.white),

@@ -21,6 +21,10 @@ abstract class LocationService {
 
   Stream<LatLng> watch();
 
+  /// How fast the last reading was, in km/h. Only once for each reading, so
+  /// that a phone lying still isn't said to be driving.
+  int? takeSpeed();
+
   /// Null when the phone doesn't say.
   Future<int?> batteryLevel();
 }
@@ -35,6 +39,14 @@ class DeviceLocationService implements LocationService {
   /// Allowed also while the app is not in use.
   bool _always = false;
   final _battery = Battery();
+  int? _speed;
+
+  @override
+  int? takeSpeed() {
+    final speed = _speed;
+    _speed = null;
+    return speed;
+  }
 
   @override
   Future<LocationAccess> requestAccess() async {
@@ -114,7 +126,10 @@ class DeviceLocationService implements LocationService {
             p.timestamp,
           ),
         )
-        .map((p) => LatLng(p.latitude, p.longitude));
+        .map((p) {
+      _speed = kilometersPerHour(p);
+      return LatLng(p.latitude, p.longitude);
+    });
   }
 
   @override
@@ -126,4 +141,10 @@ class DeviceLocationService implements LocationService {
       return null;
     }
   }
+}
+
+/// Null when the phone doesn't know, or when the reading is too rough to say.
+int? kilometersPerHour(Position p) {
+  if (!p.speed.isFinite || p.speed < 0 || p.accuracy > 60) return null;
+  return (p.speed * 3.6).round();
 }

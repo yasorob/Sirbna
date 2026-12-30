@@ -4,6 +4,7 @@ import 'package:latlong2/latlong.dart';
 
 import 'background_watch.dart';
 import 'models.dart';
+import 'plans.dart';
 
 enum FamilyError {
   offline,
@@ -15,6 +16,14 @@ enum FamilyError {
   lastAdmin,
   busy,
   callOver,
+  paused,
+  alreadyThere,
+  meetupOver,
+  badTime,
+  tooMany,
+  notYours,
+  notShared,
+  tooBig,
   other,
 }
 
@@ -101,7 +110,8 @@ abstract class FamilyRepository {
 
   Future<void> stop();
 
-  Future<void> updateMyLocation(LatLng position, {int? battery});
+  /// [speed] is in km/h.
+  Future<void> updateMyLocation(LatLng position, {int? battery, int? speed});
 
   Future<void> setPausedUntil(DateTime? until);
 
@@ -111,6 +121,17 @@ abstract class FamilyRepository {
 
   /// Returns the new message's id.
   Future<int> sendMessage(String text, {int? replyTo, LatLng? position});
+
+  /// Returns the new message's id. [seconds] is for a voice note.
+  Future<int> sendMedia(
+    MediaKind kind,
+    Uint8List bytes, {
+    int? seconds,
+    int? replyTo,
+  });
+
+  /// Null when it is no longer kept.
+  Future<Uint8List?> media(int messageId);
 
   Future<void> deleteMessage(int id);
 
@@ -142,6 +163,38 @@ abstract class FamilyRepository {
 
   /// The servers that help two phones find each other.
   Future<List<Map<String, dynamic>>> iceServers();
+
+  // Plans ---------------------------------------------------------------------
+
+  /// Who is on the way, where the family meets, and what is watched for.
+  Stream<Plans> watchPlans();
+
+  Future<void> startTrip(String name, LatLng to, {double radius = 120});
+
+  Future<void> stopTrip();
+
+  /// Replaces the meeting point there was. [at] is null for right away.
+  Future<void> setMeetup(String name, LatLng position, DateTime? at);
+
+  Future<void> answerMeetup(bool coming);
+
+  Future<void> endMeetup();
+
+  Future<void> saveCheck(ArrivalCheck check);
+
+  Future<void> deleteCheck(String id);
+
+  /// This person's own choice. Turning it off erases what there was.
+  Future<void> setRouteSharing(bool on);
+
+  Future<DayRoute> routeOf(String memberId, DateTime from, DateTime to);
+
+  /// For the whole family, in km/h. Null for no speed alerts.
+  Future<void> setSpeedLimit(int? limit);
+
+  /// Whether someone is looking. Behind other apps, the family's moves aren't
+  /// read again each time, which would use up the free server's data.
+  set awake(bool awake);
 
   Future<void> dispose();
 }

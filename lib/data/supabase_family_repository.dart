@@ -1,13 +1,16 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:typed_data';
 
+import 'package:flutter/foundation.dart';
+import 'package:flutter_timezone/flutter_timezone.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'background_watch.dart';
 import 'family_repository.dart';
+import 'media_cache.dart';
 import 'models.dart';
+import 'plans.dart';
 
 /// Keeps the family on Supabase. See supabase/migrations for the server side.
 ///
@@ -28,6 +31,12 @@ class SupabaseFamilyRepository implements FamilyRepository {
   final _calls = StreamController<List<CallInfo>>.broadcast();
   final _family = StreamController<void>.broadcast();
   final _sos = StreamController<List<FamilyMessage>>.broadcast();
+
+  final _plans = StreamController<Plans>.broadcast();
+  bool _awake = true;
+
+  /// What the chat has shown lately, so that scrolling back is instant.
+  final _media = <int, Uint8List>{};
 
   final _loading = <String>{};
   final _changedAgain = <String>{};
@@ -53,6 +62,7 @@ class SupabaseFamilyRepository implements FamilyRepository {
           name: row['name'] as String,
           inviteCode: row['invite_code'] as String,
           inviteExpiresAt: _time(row['invite_expires_at'])!,
+          speedLimit: row['speed_limit'] as int?,
         );
       });
 
@@ -185,7 +195,19 @@ class SupabaseFamilyRepository implements FamilyRepository {
           event: PostgresChangeEvent.all,
           schema: 'public',
           table: table,
-          callback: (_) => _reloadQuietly(table, load),
+          callback: (_) {
+            if (_awake || !_canWait.contains(table)) {
+              _reloadQuietly(table, load);
+            }
+          },
+        );
+      }
+      for (final table in _planTables.skip(1)) {
+        channel.onPostgresChanges(
+          event: PostgresChangeEvent.all,
+          schema: 'public',
+          table: table,
+          callback: (_) => _reloadQuietly('trips', _loadPlans),
         );
       }
       _channel = channel;
@@ -209,7 +231,18 @@ class SupabaseFamilyRepository implements FamilyRepository {
         ('reactions', _loadReactions),
         ('calls', _loadCalls),
         ('families', _loadFamily),
+        ('trips', _loadPlans),
       ];
+
+  /// Other tables that make up the plans, which are read as one.
+  static const _planTables = ['trips', 'meetups', 'meet_answers', 'checks'];
+
+  /// Nobody sees these move while the app is behind another one, and coming
+  /// back reads everything again.
+  static const _canWait = {'members', 'places', 'reactions'};
+
+  @override
+  set awake(bool awake) => _awake = awake;
 
   @override
   Future<void> refresh() => Future.wait([
@@ -223,6 +256,7 @@ class SupabaseFamilyRepository implements FamilyRepository {
     _familyId = null;
     _chatLines = _chatPage;
     _photos.clear();
+    _media.clear();
     if (channel != null) await _client.removeChannel(channel);
   }
 
@@ -297,6 +331,7 @@ class SupabaseFamilyRepository implements FamilyRepository {
           photo: row['photo_at'] == null ? null : _photos[row['id']]?.$2,
           phone: row['phone'] as String?,
           lastRead: row['last_read'] as int,
+          sharesRoute: row['share_route'] as bool? ?? false,
         ),
     ]);
   }
@@ -387,6 +422,8 @@ class SupabaseFamilyRepository implements FamilyRepository {
         replyTo: row['reply_to'] as int?,
         isDeleted: row['deleted_at'] != null,
         isOver: row['resolved_at'] != null,
+        media: MediaKind.values.asNameMap()[row['media']],
+        seconds: row['seconds'] as int?,
       );
 
   Future<void> _loadReactions() async {
@@ -426,6 +463,12 @@ class SupabaseFamilyRepository implements FamilyRepository {
     ]);
   }
 
+  Future<void> _loadPlans() async {
+    final plans = await _client.rpc<dynamic>('plans');
+    if (plans == null || _plans.isClosed) return;
+    _plans.add(Plans.of(plans as Map<String, dynamic>));
+  }
+
   Future<void> _loadFamily() async {
     if (!_family.isClosed) _family.add(null);
   }
@@ -433,11 +476,16 @@ class SupabaseFamilyRepository implements FamilyRepository {
   // Actions -------------------------------------------------------------------
 
   @override
-  Future<void> updateMyLocation(LatLng position, {int? battery}) =>
+  Future<void> updateMyLocation(
+    LatLng position, {
+    int? battery,
+    int? speed,
+  }) =>
       _call('update_location', {
         'new_lat': position.latitude,
         'new_lng': position.longitude,
         'new_battery': battery,
+        if (speed != null) 'new_speed': speed,
       });
 
   @override
@@ -465,6 +513,139 @@ class SupabaseFamilyRepository implements FamilyRepository {
     _reloadQuietly('messages', _loadMessages);
     return id;
   }
+
+  @override
+  Future<int> sendMedia(
+    MediaKind kind,
+    Uint8List bytes, {
+    int? seconds,
+    int? replyTo,
+  }) async {
+    final id = await _get<int>(
+      'send_media',
+      {
+        'kind': kind.name,
+        'data': base64Encode(bytes),
+        'seconds': seconds,
+        'reply_to': replyTo,
+      },
+      // A photo takes a while on a weak connection.
+      const Duration(seconds: 60),
+    );
+    _remember(id, bytes);
+    unawaited(keep('$id', bytes));
+    _reloadQuietly('messages', _loadMessages);
+    return id;
+  }
+
+  @override
+  Future<Uint8List?> media(int messageId) async {
+    final known = _media[messageId] ?? await readKept('$messageId');
+    if (known != null) {
+      _remember(messageId, known);
+      return known;
+    }
+    final data = await _get<String?>(
+      'get_media',
+      {'message': messageId},
+      const Duration(seconds: 60),
+    );
+    if (data == null) return null;
+    final bytes = base64Decode(data);
+    _remember(messageId, bytes);
+    unawaited(keep('$messageId', bytes));
+    return bytes;
+  }
+
+  void _remember(int id, Uint8List bytes) {
+    _media.remove(id);
+    _media[id] = bytes;
+    if (_media.length > 40) _media.remove(_media.keys.first);
+  }
+
+  // Plans ---------------------------------------------------------------------
+
+  @override
+  Stream<Plans> watchPlans() => _plans.stream;
+
+  Future<void> _plan(String function, [Map<String, Object?>? params]) async {
+    await _call(function, params);
+    await _reload('trips', _loadPlans);
+  }
+
+  @override
+  Future<void> startTrip(String name, LatLng to, {double radius = 120}) =>
+      _plan('start_trip', {
+        'to_name': name,
+        'to_lat': to.latitude,
+        'to_lng': to.longitude,
+        'to_radius': radius.round(),
+      });
+
+  @override
+  Future<void> stopTrip() => _plan('stop_trip');
+
+  @override
+  Future<void> setMeetup(String name, LatLng position, DateTime? at) =>
+      _plan('set_meetup', {
+        'to_name': name,
+        'to_lat': position.latitude,
+        'to_lng': position.longitude,
+        'meet_time': at?.toUtc().toIso8601String(),
+      });
+
+  @override
+  Future<void> answerMeetup(bool coming) =>
+      _plan('answer_meetup', {'coming': coming});
+
+  @override
+  Future<void> endMeetup() => _plan('end_meetup');
+
+  @override
+  Future<void> saveCheck(ArrivalCheck check) async => _plan('save_check', {
+        'member': check.memberId,
+        'place': check.placeId,
+        'due_time': check.time,
+        'on_days': check.days.toList()..sort(),
+        'time_zone': await _zone(),
+        'check_id': check.id,
+      });
+
+  @override
+  Future<void> deleteCheck(String id) => _plan('delete_check', {'check_id': id});
+
+  static Future<String> _zone() async {
+    try {
+      return (await FlutterTimezone.getLocalTimezone()).identifier;
+    } on Object catch (e) {
+      debugPrint('No time zone name: $e');
+      // The sign is the other way around in these names.
+      final hours = DateTime.now().timeZoneOffset.inHours;
+      return 'Etc/GMT${hours > 0 ? '-' : '+'}${hours.abs()}';
+    }
+  }
+
+  @override
+  Future<void> setRouteSharing(bool on) async {
+    await _call('set_route_sharing', {'is_on': on});
+    await _reload('members', _loadMembers);
+  }
+
+  @override
+  Future<DayRoute> routeOf(String memberId, DateTime from, DateTime to) async =>
+      DayRoute(
+        DayRoute.read(
+          await _get<List<dynamic>>('route_of', {
+            'member': memberId,
+            'day_start': from.toUtc().toIso8601String(),
+            'day_end': to.toUtc().toIso8601String(),
+          }),
+        ),
+      );
+
+  @override
+  Future<void> setSpeedLimit(int? limit) =>
+      _call('set_speed_limit', {'km': limit});
 
   @override
   Future<void> deleteMessage(int id) async {
@@ -562,6 +743,7 @@ class SupabaseFamilyRepository implements FamilyRepository {
     await _calls.close();
     await _family.close();
     await _sos.close();
+    await _plans.close();
   }
 
   // Helpers -------------------------------------------------------------------
@@ -569,16 +751,23 @@ class SupabaseFamilyRepository implements FamilyRepository {
   Future<void> _call(String function, [Map<String, Object?>? params]) =>
       _get<dynamic>(function, params);
 
-  Future<T> _get<T>(String function, [Map<String, Object?>? params]) =>
-      _guard(() async {
+  Future<T> _get<T>(
+    String function, [
+    Map<String, Object?>? params,
+    Duration timeout = _timeout,
+  ]) =>
+      _guard(timeout: timeout, () async {
         final result = await _client.rpc<dynamic>(function, params: params);
         return result as T;
       });
 
   /// Turns every failure into a [FamilyException].
-  static Future<T> _guard<T>(Future<T> Function() run) async {
+  static Future<T> _guard<T>(
+    Future<T> Function() run, {
+    Duration timeout = _timeout,
+  }) async {
     try {
-      return await run().timeout(_timeout);
+      return await run().timeout(timeout);
     } on FamilyException {
       rethrow;
     } on PostgrestException catch (e) {
@@ -592,6 +781,14 @@ class SupabaseFamilyRepository implements FamilyRepository {
           'last_admin' => FamilyError.lastAdmin,
           'busy' => FamilyError.busy,
           'call_over' => FamilyError.callOver,
+          'paused' => FamilyError.paused,
+          'already_there' => FamilyError.alreadyThere,
+          'meetup_over' => FamilyError.meetupOver,
+          'bad_time' => FamilyError.badTime,
+          'too_many' => FamilyError.tooMany,
+          'not_yours' => FamilyError.notYours,
+          'not_shared' => FamilyError.notShared,
+          'too_big' => FamilyError.tooBig,
           _ => FamilyError.other,
         },
       );

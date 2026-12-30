@@ -109,7 +109,31 @@ class FamilyScreen extends StatelessWidget {
                       title: s.stepDown,
                       onTap: () => _stepDown(context, store),
                     ),
-                  const SizedBox(height: 10),
+                  const SizedBox(height: 6),
+                  Text(s.speedAlerts, style: text.titleMedium),
+                  Text(s.speedAlertsNote, style: text.bodySmall),
+                  const SizedBox(height: 8),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 4,
+                    children: [
+                      for (final limit in const [null, 80, 100, 120, 140])
+                        ChoiceChip(
+                          label: Text(
+                            limit == null ? s.noSpeedAlert : s.kmh(limit),
+                          ),
+                          selected: store.family?.speedLimit == limit,
+                          showCheckmark: false,
+                          onSelected: iAmAdmin
+                              ? (_) => runOrExplain(context, () async {
+                                    await store.repository.setSpeedLimit(limit);
+                                    await store.refreshFamily();
+                                  })
+                              : null,
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: 18),
                   Container(
                     padding: const EdgeInsets.all(18),
                     decoration: BoxDecoration(

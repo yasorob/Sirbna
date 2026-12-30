@@ -2,7 +2,8 @@ name: Build app
 
 on:
   push:
-    branches: [main, app-foundation]
+    # What is pushed to next is built and tested, but not published.
+    branches: [main, app-foundation, next]
     paths-ignore: ['tool/device_test.py', '.github/workflows/device.yml', 'supabase/migrations/**', '**.md']
   pull_request:
   workflow_dispatch:
@@ -78,7 +79,7 @@ jobs:
 
   publish:
     needs: [build, database]
-    if: github.event_name != 'pull_request'
+    if: github.event_name != 'pull_request' && github.ref != 'refs/heads/next'
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -121,3 +122,28 @@ jobs:
           git -c user.name="github-actions[bot]" -c user.email="github-actions[bot]@users.noreply.github.com" \
             commit -q -m "Web preview of $GITHUB_SHA"
           git push -q --force "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" gh-pages
+
+  # The web build and the pictures of a trial, to look at before publishing.
+  trial:
+    needs: build
+    if: github.ref == 'refs/heads/next' && !cancelled()
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: '{sirbna,screens}'
+          path: in
+      - run: |
+          mkdir out
+          [ -d in/sirbna/web ] && cp -r in/sirbna/web out/web
+          [ -d in/screens ] && cp -r in/screens out/screens
+          cd out
+          git init -q -b trial
+          git add -A
+          git -c user.name="github-actions[bot]" -c user.email="github-actions[bot]@users.noreply.github.com" \
+            commit -q -m "Trial of $GITHUB_SHA"
+          git push -q --force "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" trial

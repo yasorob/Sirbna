@@ -597,3 +597,167 @@ test('a device key does one thing, and ends with its phone', async () => {
   await as('mom', 'select forget_my_device()');
   assert.equal(await sync('mom'), null);
 });
+
+// Trips, meeting points, checks, routes and media -----------------------------
+
+const notes = async (who = 'mom') => (await as(who,
+  "select body, extra, member_name from messages where kind = 'system' and body not in ('joined') order by id",
+)).map((r) => [r.body, r.extra]);
+
+test('a trip is seen by the family, and ends on arrival', async () => {
+  await family();
+  await go('sara', AWAY);
+  await as('sara', "select start_trip('الكوفي', $1, $2)", [24.80, 46.67]);
+  assert.equal((await as('mom', 'select name from trips'))[0].name, 'الكوفي');
+  assert.deepEqual(await as('stranger', 'select * from trips'), []);
+  await go('sara', [24.795, 46.665]);
+  assert.equal((await as('mom', 'select * from trips')).length, 1);
+  await go('sara', [24.80, 46.67]);
+  assert.equal((await as('mom', 'select * from trips')).length, 0);
+  assert.deepEqual(await notes(), [['going', 'الكوفي'], ['got_there', 'الكوفي']]);
+  await assert.rejects(as('sara', "select start_trip('x', 24.80, 46.67)"), /already_there/);
+});
+
+test('arriving at a saved place is told once', async () => {
+  await family();
+  await go('sara', AWAY);
+  await as('sara', "select start_trip('البيت', $1, $2, 150)", HOME);
+  await go('sara', HOME);
+  assert.deepEqual(await notes(), [['going', 'البيت']]);
+  assert.equal((await as('mom', "select * from events where type = 'arrived'")).length, 1);
+});
+
+test('a trip needs a shared location, and can be stopped', async () => {
+  await family();
+  await go('sara', AWAY);
+  await as('sara', "select start_trip('x', 24.9, 46.9)");
+  await as('sara', 'select stop_trip()');
+  assert.equal((await as('mom', 'select * from trips')).length, 0);
+  await as('sara', "select pause_sharing(now() + interval '1 hour')");
+  await assert.rejects(as('sara', "select start_trip('x', 24.9, 46.9)"), /paused/);
+});
+
+test('a meeting point: who is coming, and who may end it', async () => {
+  await family();
+  await as('sara', "select set_meetup('الحديقة', 24.8, 46.7, now() + interval '2 hours')");
+  await as('mom', 'select answer_meetup(false)');
+  assert.deepEqual((await as('mom', 'select coming from meet_answers order by coming')).map((r) => r.coming), [false, true]);
+  assert.match((await notes())[0][1], /^الحديقة\|\d+$/);
+  assert.deepEqual(await as('stranger', 'select * from meetups'), []);
+  await assert.rejects(as('stranger', 'select answer_meetup(true)'), /not_in_family/);
+  await assert.rejects(as('mom', "select set_meetup('x', 1, 1, now() - interval '1 day')"), /bad_time/);
+  const plans = (await as('mom', 'select plans() as p'))[0].p;
+  assert.equal(plans.meetup.name, 'الحديقة');
+  assert.equal(Object.keys(plans.answers).length, 2);
+  assert.equal((await as('stranger', 'select plans() as p'))[0]?.p ?? null, null);
+  await as('mom', 'select end_meetup()'); // an admin
+  assert.equal((await as('sara', 'select * from meetups')).length, 0);
+  assert.equal((await as('sara', 'select * from meet_answers')).length, 0);
+  await as('mom', "select set_meetup('البيت', 1, 1)");
+  await assert.rejects(as('sara', 'select end_meetup()'), /not_yours/);
+  await as('mom', 'select end_meetup()');
+  await assert.rejects(as('sara', 'select answer_meetup(true)'), /meetup_over/);
+});
+
+test('says who has not arrived, once, and only on its days', async () => {
+  await family();
+  const sara = await idOf('mom', 'سارة');
+  const [{ id: place }] = await as('mom', 'select id from places');
+  await go('sara', AWAY);
+  await as('mom', "select save_check($1, $2, '07:30', '{1,2,3,4,5,6,7}', 'Asia/Riyadh')", [sara, place]);
+  // 07:30 in Riyadh is 04:30 UTC. Today, so that the location counts as fresh.
+  const now = new Date();
+  const local = new Date(now.getTime() + 3 * 3600e3).toISOString();
+  const due = local.slice(11, 16);
+  await db.query('update checks set due = $1, last_day = null', [due]);
+  await db.exec('select private.run_checks(); select private.run_checks();');
+  assert.deepEqual(await notes(), [['late', `البيت|${due}`]]);
+  await go('sara', HOME);
+  await db.exec('update checks set last_day = null; select private.run_checks()');
+  assert.equal((await notes()).length, 1);
+  // Not today's day.
+  const today = new Date(local).getUTCDay() || 7;
+  await go('sara', AWAY);
+  await db.exec('delete from events');
+  await db.query('update checks set last_day = null, days = $1', [[(today % 7) + 1]]);
+  await db.exec('select private.run_checks()');
+  assert.equal((await notes()).length, 1);
+  // A phone that has gone quiet is not said to be somewhere else.
+  await db.query("update checks set days = $1", [[today]]);
+  await db.exec("update members set located_at = now() - interval '2 hours'; select private.run_checks()");
+  assert.equal((await notes())[1][0], 'late_unknown');
+  await assert.rejects(as('mom', "select save_check($1, $2, '07:30', '{1}', 'Nowhere/Land')", [sara, place]), /bad_time/);
+  await assert.rejects(as('stranger', "select save_check($1, $2, '07:30', '{1}', 'Asia/Riyadh')", [sara, place]), /not_in_family/);
+  const [{ id }] = await as('sara', 'select id from checks');
+  await as('mom', 'select delete_check($1)', [id]);
+  assert.equal((await as('mom', 'select * from checks')).length, 0);
+});
+
+test('a route is kept only for who turned it on, and goes with it', async () => {
+  await family();
+  const sara = await idOf('mom', 'سارة');
+  const day = [new Date(Date.now() - 3600e3), new Date(Date.now() + 3600e3)];
+  const route = async (who) => (await as(who, 'select route_of($1, $2, $3) as r', [sara, ...day]))[0].r;
+  await go('sara', HOME);
+  await assert.rejects(route('mom'), /not_shared/);
+  await as('sara', 'select set_route_sharing(true)');
+  assert.deepEqual(await route('mom'), []);
+  const drive = (at, speed) => as('sara', 'select update_location($1, $2, 50, $3)', [...at, speed]);
+  await drive(HOME, 0);
+  await drive(north(10), 0); // too close to count
+  await drive(north(900), 72);
+  const points = await route('mom');
+  assert.equal(points.length, 2);
+  assert.deepEqual(points[1].slice(2), [Number(north(900)[0].toFixed(5)), HOME[1], 72]);
+  await assert.rejects(route('stranger'), /not_in_family/);
+  await as('sara', 'select set_route_sharing(false)');
+  await as('sara', 'select set_route_sharing(true)');
+  assert.deepEqual(await route('mom'), []);
+});
+
+test('speeding is told after two readings, and not again right away', async () => {
+  await family();
+  await as('sara', 'select set_route_sharing(true)');
+  await assert.rejects(as('sara', 'select set_speed_limit(120)'), /admin_only/);
+  await as('mom', 'select set_speed_limit(120)');
+  const drive = (m, speed) => as('sara', 'select update_location($1, $2, 50, $3)', [...north(m), speed]);
+  await drive(0, 110);
+  await drive(500, 150);
+  assert.deepEqual(await notes(), []);
+  await drive(1000, 141);
+  await drive(1500, 150);
+  assert.deepEqual(await notes(), [['speed', '141']]);
+});
+
+test('photos and voice notes stay in the family, and go when deleted', async () => {
+  await family();
+  const [{ id }] = await as('sara', "select send_media('voice', 'QUJD', 7) as id");
+  const [row] = await as('mom', 'select kind, body, media, seconds from messages where id = $1', [id]);
+  assert.deepEqual(row, { kind: 'text', body: '🎤', media: 'voice', seconds: 7 });
+  const get = async (who) => (await as(who, 'select get_media($1) as d', [id]))[0].d;
+  assert.equal(await get('mom'), 'QUJD');
+  assert.equal(await get('stranger'), null);
+  await assert.rejects(as('mom', "select send_media('photo', repeat('A', 700001))"), /too_big/);
+  await as('sara', 'select delete_message($1)', [id]);
+  assert.equal(await get('mom'), null);
+  await assert.rejects(as('mom', 'select * from private.media'), /permission/);
+});
+
+test('what no longer counts is tidied away', async () => {
+  await family();
+  await as('sara', 'select set_route_sharing(true)');
+  await go('sara', HOME);
+  await as('sara', "select start_trip('x', 24.9, 46.9)");
+  await as('sara', "select set_meetup('x', 1, 1)");
+  await as('sara', "select send_media('photo', 'QUJD')");
+  await db.exec(`
+    update private.route_points set at = at - interval '8 days';
+    update trips set started_at = now() - interval '13 hours';
+    update meetups set expires_at = now() - interval '1 minute';
+    update private.media set created_at = now() - interval '31 days';
+    select private.tidy_plans();
+  `);
+  for (const t of ['private.route_points', 'trips', 'meetups', 'meet_answers', 'private.media']) {
+    assert.equal((await db.query(`select * from ${t}`)).rows.length, 0, t);
+  }
+});

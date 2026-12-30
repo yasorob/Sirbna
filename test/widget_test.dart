@@ -15,6 +15,9 @@ import 'package:sirbna/data/family_store.dart';
 import 'package:sirbna/data/location_service.dart';
 import 'package:sirbna/data/models.dart';
 import 'package:sirbna/data/place_search.dart';
+import 'package:sirbna/data/plans.dart';
+import 'package:sirbna/data/voice.dart';
+import 'package:sirbna/screens/chat_media.dart';
 import 'package:sirbna/l10n/strings.dart';
 import 'package:sirbna/screens/search_screen.dart';
 import 'package:sirbna/screens/map_cards.dart';
@@ -804,6 +807,191 @@ void main() {
     await settle(tester);
     expect(photon.asked, hasLength(1));
     expect(find.textContaining('King Fahd Road'), findsOneWidget);
+    await close(tester);
+  });
+
+  Future<void> addPlace(WidgetTester tester) async {
+    repository.places.add([
+      const Place(id: 's', name: 'المدرسة', center: LatLng(24.73, 46.69)),
+    ]);
+    await settle(tester);
+  }
+
+  testWidgets('sets off to a saved place, and is followed there',
+      (tester) async {
+    await openMap(tester);
+    await addPlace(tester);
+    await tester.tap(find.text(s.onMyWay));
+    await settle(tester);
+    await tester.tap(find.widgetWithText(ListTile, 'المدرسة'));
+    await settle(tester);
+    expect(repository.trips.single.$1, 'المدرسة');
+    repository.plans.add(
+      Plans(
+        trips: [
+          Trip(
+            memberId: 'سارة',
+            name: 'المدرسة',
+            to: const LatLng(24.73, 46.69),
+            radius: 150,
+            startedAt: DateTime.now(),
+          ),
+        ],
+      ),
+    );
+    await settle(tester);
+    expect(find.textContaining(s.wayTo('المدرسة')), findsWidgets);
+    await close(tester);
+  });
+
+  testWidgets('calls the family to a spot, and answers', (tester) async {
+    await openMap(tester);
+    await tester.longPressAt(const Offset(200, 330));
+    await settle(tester);
+    await tester.tap(find.text(s.meetHere));
+    await settle(tester);
+    await tester.tap(find.text(s.tellFamily));
+    await settle(tester);
+    expect(repository.meetups.single.$1, 'Panda');
+    expect(repository.meetups.single.$3, isNull);
+    repository.plans.add(
+      const Plans(
+        meetup: Meetup(
+          name: 'Panda',
+          position: LatLng(24.712, 46.672),
+          at: null,
+          madeBy: 'سارة',
+          answers: {'سارة': true},
+        ),
+      ),
+    );
+    await settle(tester);
+    await tester.tap(find.textContaining(s.comingCount(1)));
+    await settle(tester);
+    expect(find.text(s.endMeet), findsNothing);
+    await tester.tap(find.text(s.cantCome));
+    await settle(tester);
+    expect(repository.coming, [false]);
+    await close(tester);
+  });
+
+  testWidgets('asks for an alert when someone is late', (tester) async {
+    await openMap(tester);
+    await addPlace(tester);
+    await tester.tap(find.text(s.places));
+    await settle(tester);
+    await tester.tap(find.text(s.checks));
+    await settle(tester);
+    await tester.tap(find.text(s.addCheck));
+    await settle(tester);
+    await tester.tap(find.text(s.weekday(5)));
+    await tester.pump();
+    await tester.ensureVisible(find.text(s.save));
+    await tester.tap(find.text(s.save));
+    await settle(tester);
+    final check = repository.checks.single;
+    expect((check.memberId, check.placeId, check.time), ('سارة', 's', '07:30'));
+    expect(check.days, {7, 1, 2, 3, 4, 5});
+    await close(tester);
+  });
+
+  testWidgets('the day route is off until I turn it on', (tester) async {
+    await openMap(tester);
+    await tester.tap(find.text(s.account));
+    await settle(tester);
+    await tester.ensureVisible(find.text(s.dayRoute));
+    await tester.tap(find.text(s.dayRoute));
+    await settle(tester);
+    expect(find.text(s.routeOffer), findsOneWidget);
+    await tester.tap(find.text(s.shareRoute));
+    await settle(tester);
+    expect(repository.routeSharing, [true]);
+    await close(tester);
+  });
+
+  testWidgets('someone else cannot turn my route on', (tester) async {
+    await openMap(tester);
+    await tester.tap(find.text('سارة').last);
+    await settle(tester);
+    await tester.ensureVisible(find.text(s.dayRoute));
+    await tester.tap(find.text(s.dayRoute));
+    await settle(tester);
+    expect(find.text(s.routeOffFor('سارة')), findsOneWidget);
+    expect(find.text(s.shareRoute), findsNothing);
+    await close(tester);
+  });
+
+  testWidgets('records and sends a voice note, or drops it', (tester) async {
+    final recorder = FakeRecorder();
+    VoiceRecorder.create = () => recorder;
+    await open(tester);
+    await addFamily(tester);
+    await tester.tap(find.text(s.chat));
+    await settle(tester);
+    await tester.tap(find.byTooltip(s.recordVoice));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pump(const Duration(seconds: 1));
+    await tester.tap(find.byTooltip(s.send));
+    await settle(tester);
+    final (kind, bytes, seconds) = repository.mediaSent.single;
+    expect((kind, bytes), (MediaKind.voice, 900));
+    expect(seconds, greaterThanOrEqualTo(2));
+    await tester.tap(find.byTooltip(s.recordVoice));
+    await settle(tester);
+    await tester.tap(find.byTooltip(s.cancel));
+    await settle(tester);
+    expect(recorder.cancelled, isTrue);
+    expect(repository.mediaSent, hasLength(1));
+    await close(tester);
+  });
+
+  testWidgets('says when the microphone is not allowed', (tester) async {
+    VoiceRecorder.create = () => FakeRecorder()..allowed = false;
+    await open(tester);
+    await addFamily(tester);
+    await tester.tap(find.text(s.chat));
+    await settle(tester);
+    await tester.tap(find.byTooltip(s.recordVoice));
+    await settle(tester);
+    expect(find.text(s.voiceNoMic), findsOneWidget);
+    expect(find.byTooltip(s.recordVoice), findsOneWidget);
+    await close(tester);
+  });
+
+  testWidgets('shows photos, voice notes, and what is no longer kept',
+      (tester) async {
+    await open(tester);
+    await addFamily(tester);
+    repository.kept[7] = drawnPhoto();
+    FamilyMessage media(int id, MediaKind kind) => FamilyMessage(
+          id: id,
+          kind: MessageKind.text,
+          memberId: 'سارة',
+          memberName: 'سارة',
+          at: DateTime.now(),
+          text: '📷',
+          media: kind,
+          seconds: 65,
+        );
+    repository.chat.add([
+      media(8, MediaKind.photo),
+      media(7, MediaKind.photo),
+    ]);
+    await tester.tap(find.text(s.chat));
+    await settle(tester);
+    expect(find.byType(PhotoThumb), findsOneWidget);
+    expect(find.text(s.mediaGone), findsOneWidget);
+    await tester.tap(find.byType(PhotoThumb));
+    await settle(tester);
+    expect(find.byType(InteractiveViewer), findsOneWidget);
+    await tester.tap(find.byTooltip(s.close));
+    await settle(tester);
+    repository.kept[9] = drawnPhoto();
+    repository.chat.add([media(9, MediaKind.voice)]);
+    await settle(tester);
+    expect(find.text('1:05'), findsOneWidget);
     await close(tester);
   });
 }
