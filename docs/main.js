@@ -40,7 +40,7 @@ function layout() {
   const gap = 14, T = '#7CC7C0', W = '#5FC3BB';
   add(hero.x, hero.b + gap, stops[0].x, stops[0].t - gap, T);
   // from stop to stop, in a lighter line where it meets the night
-  for (let i = 1; i < stops.length; i++) add(stops[i - 1].x, stops[i - 1].b + gap, stops[i].x, stops[i].t - gap, i === 2 || i === 3 ? W : T);
+  for (let i = 1; i < stops.length; i++) add(stops[i - 1].x, stops[i - 1].b + gap, stops[i].x, stops[i].t - gap, i === 3 || i === 4 ? W : T);
   add(g.x, g.t + 4, end.x, box(mark).t - 22, T);
   at = null; fly();
 }
@@ -80,8 +80,9 @@ function lights(n) { walk.forEach((w, i) => { const k = .5 - .5 * Math.cos((stil
 new IntersectionObserver(e => { const was = heroOn; heroOn = e[0].isIntersecting; if (heroOn && !was) requestAnimationFrame(lights); }).observe(emblem); lights(0);
 
 /* Ask the flock */
-const ask = $('#ask'), answer = () => ask.classList.add('asked');
-$('#askbtn').addEventListener('click', () => { ask.classList.remove('asked'); setTimeout(answer, still.matches ? 0 : 500); });
+const answers = $$('.ans').map(a => [a, a.textContent]), ask = $('#ask'); let replies = [];
+const answer = () => { replies.forEach(clearTimeout); replies = answers.map(([a], i) => setTimeout(() => { a.textContent = a.dataset.a; a.classList.add('in'); }, still.matches ? 0 : 500 + i * 900)); };
+$('#askbtn').addEventListener('click', () => { answers.forEach(([a, wait]) => { a.textContent = wait; a.classList.remove('in'); }); answer(); });
 seen($('.phone', ask), () => setTimeout(answer, 500));
 
 /* Dad drives home, then the arrival alert drops in */
@@ -93,6 +94,19 @@ seen(mapS, () => {
   if (still.matches) { drive(1); return done(); }
   const s = performance.now() + 400; requestAnimationFrame(function go(n) { const p = clamp((n - s) / 3400); drive(io(p)); p < 1 ? requestAnimationFrame(go) : done(); });
 });
+
+/* Coming to the meeting, or not */
+const way = $('#way'), come = $('#comebtn'), swap = (e, on) => { e.textContent = on ? e.dataset.b : e.dataset.a; };
+come.addEventListener('click', () => { const on = way.classList.toggle('coming'); [come, $('.cnt', way), $('.mine', way)].forEach(e => swap(e, on)); });
+
+/* The day: the list, or the way */
+const day = $('.s-day'), views = $$('[data-view]');
+const look = v => { day.classList.toggle('hist', v === 'hist'); day.classList.toggle('route', v === 'route'); views.forEach(b => b.setAttribute('aria-pressed', b.dataset.view === v)); };
+look('hist'); views.forEach(b => b.addEventListener('click', () => look(b.dataset.view)));
+
+/* The widget asks without opening the app */
+const wask = $('.wask'), wtext = $('b', wask); let wt = [];
+$('#widbtn').addEventListener('click', () => { wt.forEach(clearTimeout); wask.classList.add('tap'); wtext.textContent = wtext.dataset.b; wt = [setTimeout(() => wask.classList.remove('tap'), 180), setTimeout(() => { wtext.textContent = wtext.dataset.c; }, 1100), setTimeout(() => { wtext.textContent = wtext.dataset.a; }, 4200)]; });
 
 /* SOS: hold for three seconds */
 const sos = $('#help'), sb = $('[data-sos]'), ring = $('[data-ring]'), live = $('.sos-live');
