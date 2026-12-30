@@ -232,6 +232,11 @@ class _RouteMap extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final route = this.route;
+    // Navy would be lost on the night map.
+    final color = this.color == SirbnaColors.navy &&
+            Theme.of(context).brightness == Brightness.dark
+        ? SirbnaColors.tealLight
+        : this.color;
     final points = route?.points ?? const [];
     return Stack(
       children: [

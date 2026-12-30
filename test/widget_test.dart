@@ -286,6 +286,7 @@ void main() {
     await settle(tester);
     expect(find.text(s.chatEmpty), findsOneWidget);
     await tester.enterText(find.byType(TextField), 'السلام عليكم');
+    await tester.pump();
     await tester.tap(find.byIcon(Icons.send_rounded));
     await settle(tester);
     expect(repository.written, ['السلام عليكم']);
@@ -899,7 +900,17 @@ void main() {
     await openMap(tester);
     await tester.tap(find.text(s.account));
     await settle(tester);
-    await tester.ensureVisible(find.text(s.dayRoute));
+    await tester.scrollUntilVisible(
+      find.text(s.dayRoute),
+      200,
+      scrollable: find
+          .descendant(
+            of: find.byType(AccountScreen),
+            matching: find.byType(Scrollable),
+          )
+          .first,
+    );
+    await settle(tester);
     await tester.tap(find.text(s.dayRoute));
     await settle(tester);
     expect(find.text(s.routeOffer), findsOneWidget);

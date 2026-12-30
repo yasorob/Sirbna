@@ -240,7 +240,10 @@ class MapScreenState extends State<MapScreen> {
     _showAfterLayout(position, 17);
   }
 
-  void _showEveryone(FamilyStore store) => _fit(_spots(store));
+  void _showEveryone(FamilyStore store) => _fit([
+        ..._spots(store),
+        if (store.plans.meetup case final meetup?) meetup.position,
+      ]);
 
   /// The person and where they are going, both in view.
   void _showTrip(FamilyStore store, Trip trip) {
@@ -475,10 +478,16 @@ class MapScreenState extends State<MapScreen> {
                 padding: const EdgeInsets.symmetric(horizontal: 14),
                 child: kind != null && _movedOn && spot == null
                     ? _LookHere(onTap: () => _look(kind, stay: true))
-                    : ListenableBuilder(
-                        listenable: AppScope.watchOf(context),
-                        builder: (context, _) => _Status(store: store),
-                      ),
+                    // Little room: what is going on matters more than that
+                    // all is well.
+                    : _isTight(context) &&
+                            !PlanChips.isEmpty(store) &&
+                            _isFine(store)
+                        ? const SizedBox.shrink()
+                        : ListenableBuilder(
+                            listenable: AppScope.watchOf(context),
+                            builder: (context, _) => _Status(store: store),
+                          ),
               ),
             ],
           ),
@@ -554,6 +563,12 @@ class MapScreenState extends State<MapScreen> {
     );
   }
 }
+
+bool _isFine(FamilyStore store) =>
+    store.mySos == null &&
+    store.connected &&
+    store.locationAccess == LocationAccess.granted &&
+    !(store.me?.isPausedAt(store.now) ?? false);
 
 /// Too low, or with letters too large, for a column of buttons.
 bool _isTight(BuildContext context) =>

@@ -327,7 +327,11 @@ class S {
   String get notComing => _('ما يقدر', "Can't come");
   String get noAnswerYet => _('ما رد للحين', 'No answer yet');
   String get isThere => _('وصل', 'There');
-  String comingCount(int n) => _('$n جايين', '$n coming');
+  String comingCount(int n) => switch (n) {
+        1 => _('واحد جاي', '1 coming'),
+        2 => _('اثنين جايين', '2 coming'),
+        _ => _('$n جايين', '$n coming'),
+      };
   String get endMeet => _('ألغِ اللقاء', 'Cancel the meeting');
   String endMeetQuestion(String place) =>
       _('تلغي اللقاء في $place؟', 'Cancel the meeting at $place?');

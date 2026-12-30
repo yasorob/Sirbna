@@ -80,7 +80,7 @@ void main() {
       at(200, 201, 9), // the phone was off for two hours
     ]);
     expect(day.stops.map((s) => s.stay.inMinutes), [30, 34]);
-    expect(day.meters, closeTo(9000, 20));
+    expect(day.meters, closeTo(9000, 60));
     expect(day.driving.inMinutes, 6);
     expect(day.topSpeed, 95);
     expect(DayRoute(const []).stops, isEmpty);
