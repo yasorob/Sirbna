@@ -260,6 +260,62 @@ def check_plans(mom):
     tap("Map", last=True)
 
 
+def check_widgets(mom):
+    """Adds the family widget and the question, and uses them with the app closed."""
+    tap("Me", last=True)
+    tap_down("Home screen widgets")
+    time.sleep(2)
+    shot("widgets-page")
+    for i in range(4):
+        found = [n for n in re.findall(r"<node [^>]*>", screen()) if re.search(r'content-desc="Add"|text="Add"', n)]
+        if i >= len(found):
+            print("note  only", len(found), "Add buttons in view")
+            break
+        x1, y1, x2, y2 = map(int, re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', found[i]).groups())
+        shell(f"input tap {(x1 + x2) // 2} {(y1 + y2) // 2}")
+        time.sleep(3)
+        if i == 0:
+            shot("widget-ask-to-add")
+        tap("Add to", tries=4)
+        time.sleep(2)
+    installed = shell("dumpsys appwidget")
+    print("note  widgets on the home screen:", len(re.findall(r"provider=.*com\.sirbna\.sirbna", installed.split("Widgets:")[-1])))
+    shell("input keyevent KEYCODE_BACK")
+    shell("input keyevent KEYCODE_HOME")
+    time.sleep(6)
+    shot("widgets")
+
+
+def check_widgets_closed(mom):
+    asked = lambda: sum(m["kind"] == "ask" for m in mom.read("messages"))
+    before = asked()
+    shell("input keyevent KEYCODE_HOME")
+    time.sleep(2)
+    shot("widgets-closed")
+    tap("Where are you?", tries=4)
+    wait("the widget asks the family, app closed", lambda: asked() > before, 20)
+    if is_open():
+        failed.append("the question opened the app")
+    time.sleep(6)
+    tap("SOS", tries=4)
+    wait("the widget opens the SOS button", shows("Hold for three seconds"), 25)
+    shot("widget-sos")
+    back()
+
+
+def tap_down(text):
+    """Taps what is further down on the page."""
+    size = re.search(r"(\d+)x(\d+)", shell("wm size"))
+    w, h = int(size[1]), int(size[2])
+    for _ in range(6):
+        if text in screen():
+            time.sleep(1)
+            return tap(text)
+        shell(f"input swipe {w // 2} {h * 7 // 10} {w // 2} {h * 3 // 10} 300")
+        time.sleep(1)
+    tap(text, tries=1)
+
+
 def check_late(mom):
     """The server's own clock tells who has not arrived."""
     family = mom.read("families")[0]["id"]
@@ -307,6 +363,9 @@ def main(apk):
         shot("map")
         check_map(mom)
         check_plans(mom)
+        check_widgets(mom)
+        shell(f"monkey -p {APP} -c android.intent.category.LAUNCHER 1")
+        time.sleep(4)
         mom.run("send_message", body="while open")
         time.sleep(6)
         if "while open" in notifications():
@@ -351,6 +410,7 @@ def main(apk):
             check_alerts(mom, "after restart")
             check_location(mom, "after restart", 25.5)
             check_late(mom)
+            check_widgets_closed(mom)
             call = mom.run("start_call", member=mom.other()["id"], offer="test")
             wait("a last call rings", says("Call from Mom"))
             shell("cmd statusbar expand-notifications")
