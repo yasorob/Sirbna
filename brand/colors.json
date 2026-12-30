@@ -1,0 +1,19 @@
+{
+  "turquoise": "#0A8F86",
+  "deepTurquoise": "#077A72",
+  "lightTurquoise": "#3CC9BC",
+  "navy": "#12304A",
+  "breeze": "#DDF0EE",
+  "mist": "#F5F8F9",
+  "sunsetGold": "#F2A93B",
+  "slate": "#4F6577",
+  "sosRed": "#B3261E",
+  "night": {
+    "surface": "#0C2233",
+    "card": "#132F45",
+    "soft": "#17405A",
+    "text": "#EAF4F4",
+    "muted": "#9DB4C0",
+    "danger": "#FF8A80"
+  }
+}
