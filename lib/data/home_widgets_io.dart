@@ -4,6 +4,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:home_widget/home_widget.dart';
 import 'package:path_provider/path_provider.dart';
 
@@ -28,13 +29,17 @@ class HomeWidgets {
   static String? _shown;
   static final _photos = <String, int>{};
 
-  /// What was tapped: sirbna://sos, sirbna://member?id=… and so on.
-  static Stream<Uri> get taps async* {
-    if (!isSupported) return;
-    final first = await HomeWidget.initiallyLaunchedFromHomeWidget();
-    if (first != null) yield first;
-    await for (final uri in HomeWidget.widgetClicked) {
-      if (uri != null) yield uri;
+  static const _channel = MethodChannel('sirbna/widgets');
+
+  /// What was tapped to open the app: sirbna://sos, sirbna://member?id=… and
+  /// so on. Told once. See MainActivity.kt.
+  static Future<Uri?> takeTap() async {
+    if (!isSupported) return null;
+    try {
+      final tapped = await _channel.invokeMethod<String>('takeTap');
+      return tapped == null ? null : Uri.tryParse(tapped);
+    } on Object {
+      return null;
     }
   }
 

@@ -322,6 +322,16 @@ def check_widgets_closed(mom):
     wait("the widget opens the SOS button", shows("Hold for three seconds"), 25)
     shot("widget-sos")
     back()
+    shell("input keyevent KEYCODE_HOME")
+    time.sleep(3)
+    tap("On my way", tries=4)
+    wait("the row opens where to go, with the app behind", shows("Where to?"), 25)
+    shot("widget-way")
+    shell("input keyevent KEYCODE_HOME")
+    time.sleep(2)
+    tap("SOS", tries=4)
+    wait("SOS opens over it", shows("Hold for three seconds"), 25)
+    back()
 
 
 def tap_down(text):
@@ -370,7 +380,10 @@ def main(apk):
         shell(f"monkey -p {APP} -c android.intent.category.LAUNCHER 1")
         time.sleep(12)
         tap("Skip")
-        tap("invited")
+        for _ in range(3):
+            tap("invited")
+            if "Invite code" in screen():
+                break
         shot("welcome")
         write(0, "Phone")
         write(1, code)

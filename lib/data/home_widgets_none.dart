@@ -7,7 +7,7 @@ import 'home_widgets.dart';
 class HomeWidgets {
   static bool get isSupported => false;
 
-  static Stream<Uri> get taps => const Stream.empty();
+  static Future<Uri?> takeTap() async => null;
 
   static Future<bool> any() async => false;
 

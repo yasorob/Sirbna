@@ -77,8 +77,8 @@ class ShellScreenState extends State<ShellScreen>
     _subscriptions
       ..add(_store.alerts.listen(_onEvent))
       ..add(_store.incoming.listen(_onMessage))
-      ..add(_calls.missed.listen(_onMissed))
-      ..add(HomeWidgets.taps.listen(_onWidget));
+      ..add(_calls.missed.listen(_onMissed));
+    unawaited(_takeWidgetTap());
     _store
       ..addListener(_showSos)
       ..addListener(_leaveWhenOut)
@@ -138,6 +138,7 @@ class ShellScreenState extends State<ShellScreen>
     unawaited(_store.refresh());
     unawaited(_updates.check());
     unawaited(_findWidgets());
+    unawaited(_takeWidgetTap());
   }
 
   void _open(int tab) {
@@ -198,6 +199,11 @@ class ShellScreenState extends State<ShellScreen>
         ),
       );
     });
+  }
+
+  Future<void> _takeWidgetTap() async {
+    final tapped = await HomeWidgets.takeTap();
+    if (tapped != null) await _onWidget(tapped);
   }
 
   Future<void> _onWidget(Uri uri) async {
