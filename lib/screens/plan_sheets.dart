@@ -127,7 +127,16 @@ Future<Goal?> _pickGoal(
     case final Place place:
       return (name: place.name, position: place.center, radius: place.radius);
     case final LatLng point:
-      return (name: s.thisSpot, position: point, radius: 120.0);
+      // A name that means something to the others too.
+      final me = store.me;
+      final place = store.places
+          .where((p) => metersBetween(p.center, point) <= p.radius)
+          .firstOrNull;
+      return (
+        name: place?.name ?? s.atPerson(me?.name ?? ''),
+        position: point,
+        radius: 120.0,
+      );
     case 'search':
       final found = await navigator.push(
         MaterialPageRoute<Object>(

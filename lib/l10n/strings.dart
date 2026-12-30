@@ -292,6 +292,7 @@ class S {
       );
   String get whereMeet => _('وين نتقابل؟', 'Where shall we meet?');
   String get searchOther => _('مكان ثاني', 'Somewhere else');
+  String atPerson(String name) => _('مكان $name', '$name’s spot');
   String get whereIAm => _('مكاني الحين', 'Where I am now');
   String duration(Duration d) {
     final minutes = (d.inSeconds / 60).ceil();
