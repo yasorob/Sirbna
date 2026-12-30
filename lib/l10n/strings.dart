@@ -959,6 +959,8 @@ class S {
         'Whoever sees your home screen also sees the family widget.',
       );
   String lastSeen(String time) => _('آخر ظهور $time', 'Last seen $time');
+  String get widgetAskShort => _('وينكم؟', 'Ask');
+  String get widgetSosWord => _('النجدة', 'Emergency');
   String get widgetAsked => _('سألناهم', 'Asked');
   String get widgetFailed => _('ما فيه نت', 'No internet');
   String get widgetOpen => _('افتح سربنا', 'Open Sirbna');

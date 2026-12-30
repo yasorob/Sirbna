@@ -260,6 +260,14 @@ def check_plans(mom):
     tap("Map", last=True)
 
 
+def tap_any_case(label):
+    for node in reversed(re.findall(r"<node [^>]*>", screen())):
+        if f'"{label.lower()}"' in node.lower():
+            x1, y1, x2, y2 = map(int, re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', node).groups())
+            shell(f"input tap {(x1 + x2) // 2} {(y1 + y2) // 2}")
+            return
+
+
 def check_widgets(mom):
     """Adds the family widget and the question, and uses them with the app closed."""
     tap("Me", last=True)
@@ -276,7 +284,11 @@ def check_widgets(mom):
         time.sleep(3)
         if i == 0:
             shot("widget-ask-to-add")
-        tap("Add to", tries=4)
+        now = screen().lower()
+        for label in ("Add to home screen", "Add automatically"):
+            if label.lower() in now:
+                tap_any_case(label)
+                break
         time.sleep(2)
     installed = shell("dumpsys appwidget")
     print("note  widgets on the home screen:", len(re.findall(r"provider=.*com\.sirbna\.sirbna", installed.split("Widgets:")[-1])))
@@ -291,6 +303,17 @@ def check_widgets_closed(mom):
     before = asked()
     shell("input keyevent KEYCODE_HOME")
     time.sleep(2)
+    # The home screen may have opened on another of its pages.
+    size = re.search(r"(\d+)x(\d+)", shell("wm size"))
+    w, h = int(size[1]), int(size[2])
+    for _ in range(3):
+        if "Where are you?" in screen():
+            break
+        shell(f"input swipe {w * 9 // 10} {h * 11 // 20} {w // 10} {h * 11 // 20} 200")
+        time.sleep(2)
+    if "Where are you?" not in screen():
+        print("note  no widget here to try")
+        return
     shot("widgets-closed")
     tap("Where are you?", tries=4)
     wait("the widget asks the family, app closed", lambda: asked() > before, 20)

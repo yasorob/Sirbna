@@ -16,8 +16,7 @@
         android:orientation="vertical"><LinearLayout
     android:layout_width="match_parent" android:layout_height="48dp"
     android:gravity="center_vertical" android:orientation="horizontal">
-    <ImageView android:layout_width="38dp" android:layout_height="38dp"
-        android:src="@drawable/w_face1" android:contentDescription="@null"/>
+    <TextView android:layout_width="38dp" android:layout_height="38dp" android:gravity="center" android:background="@drawable/w_face1" android:text="@string/w_p1_letters" android:textColor="#FFFFFF" android:textSize="14sp" android:textStyle="bold"/>
     <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
         android:layout_marginStart="10dp" android:layout_marginEnd="8dp" android:orientation="vertical">
         <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
@@ -32,8 +31,7 @@
 </LinearLayout><LinearLayout
     android:layout_width="match_parent" android:layout_height="48dp"
     android:gravity="center_vertical" android:orientation="horizontal">
-    <ImageView android:layout_width="38dp" android:layout_height="38dp"
-        android:src="@drawable/w_face2" android:contentDescription="@null"/>
+    <TextView android:layout_width="38dp" android:layout_height="38dp" android:gravity="center" android:background="@drawable/w_face2" android:text="@string/w_p2_letters" android:textColor="#FFFFFF" android:textSize="14sp" android:textStyle="bold"/>
     <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
         android:layout_marginStart="10dp" android:layout_marginEnd="8dp" android:orientation="vertical">
         <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
@@ -48,8 +46,7 @@
 </LinearLayout><LinearLayout
     android:layout_width="match_parent" android:layout_height="48dp"
     android:gravity="center_vertical" android:orientation="horizontal">
-    <ImageView android:layout_width="38dp" android:layout_height="38dp"
-        android:src="@drawable/w_face3" android:contentDescription="@null"/>
+    <TextView android:layout_width="38dp" android:layout_height="38dp" android:gravity="center" android:background="@drawable/w_face3" android:text="@string/w_p3_letters" android:textColor="#FFFFFF" android:textSize="14sp" android:textStyle="bold"/>
     <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
         android:layout_marginStart="10dp" android:layout_marginEnd="8dp" android:orientation="vertical">
         <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"

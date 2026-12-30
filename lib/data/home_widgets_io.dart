@@ -74,18 +74,20 @@ class HomeWidgets {
         ('w_url', SupabaseConfig.url),
         ('w_api', SupabaseConfig.publishableKey),
         ('w_ask', s.whereAreYou),
+        ('w_ask_short', s.widgetAskShort),
         ('w_asking', s.asking),
         ('w_asked', s.widgetAsked),
         ('w_failed', s.widgetFailed),
         ('w_way', s.onMyWay),
         ('w_meet', s.meetUp),
-        ('w_sos', s.channelSos),
+        ('w_sos_word', s.widgetSosWord),
         ('w_open', s.widgetOpen),
       ]) {
         await HomeWidget.saveWidgetData<String>(name, value);
       }
       await HomeWidget.saveWidgetData<bool>('w_rtl', !s.en);
       await _draw(HomeWidgetKind.ask);
+      await _draw(HomeWidgetKind.bar);
       await _draw(HomeWidgetKind.family);
     } on Object catch (e) {
       debugPrint('Widgets are not set up: $e');

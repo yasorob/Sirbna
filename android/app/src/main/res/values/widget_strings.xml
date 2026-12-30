@@ -17,4 +17,9 @@
     <string name="w_p2_at">المدرسة · 14:02</string>
     <string name="w_p3">أبوي</string>
     <string name="w_p3_at">بالطريق إلى البيت · 14:04</string>
+    <string name="w_p1_letters">أم</string>
+    <string name="w_p2_letters">سا</string>
+    <string name="w_p3_letters">أب</string>
+    <string name="w_ask_short">وينكم؟</string>
+    <string name="w_sos_word">النجدة</string>
 </resources>

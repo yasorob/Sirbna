@@ -17,4 +17,9 @@
     <string name="w_p2_at">School · 14:02</string>
     <string name="w_p3">Dad</string>
     <string name="w_p3_at">On the way to Home · 14:04</string>
+    <string name="w_p1_letters">Mo</string>
+    <string name="w_p2_letters">Sa</string>
+    <string name="w_p3_letters">Da</string>
+    <string name="w_ask_short">Ask</string>
+    <string name="w_sos_word">Emergency</string>
 </resources>

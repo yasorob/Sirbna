@@ -169,10 +169,11 @@ class BarWidget : AppWidgetProvider() {
             val prefs = data(context)
             val bar = RemoteViews(context.packageName, R.layout.widget_bar)
             bar.turn(prefs)
-            bar.say(prefs, R.id.w_ask_text, word)
+            // Less room here than on the button of its own.
+            bar.say(prefs, R.id.w_ask_text, if (word == "w_ask") "w_ask_short" else word)
             bar.say(prefs, R.id.w_way_text, "w_way")
             bar.say(prefs, R.id.w_meet_text, "w_meet")
-            bar.say(prefs, R.id.w_sos_text, "w_sos")
+            bar.say(prefs, R.id.w_sos_text, "w_sos_word")
             bar.setOnClickPendingIntent(R.id.w_ask, ask(context))
             bar.setOnClickPendingIntent(R.id.w_way, open(context, "way"))
             bar.setOnClickPendingIntent(R.id.w_meet, open(context, "meet"))
