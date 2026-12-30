@@ -12,10 +12,12 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../l10n/strings.dart';
 import 'alert_player.dart';
 import 'fix_filter.dart';
+import 'home_widgets.dart';
 import 'location_service.dart';
 import 'notifications.dart';
 import 'supabase_config.dart';
 import 'watch_news.dart';
+import 'widget_people.dart';
 
 const watchConfigKey = 'watch';
 
@@ -208,6 +210,8 @@ class WatchTask extends TaskHandler {
         }
         _syncedAt = DateTime.now();
         await _tell(WatchNews.of(answer as Map<String, dynamic>));
+        // The app does this itself while it is there.
+        if (!_appIsHere) await _showFamily(client, key as String);
       } while (_syncAgain);
     } on Object catch (e) {
       // The next wake or the next round tries again. Nothing is lost: the
@@ -216,6 +220,20 @@ class WatchTask extends TaskHandler {
     } finally {
       _syncing = false;
     }
+  }
+
+  /// Keeps the family widget right, if there is one.
+  Future<void> _showFamily(SupabaseClient client, String key) async {
+    if (!await HomeWidgets.any()) return;
+    final family = await client.rpc<dynamic>(
+      'device_family',
+      params: {'device_key': key},
+    ).timeout(const Duration(seconds: 15));
+    if (family is! Map<String, dynamic>) return;
+    await HomeWidgets.showFamily(
+      family['name'] as String,
+      widgetPeople(_s, family),
+    );
   }
 
   Future<void> _tell(WatchNews news) async {

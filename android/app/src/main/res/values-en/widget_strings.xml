@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="w_family">Family</string>
+    <string name="w_family_note">Where everyone is, and their battery</string>
+    <string name="w_ask">Where are you?</string>
+    <string name="w_ask_note">Ask the whole family with one tap</string>
+    <string name="w_sos_name">SOS</string>
+    <string name="w_sos_note">Opens the SOS button right away</string>
+    <string name="w_bar">Sirbna buttons</string>
+    <string name="w_bar_note">Where are you, on my way, meet up, SOS</string>
+    <string name="w_open">Open Sirbna</string>
+    <string name="w_way">On my way</string>
+    <string name="w_meet">Meet up</string>
+    <string name="w_p1">Mom</string>
+    <string name="w_p1_at">Home · 14:05</string>
+    <string name="w_p2">Sara</string>
+    <string name="w_p2_at">School · 14:02</string>
+    <string name="w_p3">Dad</string>
+    <string name="w_p3_at">On the way to Home · 14:04</string>
+</resources>

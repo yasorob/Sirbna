@@ -1,6 +1,7 @@
 import 'package:flutter/widgets.dart';
 
 import '../data/family_repository.dart';
+import '../data/home_widgets.dart' show HomeWidgetKind;
 import '../data/models.dart';
 import '../data/place_search.dart';
 
@@ -916,6 +917,51 @@ class S {
   static const downloadUrl =
       'https://github.com/yasorob/Sirbna/releases/download/preview/sirbna.apk';
   static const webUrl = 'https://yasorob.github.io/Sirbna/';
+
+  // Home screen widgets -------------------------------------------------------
+
+  String get widgets => _('ودجت الشاشة الرئيسية', 'Home screen widgets');
+  String get widgetsNote => _(
+        'سربنا قدامك بدون ما تفتح التطبيق.',
+        'Sirbna in view, without opening the app.',
+      );
+  String widgetName(HomeWidgetKind kind) => switch (kind) {
+        HomeWidgetKind.family => _('العائلة', 'Family'),
+        HomeWidgetKind.ask => whereAreYou,
+        HomeWidgetKind.sos => channelSos,
+        HomeWidgetKind.bar => _('أزرار سربنا', 'Sirbna buttons'),
+      };
+  String widgetNote(HomeWidgetKind kind) => switch (kind) {
+        HomeWidgetKind.family => _(
+            'كل واحد وين هو الحين، وبطاريته. كبّره إذا العائلة أكبر.',
+            'Where everyone is, and their battery. Make it taller for a bigger family.',
+          ),
+        HomeWidgetKind.ask => _(
+            'يسأل العائلة كلها بضغطة، بدون ما يفتح التطبيق.',
+            'Asks the whole family with one tap, without opening the app.',
+          ),
+        HomeWidgetKind.sos => _(
+            'يفتح زر النجدة على طول، وتضغطه ثلاث ثواني. كذا ما ينرسل بالغلط.',
+            'Opens the SOS button right away, to hold for three seconds. That way it is never sent by accident.',
+          ),
+        HomeWidgetKind.bar => _(
+            'وينكم، وبالطريق، ونتقابل، والنجدة، في صف واحد.',
+            'Where are you, on my way, meet up and SOS, in one row.',
+          ),
+      };
+  String get addWidget => _('أضفه', 'Add');
+  String get widgetByHand => _(
+        'اضغط مطوّل على مكان فاضي في الشاشة الرئيسية، ثم «ودجت»، واختر سربنا.',
+        'Press and hold an empty spot on your home screen, then “Widgets”, and pick Sirbna.',
+      );
+  String get widgetPrivacy => _(
+        'اللي يشوف شاشتك الرئيسية يشوف ودجت العائلة بعد.',
+        'Whoever sees your home screen also sees the family widget.',
+      );
+  String lastSeen(String time) => _('آخر ظهور $time', 'Last seen $time');
+  String get widgetAsked => _('سألناهم', 'Asked');
+  String get widgetFailed => _('ما فيه نت', 'No internet');
+  String get widgetOpen => _('افتح سربنا', 'Open Sirbna');
 
   // SOS -----------------------------------------------------------------------
 

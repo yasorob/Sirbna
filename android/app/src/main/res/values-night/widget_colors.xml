@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="w_surface">#0C2233</color>
+    <color name="w_soft">#17405A</color>
+    <color name="w_ink">#EAF4F4</color>
+    <color name="w_muted">#9DB4C0</color>
+    <color name="w_accent">#3CC9BC</color>
+    <color name="w_on_accent">#0C2233</color>
+    <color name="w_low">#FF8A80</color>
+    <color name="w_sos">#B3261E</color>
+</resources>

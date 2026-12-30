@@ -8,10 +8,12 @@ import '../data/app_settings.dart';
 import '../data/background_watch.dart';
 import '../data/call_controller.dart';
 import '../data/family_store.dart';
+import '../data/home_widgets.dart';
 import '../data/models.dart';
 import '../data/place_search.dart';
 import '../data/update_check.dart';
 import '../data/watch_news.dart' show isWarning;
+import '../data/widget_people.dart';
 import '../l10n/strings.dart';
 import '../widgets/layout.dart';
 import '../widgets/run_or_explain.dart';
@@ -24,8 +26,10 @@ import 'chat_screen.dart';
 import 'history_screen.dart';
 import 'map_screen.dart';
 import 'places_screen.dart';
+import 'plan_sheets.dart';
 import 'reply_sheet.dart';
 import 'sos_alert_screen.dart';
+import 'sos_screen.dart';
 
 /// The tabs, plus what can appear over any of them: calls for help, voice
 /// calls, questions, messages and arrivals.
@@ -61,6 +65,8 @@ class ShellScreenState extends State<ShellScreen>
   bool _sheetOpen = false;
   bool _callOpen = false;
   final _updates = UpdateCheck();
+  Timer? _widgetTimer;
+  bool _hasWidgets = false;
   late final BackgroundWatch _watch = AppScope.watchOf(context);
 
   S get _s => S(_settings.isEnglish);
@@ -71,10 +77,12 @@ class ShellScreenState extends State<ShellScreen>
     _subscriptions
       ..add(_store.alerts.listen(_onEvent))
       ..add(_store.incoming.listen(_onMessage))
-      ..add(_calls.missed.listen(_onMissed));
+      ..add(_calls.missed.listen(_onMissed))
+      ..add(HomeWidgets.taps.listen(_onWidget));
     _store
       ..addListener(_showSos)
-      ..addListener(_leaveWhenOut);
+      ..addListener(_leaveWhenOut)
+      ..addListener(_showWidgets);
     _calls.addListener(_onCall);
     WidgetsBinding.instance.addObserver(this);
     WidgetsBinding.instance.addPostFrameCallback((_) async {
@@ -88,6 +96,7 @@ class ShellScreenState extends State<ShellScreen>
       await _alerts.start();
       await _watch.check();
       await _updates.check();
+      await _findWidgets();
     });
   }
 
@@ -97,12 +106,14 @@ class ShellScreenState extends State<ShellScreen>
     _store
       ..removeListener(_showSos)
       ..removeListener(_leaveWhenOut)
+      ..removeListener(_showWidgets)
       ..chatOpen = false;
     _calls.removeListener(_onCall);
     unawaited(_calls.stop());
     unawaited(_alerts.stopRinging());
     if (_store.status == StoreStatus.noFamily) unawaited(_watch.stop());
     _updates.dispose();
+    _widgetTimer?.cancel();
     for (final s in _subscriptions) {
       unawaited(s.cancel());
     }
@@ -126,6 +137,7 @@ class ShellScreenState extends State<ShellScreen>
     unawaited(_store.recheckLocation());
     unawaited(_store.refresh());
     unawaited(_updates.check());
+    unawaited(_findWidgets());
   }
 
   void _open(int tab) {
@@ -162,6 +174,53 @@ class ShellScreenState extends State<ShellScreen>
   void _leaveWhenOut() {
     if (mounted && _store.status == StoreStatus.noFamily) {
       Navigator.of(context).popUntil((route) => route.isFirst);
+    }
+  }
+
+  // Home screen widgets -------------------------------------------------------
+
+  Future<void> _findWidgets() async {
+    _hasWidgets = await HomeWidgets.any();
+    if (mounted) _showWidgets();
+  }
+
+  /// Once things have settled, not on every change.
+  void _showWidgets() {
+    if (!_hasWidgets || _store.members.isEmpty) return;
+    _widgetTimer ??= Timer(const Duration(seconds: 2), () {
+      _widgetTimer = null;
+      if (!mounted || _store.members.isEmpty) return;
+      unawaited(
+        HomeWidgets.showFamily(
+          _store.family?.name ?? '',
+          widgetPeopleOf(_s, _store),
+          photos: {for (final m in _store.members) m.id: m.photo},
+        ),
+      );
+    });
+  }
+
+  Future<void> _onWidget(Uri uri) async {
+    // Tapping it may have just opened the app.
+    for (var i = 0; i < 40 && mounted && _store.members.isEmpty; i++) {
+      await Future<void>.delayed(const Duration(milliseconds: 250));
+    }
+    if (!mounted || _store.members.isEmpty) return;
+    Navigator.of(context).popUntil((route) => route.isFirst);
+    switch (uri.host) {
+      case 'sos':
+        openSos(context);
+      case 'member':
+        final id = uri.queryParameters['id'];
+        if (id != null) showMember(id);
+      case 'way':
+        await goThere(context);
+      case 'meet':
+        await (_store.plans.meetup == null
+            ? planMeetup(context)
+            : showMeetup(context));
+      default:
+        _open(0);
     }
   }
 

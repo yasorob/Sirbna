@@ -48,6 +48,32 @@
                 android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
                 android:value="Tells a family about calls for help, voice calls and arrivals while the app is closed, without a push service."/>
         </service>
+        <!-- Home screen widgets. See SirbnaWidgets.kt and lib/data/home_widgets_io.dart. -->
+        <receiver android:name=".FamilyWidget" android:exported="true" android:label="@string/w_family">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE"/>
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_family"/>
+        </receiver>
+        <receiver android:name=".AskWidget" android:exported="true" android:label="@string/w_ask">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE"/>
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_ask"/>
+        </receiver>
+        <receiver android:name=".SosWidget" android:exported="true" android:label="@string/w_sos_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE"/>
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_sos"/>
+        </receiver>
+        <receiver android:name=".BarWidget" android:exported="true" android:label="@string/w_bar">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE"/>
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_bar"/>
+        </receiver>
+        <receiver android:name=".AskReceiver" android:exported="false"/>
         <meta-data
             android:name="com.sirbna.icon"
             android:resource="@drawable/ic_notification"/>

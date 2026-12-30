@@ -795,3 +795,22 @@ test('alerts for iPhones go to the right people, and never block', async () => {
   assert.equal((await db.query("select public.push_setup('X', 'Y') as s")).rows[0].s.public, 'P');
   assert.equal((await as('mom', 'select push_key() as k'))[0].k, 'P');
 });
+
+test('the widgets of a closed phone see the family, and ask', async () => {
+  const { device, woken } = await withDevices();
+  await go('sara', HOME);
+  await as('sara', "select start_trip('الكوفي', 24.9, 46.9)");
+  await woken();
+  const look = async (key) => (await as('anon', 'select device_family($1) as f', [key]))[0]?.f ?? null;
+  const f = await look(device.mom.key);
+  assert.equal(f.name, 'عيلتنا');
+  const sara = f.people.find((p) => !p.me);
+  assert.deepEqual([sara.name, sara.place, sara.way, 'lat' in sara], ['سارة', 'البيت', 'الكوفي', false]);
+  assert.equal(await look('nope'), null);
+  const ask = async (key) => (await as('anon', 'select device_ask($1) as a', [key]))[0].a;
+  assert.equal(await ask(device.mom.key), 'asked');
+  assert.deepEqual(await woken(), ['sara']);
+  assert.equal(await ask(device.mom.key), 'asked');
+  assert.equal((await as('mom', "select * from messages where kind = 'ask'")).length, 1);
+  assert.equal(await ask('nope'), null);
+});

@@ -10,6 +10,7 @@ import '../l10n/strings.dart';
 import 'app_settings.dart';
 import 'background_watch.dart';
 import 'family_repository.dart';
+import 'home_widgets.dart';
 import 'watch_task.dart';
 
 BackgroundWatch createWatch(AppSettings settings) =>
@@ -127,6 +128,7 @@ class AndroidWatch extends BackgroundWatch {
     if (config == _saved) return;
     _saved = config;
     await FlutterForegroundTask.saveData(key: watchConfigKey, value: config);
+    await HomeWidgets.setUp(S(_settings.isEnglish), device.key);
   }
 
   Future<void> _onSettings() async {
@@ -139,6 +141,7 @@ class AndroidWatch extends BackgroundWatch {
 
   @override
   Future<void> stop() async {
+    await HomeWidgets.clear();
     _timer?.cancel();
     _timer = null;
     _register = null;

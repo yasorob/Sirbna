@@ -16,6 +16,7 @@ import 'package:sirbna/data/models.dart';
 import 'package:sirbna/data/place_search.dart';
 import 'package:sirbna/l10n/strings.dart';
 import 'package:sirbna/data/plans.dart';
+import 'package:sirbna/screens/widgets_screen.dart';
 import 'package:sirbna/screens/route_screen.dart';
 import 'package:sirbna/screens/plan_sheets.dart';
 import 'package:sirbna/screens/checks_screen.dart';
@@ -381,6 +382,7 @@ void main() {
         ('late', const ChecksScreen()),
         ('route-off', const RouteScreen(memberId: 'me')),
         ('route', const RouteScreen(memberId: 'dad')),
+        ('widgets', const WidgetsScreen()),
         ('family', const FamilyScreen()),
         ('profile', const ProfileScreen()),
         ('place', PlaceEditor(place: store.places[1])),

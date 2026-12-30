@@ -1,0 +1,153 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+import 'dart:typed_data';
+
+import 'package:flutter/foundation.dart';
+import 'package:home_widget/home_widget.dart';
+import 'package:path_provider/path_provider.dart';
+
+import '../l10n/strings.dart';
+import 'home_widgets.dart';
+import 'supabase_config.dart';
+
+/// Leaves what the widgets show where they can read it. The drawing is in
+/// android/app/src/main/kotlin/com/sirbna/sirbna/SirbnaWidgets.kt. Used by the
+/// app, and by its service while the app is closed.
+class HomeWidgets {
+  static bool get isSupported => Platform.isAndroid;
+
+  static const _package = 'com.sirbna.sirbna';
+  static const _names = {
+    HomeWidgetKind.family: 'FamilyWidget',
+    HomeWidgetKind.ask: 'AskWidget',
+    HomeWidgetKind.sos: 'SosWidget',
+    HomeWidgetKind.bar: 'BarWidget',
+  };
+
+  static String? _shown;
+  static final _photos = <String, int>{};
+
+  /// What was tapped: sirbna://sos, sirbna://member?id=… and so on.
+  static Stream<Uri> get taps async* {
+    if (!isSupported) return;
+    final first = await HomeWidget.initiallyLaunchedFromHomeWidget();
+    if (first != null) yield first;
+    await for (final uri in HomeWidget.widgetClicked) {
+      if (uri != null) yield uri;
+    }
+  }
+
+  static Future<bool> any() async {
+    if (!isSupported) return false;
+    try {
+      return (await HomeWidget.getInstalledWidgets()).isNotEmpty;
+    } on Object {
+      return false;
+    }
+  }
+
+  /// Asks the home screen to add one. False when it can't be asked.
+  static Future<bool> add(HomeWidgetKind kind) async {
+    try {
+      if (await HomeWidget.isRequestPinWidgetSupported() != true) return false;
+      await HomeWidget.requestPinWidget(
+        qualifiedAndroidName: '$_package.${_names[kind]}',
+      );
+      return true;
+    } on Object catch (e) {
+      debugPrint('No widget added: $e');
+      return false;
+    }
+  }
+
+  static Future<void> _draw(HomeWidgetKind kind) => HomeWidget.updateWidget(
+        qualifiedAndroidName: '$_package.${_names[kind]}',
+      );
+
+  /// The words in the app's language, and the key that asks "Where are you?".
+  static Future<void> setUp(S s, String key) async {
+    if (!isSupported) return;
+    try {
+      for (final (name, value) in [
+        ('w_key', key),
+        ('w_url', SupabaseConfig.url),
+        ('w_api', SupabaseConfig.publishableKey),
+        ('w_ask', s.whereAreYou),
+        ('w_asking', s.asking),
+        ('w_asked', s.widgetAsked),
+        ('w_failed', s.widgetFailed),
+        ('w_way', s.onMyWay),
+        ('w_meet', s.meetUp),
+        ('w_sos', s.channelSos),
+        ('w_open', s.widgetOpen),
+      ]) {
+        await HomeWidget.saveWidgetData<String>(name, value);
+      }
+      await HomeWidget.saveWidgetData<bool>('w_rtl', !s.en);
+      await _draw(HomeWidgetKind.ask);
+      await _draw(HomeWidgetKind.family);
+    } on Object catch (e) {
+      debugPrint('Widgets are not set up: $e');
+    }
+  }
+
+  /// [photos] is null where they aren't known, and the last ones stay.
+  static Future<void> showFamily(
+    String title,
+    List<WidgetPerson> people, {
+    Map<String, Uint8List?>? photos,
+  }) async {
+    if (!isSupported) return;
+    try {
+      var changed = false;
+      for (final MapEntry(key: id, value: photo)
+          in (photos ?? const <String, Uint8List?>{}).entries) {
+        final mark = photo == null ? 0 : identityHashCode(photo);
+        if (_photos[id] == mark) continue;
+        _photos[id] = mark;
+        changed = true;
+        final folder = Directory(
+          '${(await getApplicationSupportDirectory()).path}/widget',
+        );
+        await folder.create(recursive: true);
+        final file = File('${folder.path}/$id.jpg');
+        if (photo != null) await file.writeAsBytes(photo, flush: true);
+        await HomeWidget.saveWidgetData<String>(
+          'w_photo_$id',
+          photo == null ? null : file.path,
+        );
+      }
+      final now = jsonEncode([title, for (final p in people) p.toJson()]);
+      if (now == _shown && !changed) return;
+      _shown = now;
+      await HomeWidget.saveWidgetData<String>('w_title', title);
+      await HomeWidget.saveWidgetData<String>(
+        'w_people',
+        jsonEncode([for (final p in people) p.toJson()]),
+      );
+      await _draw(HomeWidgetKind.family);
+    } on Object catch (e) {
+      debugPrint('The family widget stays as it was: $e');
+    }
+  }
+
+  /// Out of the family: nothing about it stays on the home screen.
+  static Future<void> clear() async {
+    if (!isSupported) return;
+    try {
+      _shown = null;
+      _photos.clear();
+      await HomeWidget.saveWidgetData<String>('w_people', null);
+      await HomeWidget.saveWidgetData<String>('w_title', null);
+      await HomeWidget.saveWidgetData<String>('w_key', null);
+      final folder = Directory(
+        '${(await getApplicationSupportDirectory()).path}/widget',
+      );
+      if (await folder.exists()) await folder.delete(recursive: true);
+      await _draw(HomeWidgetKind.family);
+    } on Object catch (e) {
+      debugPrint('Widgets are not cleared: $e');
+    }
+  }
+}

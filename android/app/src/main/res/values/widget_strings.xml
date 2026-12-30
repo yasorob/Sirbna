@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="w_family">العائلة</string>
+    <string name="w_family_note">كل واحد وين هو، وبطاريته</string>
+    <string name="w_ask">وينكم؟</string>
+    <string name="w_ask_note">اسأل العائلة كلها بضغطة</string>
+    <string name="w_sos_name">النجدة</string>
+    <string name="w_sos_note">يفتح زر النجدة على طول</string>
+    <string name="w_bar">أزرار سربنا</string>
+    <string name="w_bar_note">وينكم، بالطريق، نتقابل، النجدة</string>
+    <string name="w_open">افتح سربنا</string>
+    <string name="w_way">بالطريق</string>
+    <string name="w_meet">نتقابل</string>
+    <string name="w_p1">أمي</string>
+    <string name="w_p1_at">البيت · 14:05</string>
+    <string name="w_p2">سارة</string>
+    <string name="w_p2_at">المدرسة · 14:02</string>
+    <string name="w_p3">أبوي</string>
+    <string name="w_p3_at">بالطريق إلى البيت · 14:04</string>
+</resources>

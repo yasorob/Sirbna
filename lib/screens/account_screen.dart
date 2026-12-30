@@ -4,6 +4,7 @@ import '../app.dart';
 import '../brand/bird.dart';
 import '../brand/looks.dart';
 import '../data/family_store.dart';
+import '../data/home_widgets.dart';
 import '../data/update_check.dart';
 import '../l10n/strings.dart';
 import '../theme.dart';
@@ -20,6 +21,7 @@ import 'profile_screen.dart';
 import 'return_code_screen.dart';
 import 'route_screen.dart';
 import 'shell_screen.dart';
+import 'widgets_screen.dart';
 
 /// Me: my look, my sharing, the family, and this phone's settings.
 class AccountScreen extends StatelessWidget {
@@ -192,6 +194,12 @@ class AccountScreen extends StatelessWidget {
                 padding: const EdgeInsets.symmetric(horizontal: 14),
                 child: Text(s.alertsAlways, style: text.bodySmall),
               ),
+              if (HomeWidgets.isSupported)
+                OptionRow(
+                  icon: Icons.widgets_rounded,
+                  title: s.widgets,
+                  onTap: () => _open(context, const WidgetsScreen()),
+                ),
               if (AppScope.watchOf(context).isSupported) ...[
                 const SizedBox(height: 10),
                 OptionRow(
