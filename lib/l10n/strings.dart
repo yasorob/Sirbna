@@ -302,7 +302,7 @@ class S {
     return _('$hours س و$rest د', '$hours h $rest min');
   }
 
-  String about(Duration d) => _('تقريباً ${duration(d)}', 'about ${duration(d)}');
+  String roughly(Duration d) => _('تقريباً ${duration(d)}', 'about ${duration(d)}');
   String wayTo(String place) => _('بالطريق إلى $place', 'On the way to $place');
   String get endTrip => _('ألغِ الطريق', 'End the trip');
   String get etaNote => _(

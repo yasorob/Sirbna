@@ -469,5 +469,5 @@ String tripLine(S s, FamilyStore store, Member member, Trip trip) {
   final fresh = member.isMe ||
       updated != null && store.now.difference(updated).inMinutes < 10;
   if (at == null || !fresh) return way;
-  return '$way · ${s.about(trip.timeLeft(at, store.now))}';
+  return '$way · ${s.roughly(trip.timeLeft(at, store.now))}';
 }

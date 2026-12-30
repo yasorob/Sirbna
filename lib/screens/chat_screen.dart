@@ -87,7 +87,7 @@ class _ChatScreenState extends State<ChatScreen> {
                 ListTile(
                   leading: Icon(icon, color: context.palette.accent),
                   title: Text(label),
-                  onTap: () => Navigator.pop(context, value as Object),
+                  onTap: () => Navigator.pop(context, value),
                 ),
             ],
           ),
