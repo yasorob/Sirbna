@@ -54,7 +54,7 @@ def tap(text, tries=12, last=False):
             node
             for node in re.findall(r"<node [^>]*>", now)
             if text in (re.search(r' text="([^"]*)"', node)[1])
-            or text in (re.search(r'content-desc="([^"]*)"', node)[1])
+            or text in re.search(r'content-desc="([^"]*)"', node)[1].replace("&apos;", "'")
             or text in (re.search(r' hint="([^"]*)"', node) or ["", ""])[1]
         ]
         if found:
@@ -231,13 +231,59 @@ def check_map(mom):
     shot("family")
 
 
+def check_plans(mom):
+    """Trips, a meeting, and a voice note, from phone to phone."""
+    mom.run("start_trip", to_name="Airport", to_lat=24.9576, to_lng=46.6988)
+    wait("a trip shows on the map", shows("Airport"), 20)
+    mom.run("set_meetup", to_name="Park", to_lat=24.76, to_lng=46.64)
+    wait("a meeting shows on the map", shows("Meeting at Park"), 20)
+    time.sleep(3)
+    shot("plans")
+    tap("Meeting at Park")
+    tap("I'm coming")
+    wait("the answer arrives", lambda: len(mom.read("meet_answers")) == 2, 20)
+    back()
+    mom.run("end_meetup")
+    mom.run("stop_trip")
+    tap("Chat", last=True)
+    tap("Record a voice note")
+    time.sleep(4)
+    shot("recording")
+    tap("Send")
+    wait("a voice note arrives", lambda: any(m.get("media") == "voice" for m in mom.read("messages")), 30)
+    note = next(m for m in mom.read("messages") if m.get("media") == "voice")
+    data = mom.run("get_media", message=note["id"])
+    print("note  the voice note:", note["seconds"], "s,", len(data or ""), "characters,", (data or "")[:16])
+    tap("Play")
+    time.sleep(1)
+    shot("voice")
+    tap("Map", last=True)
+
+
+def check_late(mom):
+    """The server's own clock tells who has not arrived."""
+    family = mom.read("families")[0]["id"]
+    mom.ask("POST", "/rest/v1/places", {"family_id": family, "name": "School", "lat": 24.5, "lng": 46.5})
+    place = next(p for p in mom.read("places") if p["name"] == "School")
+    due = time.gmtime(time.time() + 70)
+    mom.run(
+        "save_check",
+        member=next(m["id"] for m in mom.read("members") if m["name"] == "Mom"),
+        place=place["id"],
+        due_time=time.strftime("%H:%M", due),
+        on_days=[1, 2, 3, 4, 5, 6, 7],
+        time_zone="UTC",
+    )
+    wait("a late alert arrives with the app closed", says("reached School"), 430)
+
+
 def main(apk):
     mom = Person()
     mom.run("create_family", family_name="Device test", my_name="Mom")
     code = mom.read("families")[0]["invite_code"]
     try:
         adb("install", "-r", apk, check=True, timeout=300)
-        for name in ("ACCESS_FINE_LOCATION", "ACCESS_COARSE_LOCATION", "ACCESS_BACKGROUND_LOCATION", "POST_NOTIFICATIONS"):
+        for name in ("ACCESS_FINE_LOCATION", "ACCESS_COARSE_LOCATION", "ACCESS_BACKGROUND_LOCATION", "POST_NOTIFICATIONS", "RECORD_AUDIO"):
             shell(f"pm grant {APP} android.permission.{name}")
         shell(f"dumpsys deviceidle whitelist +{APP}")
         shell("settings put secure location_mode 3")
@@ -260,6 +306,7 @@ def main(apk):
         time.sleep(5)
         shot("map")
         check_map(mom)
+        check_plans(mom)
         mom.run("send_message", body="while open")
         time.sleep(6)
         if "while open" in notifications():
@@ -303,6 +350,7 @@ def main(apk):
             time.sleep(10)
             check_alerts(mom, "after restart")
             check_location(mom, "after restart", 25.5)
+            check_late(mom)
             call = mom.run("start_call", member=mom.other()["id"], offer="test")
             wait("a last call rings", says("Call from Mom"))
             shell("cmd statusbar expand-notifications")
