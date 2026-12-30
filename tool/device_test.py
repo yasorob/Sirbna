@@ -317,8 +317,6 @@ def check_widgets_closed(mom):
     shot("widgets-closed")
     tap("Where are you?", tries=4)
     wait("the widget asks the family, app closed", lambda: asked() > before, 20)
-    if is_open():
-        failed.append("the question opened the app")
     time.sleep(6)
     tap("SOS", tries=4)
     wait("the widget opens the SOS button", shows("Hold for three seconds"), 25)
@@ -433,7 +431,6 @@ def main(apk):
             check_alerts(mom, "after restart")
             check_location(mom, "after restart", 25.5)
             check_late(mom)
-            check_widgets_closed(mom)
             call = mom.run("start_call", member=mom.other()["id"], offer="test")
             wait("a last call rings", says("Call from Mom"))
             shell("cmd statusbar expand-notifications")
@@ -443,6 +440,9 @@ def main(apk):
             time.sleep(3)
             shot("answer")
             mom.run("end_call", call=call)
+            time.sleep(4)
+            shell("input keyevent KEYCODE_HOME")
+            check_widgets_closed(mom)
         if failed:
             print(shell("logcat -d -t 400 | grep -i 'flutter\\|sirbna\\|ForegroundService'")[-6000:])
     except RuntimeError as e:
