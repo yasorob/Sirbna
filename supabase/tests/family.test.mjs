@@ -761,3 +761,37 @@ test('what no longer counts is tidied away', async () => {
     assert.equal((await db.query(`select * from ${t}`)).rows.length, 0, t);
   }
 });
+
+test('alerts for iPhones go to the right people, and never block', async () => {
+  await family();
+  await db.exec(`create schema net; create table net.sent (body jsonb, headers jsonb);
+    create function net.http_post(url text, body jsonb, params jsonb, headers jsonb, timeout_milliseconds integer)
+    returns bigint language sql as $$ insert into net.sent values (body, headers) returning 1::bigint $$;`);
+  const sent = async () => (await db.query('delete from net.sent returning body, headers')).rows;
+  const save = (who, url, chat = true) => as(who, 'select save_push($1, $2, $3, false, true, $4)', [url, 'k', 'a', chat]);
+  await assert.rejects(save('mom', 'https://evil.example/x'), /check/);
+  await assert.rejects(save('mom', 'https://evil.example/web.push.apple.com/'), /check/);
+  await assert.rejects(save('stranger', 'https://web.push.apple.com/x'), /not_in_family/);
+  await save('mom', 'https://web.push.apple.com/mom', false);
+  await as('mom', "select send_message('x')");
+  assert.equal((await sent()).length, 0); // nobody else has one
+  await as('sara', "select send_message('hello')");
+  assert.equal((await sent()).length, 0); // mom turned chat alerts off
+  await as('sara', 'select send_sos(1, 1)');
+  const [sos] = await sent();
+  assert.deepEqual([sos.body.note.kind, sos.body.note.name, sos.body.subs[0].endpoint], ['sos', 'سارة', 'https://web.push.apple.com/mom']);
+  assert.ok(sos.headers['x-push-secret'].length >= 64);
+  await go('sara', AWAY); await go('sara', HOME);
+  assert.equal((await sent())[0].body.note.type, 'arrived');
+  await as('sara', 'select start_call($1, $2)', [people.mom, 'o']);
+  assert.equal((await sent())[0].body.note.kind, 'call');
+  for (const f of ['push_setup()', "push_gone('{}')"]) {
+    await assert.rejects(as('mom', `select ${f}`), /permission/);
+  }
+  await db.exec('drop table net.sent');
+  await as('sara', 'select send_sos(1, 1)');
+  assert.equal((await as('mom', "select * from messages where kind = 'sos'")).length, 2);
+  assert.equal((await db.query("select public.push_setup('P', 'S') as s")).rows[0].s.public, 'P');
+  assert.equal((await db.query("select public.push_setup('X', 'Y') as s")).rows[0].s.public, 'P');
+  assert.equal((await as('mom', 'select push_key() as k'))[0].k, 'P');
+});

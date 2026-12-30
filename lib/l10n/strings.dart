@@ -865,6 +865,14 @@ class S {
         'في سامسونج وشاومي وهواوي وأوبو، افتح إعدادات التطبيق وتأكد إن البطارية «بدون قيود» والتشغيل التلقائي مسموح. وتوقيف التطبيق بالقوة من الإعدادات يوقف كل شي لين تفتحه.',
         'On Samsung, Xiaomi, Huawei and Oppo, open the app settings and check that battery is “Unrestricted” and auto-start is allowed. Force-stopping the app in the settings stops everything until you open it.',
       );
+  String get alwaysOnWebNote => _(
+        'عشان توصلك النجدة والمكالمات والرسائل والوصول وسربنا مقفول، اسمح بالإشعارات:',
+        'To get SOS, calls, messages and arrivals while Sirbna is closed, allow notifications:',
+      );
+  String get alwaysOnWeb => _(
+        'مكانك أنت يتحدّث وسربنا مفتوح بس. الآيفون والمتصفحات ما تسمح بأكثر من كذا.\n\nالإشعار يمر عن خدمة أبل أو المتصفح، ومشفّر: ما يقدرون يقرونه.',
+        'Your own location still updates only while Sirbna is open. iPhones and browsers allow no more than that.\n\nAlerts travel through Apple’s or the browser’s service. They are encrypted, so it can’t read them.',
+      );
   String get finishAlwaysOn => _(
         'خطوة باقية عشان يشتغل وهو مقفول',
         'One step left to work while closed',
@@ -1070,16 +1078,16 @@ class S {
           IconKey.iphone,
           _('سربنا على الآيفون', 'Sirbna on an iPhone'),
           _(
-            'افتحه من سفاري، واضغط زر المشاركة، ثم «إضافة إلى الشاشة الرئيسية». الآيفون ما يسمح لصفحات الويب تشتغل بالخلفية، فمكانك يتحدّث والتنبيهات توصلك وأنت فاتح سربنا بس.',
-            "Open it in Safari, tap Share, then “Add to Home Screen”. An iPhone doesn't let web pages run in the background, so your location updates and alerts arrive only while Sirbna is open.",
+            'افتحه من سفاري، واضغط زر المشاركة، ثم «إضافة إلى الشاشة الرئيسية». افتحه من الشاشة الرئيسية، ومن «حسابي» افتح «سربنا وهو مقفول» واسمح بالإشعارات، فتوصلك التنبيهات وهو مقفول. يحتاج iOS 16.4 أو أحدث. مكانك أنت يتحدّث وسربنا مفتوح بس، لأن الآيفون ما يسمح بغير كذا.',
+            "Open it in Safari, tap Share, then “Add to Home Screen”. Open it from there, go to “Me”, then “When Sirbna is closed”, and allow notifications: alerts then reach you while it is closed. It needs iOS 16.4 or newer. Your own location updates only while Sirbna is open, because an iPhone allows no more.",
           ),
         ),
         (
           IconKey.bell,
           _('التنبيهات', 'Alerts'),
           _(
-            'على الأندرويد توصلك حتى لو التطبيق مقفول، إذا كمّلت «سربنا وهو مقفول». على الآيفون والمتصفح توصل وسربنا مفتوح بس. وكلها تحتاج نت، فلا تعتمدوا عليها لحالها في الطوارئ.',
-            "On Android they reach you even with the app closed, once you finish “When Sirbna is closed”. On an iPhone or in a browser, only while Sirbna is open. They all need internet, so don't rely on them alone in an emergency.",
+            'على الأندرويد توصلك حتى لو التطبيق مقفول، إذا كمّلت «سربنا وهو مقفول». على الآيفون لازم تضيفه للشاشة الرئيسية وتسمح بالإشعارات. وكلها تحتاج نت، فلا تعتمدوا عليها لحالها في الطوارئ.',
+            "On Android they reach you even with the app closed, once you finish “When Sirbna is closed”. On an iPhone, add Sirbna to your Home Screen and allow notifications. They all need internet, so don't rely on them alone in an emergency.",
           ),
         ),
       ];

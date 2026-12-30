@@ -1,7 +1,8 @@
 import 'package:flutter/foundation.dart';
 
 import 'app_settings.dart';
-import 'watch_none.dart' if (dart.library.io) 'watch_android.dart' as platform;
+import 'family_repository.dart';
+import 'watch_web.dart' if (dart.library.io) 'watch_android.dart' as platform;
 
 /// What the phone has to allow for Sirbna to work while it is closed.
 enum WatchNeed { notifications, location, battery }
@@ -13,7 +14,8 @@ typedef DeviceKey = ({String topic, String key});
 /// calls for help, calls, messages and arrivals, and shares this phone's
 /// location. No push service and no account are involved.
 ///
-/// Only Android allows this.
+/// Only Android allows this. On an iPhone's Home Screen and in browsers,
+/// alerts come through the browser instead. See watch_web.dart.
 class BackgroundWatch extends ChangeNotifier {
   factory BackgroundWatch.ofThisPhone(AppSettings settings) =>
       platform.createWatch(settings);
@@ -28,6 +30,12 @@ class BackgroundWatch extends ChangeNotifier {
 
   /// What is still missing. Empty when all is well, or not known yet.
   Set<WatchNeed> get missing => const {};
+
+  /// What this phone can be asked for.
+  Set<WatchNeed> get offered => {...WatchNeed.values};
+
+  /// Where alerts that come through a browser are set up.
+  set server(FamilyRepository server) {}
 
   Future<void> start(Future<DeviceKey> Function() register) async {}
 

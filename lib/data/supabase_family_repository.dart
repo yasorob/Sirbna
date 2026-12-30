@@ -686,6 +686,27 @@ class SupabaseFamilyRepository implements FamilyRepository {
   }
 
   @override
+  Future<String?> pushKey() => _get<String?>('push_key');
+
+  @override
+  Future<void> savePush({
+    required String endpoint,
+    required String p256dh,
+    required String auth,
+    required bool english,
+    required bool places,
+    required bool chat,
+  }) =>
+      _call('save_push', {
+        'endpoint': endpoint,
+        'p256dh': p256dh,
+        'auth': auth,
+        'english': english,
+        'places': places,
+        'chat': chat,
+      });
+
+  @override
   Future<List<Map<String, dynamic>>> iceServers() async {
     final servers = await _get<List<dynamic>?>('ice_servers');
     return [

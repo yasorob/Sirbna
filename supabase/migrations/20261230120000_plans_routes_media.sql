@@ -739,6 +739,191 @@ grant execute on function
 alter publication supabase_realtime
   add table public.trips, public.meetups, public.meet_answers, public.checks;
 
+-- Alerts on iPhones and in browsers while closed ----------------------------
+
+-- Where to send them, as the browser gave it. Only the known services.
+create table private.push_subs (
+  endpoint text primary key check (
+    char_length(endpoint) <= 1000 and endpoint ~
+    '^https://([a-z0-9-]+\.)*(push\.apple\.com|fcm\.googleapis\.com|push\.services\.mozilla\.com|notify\.windows\.com)/'
+  ),
+  member_id uuid not null references public.members (id)
+    on delete cascade on update cascade,
+  p256dh text not null check (char_length(p256dh) <= 200),
+  auth text not null check (char_length(auth) <= 100),
+  english boolean not null,
+  places boolean not null,
+  chat boolean not null,
+  created_at timestamptz not null default now()
+);
+create index on private.push_subs (member_id);
+alter table private.push_subs enable row level security;
+
+insert into private.settings values
+  ('push_url', '"https://vgidhqgbqpwgbhyzcpnu.supabase.co/functions/v1/push"'),
+  ('push_secret', to_jsonb(
+    replace(gen_random_uuid()::text || gen_random_uuid()::text, '-', '')
+  ));
+
+create function public.push_key() returns text
+language sql stable security definer set search_path = '' as $$
+  select value ->> 'public' from private.settings
+  where key = 'push_keys' and private.my_family() is not null
+$$;
+
+create function public.save_push(
+  endpoint text, p256dh text, auth text,
+  english boolean, places boolean, chat boolean
+) returns void
+language plpgsql security definer set search_path = '' as $$
+declare
+  me public.members := private.me();
+begin
+  insert into private.push_subs as p
+    (endpoint, member_id, p256dh, auth, english, places, chat)
+  values (
+    save_push.endpoint, me.id, save_push.p256dh, save_push.auth,
+    save_push.english, save_push.places, save_push.chat
+  )
+  on conflict on constraint push_subs_pkey do update set
+    member_id = excluded.member_id, p256dh = excluded.p256dh,
+    auth = excluded.auth, english = excluded.english,
+    places = excluded.places, chat = excluded.chat, created_at = now();
+  delete from private.push_subs p where p.member_id = me.id and p.endpoint not in (
+    select n.endpoint from private.push_subs n where n.member_id = me.id
+    order by n.created_at desc limit 5
+  );
+end
+$$;
+
+-- For the function that sends them. It makes the keys on its first run.
+create function public.push_setup(
+  new_public text default null, new_private text default null
+) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+begin
+  if new_public is not null and new_private is not null then
+    insert into private.settings values ('push_keys', jsonb_build_object(
+      'public', new_public, 'private', new_private
+    )) on conflict (key) do nothing;
+  end if;
+  return jsonb_build_object(
+    'secret', (select value #>> '{}' from private.settings where key = 'push_secret'),
+    'public', (select value ->> 'public' from private.settings where key = 'push_keys'),
+    'private', (select value ->> 'private' from private.settings where key = 'push_keys')
+  );
+end
+$$;
+create function public.push_gone(endpoints text[]) returns void
+language sql security definer set search_path = '' as $$
+  delete from private.push_subs where endpoint = any (endpoints)
+$$;
+revoke all on function
+  public.push_setup(text, text), public.push_gone(text[])
+  from public, anon, authenticated;
+do $$
+begin
+  if exists (select 1 from pg_roles where rolname = 'service_role') then
+    grant execute on function
+      public.push_setup(text, text), public.push_gone(text[]) to service_role;
+  end if;
+end
+$$;
+revoke all on function
+  public.push_key(),
+  public.save_push(text, text, text, boolean, boolean, boolean)
+  from public, anon;
+grant execute on function
+  public.push_key(),
+  public.save_push(text, text, text, boolean, boolean, boolean)
+  to authenticated;
+
+-- Never in the way of what it is about: a call for help is saved even when
+-- telling about it fails.
+create function private.push(
+  family uuid, but uuid, only_for uuid, note jsonb
+) returns void
+language plpgsql security definer set search_path = '' as $$
+declare
+  subs jsonb;
+  must boolean := note ->> 'kind' in ('sos', 'ask', 'call', 'missed')
+    or coalesce(note ->> 'body', '') in ('late', 'late_unknown', 'speed');
+begin
+  select jsonb_agg(jsonb_build_object(
+    'endpoint', p.endpoint, 'p256dh', p.p256dh, 'auth', p.auth,
+    'english', p.english
+  )) into subs
+  from private.push_subs p join public.members m on m.id = p.member_id
+  where m.family_id = family and m.id is distinct from but
+    and (only_for is null or m.id = only_for)
+    and (must or case note ->> 'kind' when 'event' then p.places else p.chat end);
+  if subs is null
+      or to_regprocedure('net.http_post(text,jsonb,jsonb,jsonb,integer)') is null
+  then
+    return;
+  end if;
+  execute 'select net.http_post($1, $2, ''{}''::jsonb, $3, 10000)' using
+    (select value #>> '{}' from private.settings where key = 'push_url'),
+    jsonb_build_object('subs', subs, 'note', note),
+    jsonb_build_object(
+      'Content-Type', 'application/json',
+      'x-push-secret',
+      (select value #>> '{}' from private.settings where key = 'push_secret')
+    );
+exception when others then
+  raise warning 'push: %', sqlerrm;
+end
+$$;
+revoke all on function private.push(uuid, uuid, uuid, jsonb) from public;
+
+create or replace function private.wake_for_message() returns trigger
+language plpgsql security definer set search_path = '' as $$
+begin
+  perform private.wake(new.family_id, new.member_id);
+  if tg_op = 'INSERT' then
+    perform private.push(new.family_id, new.member_id, null, jsonb_build_object(
+      'kind', new.kind, 'name', new.member_name, 'body', left(new.body, 300),
+      'extra', new.extra
+    ));
+  end if;
+  return new;
+end
+$$;
+create or replace function private.wake_for_event() returns trigger
+language plpgsql security definer set search_path = '' as $$
+begin
+  if new.alert then
+    perform private.wake(new.family_id, new.member_id);
+    perform private.push(new.family_id, new.member_id, null, jsonb_build_object(
+      'kind', 'event', 'name', new.member_name, 'place', new.place_name,
+      'type', new.type
+    ));
+  end if;
+  return new;
+end
+$$;
+create or replace function private.wake_for_call() returns trigger
+language plpgsql security definer set search_path = '' as $$
+begin
+  perform private.wake(new.family_id, null, new.callee);
+  if new.status in ('ringing', 'missed') then
+    perform private.push(new.family_id, null, new.callee, jsonb_build_object(
+      'kind', case new.status when 'ringing' then 'call' else 'missed' end,
+      'name', (select name from public.members where id = new.caller)
+    ));
+  end if;
+  return new;
+end
+$$;
+
+do $$
+begin
+  if exists (select 1 from pg_available_extensions where name = 'pg_net') then
+    create extension if not exists pg_net;
+  end if;
+end
+$$;
+
 -- On time -------------------------------------------------------------------
 
 create function private.tidy_plans() returns void

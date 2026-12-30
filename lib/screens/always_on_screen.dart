@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../app.dart';
@@ -49,11 +50,15 @@ class _AlwaysOnScreenState extends State<AlwaysOnScreen> {
                   padding: const EdgeInsets.fromLTRB(16, 18, 16, 28),
                   children: [
                     Text(
-                      watch.missing.isEmpty ? s.alwaysOnDone : s.alwaysOnNote,
+                      watch.missing.isEmpty
+                          ? s.alwaysOnDone
+                          : kIsWeb
+                              ? s.alwaysOnWebNote
+                              : s.alwaysOnNote,
                       style: text.bodyLarge,
                     ),
                     const SizedBox(height: 16),
-                    for (final need in WatchNeed.values)
+                    for (final need in watch.offered)
                       _Need(
                         need: need,
                         isMissing: watch.missing.contains(need),
@@ -62,9 +67,10 @@ class _AlwaysOnScreenState extends State<AlwaysOnScreen> {
                       ),
                     const SizedBox(height: 8),
                     Text(
-                      s.alwaysOnPhones,
+                      kIsWeb ? s.alwaysOnWeb : s.alwaysOnPhones,
                       style: text.bodyMedium?.copyWith(color: palette.muted),
                     ),
+                    if (!kIsWeb)
                     TextButton(
                       onPressed: () => StoreScope.read(context)
                           .location

@@ -161,6 +161,19 @@ abstract class FamilyRepository {
   /// Gives this phone a key to hear the news with while the app is closed.
   Future<DeviceKey> registerDevice();
 
+  /// For alerts through a browser while the app is closed. Null when the
+  /// server can't send them.
+  Future<String?> pushKey();
+
+  Future<void> savePush({
+    required String endpoint,
+    required String p256dh,
+    required String auth,
+    required bool english,
+    required bool places,
+    required bool chat,
+  });
+
   /// The servers that help two phones find each other.
   Future<List<Map<String, dynamic>>> iceServers();
 

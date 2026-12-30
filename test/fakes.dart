@@ -348,6 +348,20 @@ class FakeRepository implements FamilyRepository {
   Future<DeviceKey> registerDevice() async => (topic: 't', key: 'k');
 
   @override
+  Future<String?> pushKey() async => null;
+
+  @override
+  Future<void> savePush({
+    required String endpoint,
+    required String p256dh,
+    required String auth,
+    required bool english,
+    required bool places,
+    required bool chat,
+  }) async =>
+      _check();
+
+  @override
   Future<List<Map<String, dynamic>>> iceServers() async => const [];
 
   @override

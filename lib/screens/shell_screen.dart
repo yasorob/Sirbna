@@ -82,6 +82,7 @@ class ShellScreenState extends State<ShellScreen>
       await _store.start();
       if (!mounted) return;
       // First, so that sharing the location needs no notification of its own.
+      _watch.server = _store.repository;
       await _watch.start(_store.repository.registerDevice);
       await _store.shareMyLocation();
       await _alerts.start();
