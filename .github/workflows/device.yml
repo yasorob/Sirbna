@@ -10,9 +10,14 @@ on:
     branches: [app-foundation]
     paths: ['tool/device_test.py', '.github/workflows/device.yml']
   workflow_dispatch:
+    inputs:
+      run:
+        description: 'A run of "Build app" to take the APK from, instead of the published one'
+        default: ''
 
 permissions:
   contents: write
+  actions: read
 
 jobs:
   phone:
@@ -29,7 +34,14 @@ jobs:
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
-      - run: curl -sSLf -o /tmp/sirbna.apk https://github.com/${{ github.repository }}/releases/download/preview/sirbna.apk
+      - run: curl -sSLf -o /tmp/published.apk https://github.com/${{ github.repository }}/releases/download/preview/sirbna.apk
+      - run: cp /tmp/published.apk /tmp/sirbna.apk
+      - if: ${{ inputs.run }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh run download '${{ inputs.run }}' --repo '${{ github.repository }}' -n sirbna -D /tmp/trial
+          cp /tmp/trial/sirbna.apk /tmp/sirbna.apk
       - uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: ${{ matrix.api }}
@@ -37,7 +49,7 @@ jobs:
           target: google_apis
           profile: pixel_6
           disable-animations: true
-          script: python3 tool/device_test.py /tmp/sirbna.apk
+          script: python3 tool/device_test.py /tmp/sirbna.apk /tmp/published.apk
       - name: Keep the pictures
         if: ${{ !cancelled() }}
         run: |

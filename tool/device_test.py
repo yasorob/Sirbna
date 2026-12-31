@@ -445,7 +445,40 @@ def check_late(mom):
     wait("a late alert arrives with the app closed", says("reached School"), 430)
 
 
-def main(apk):
+def build_number():
+    return int(re.search(r"versionCode=(\d+)", shell(f"dumpsys package {APP}"))[1])
+
+
+def check_update(published):
+    """An older build says once that a newer one is out, and then takes it."""
+    with urllib.request.urlopen("https://yasorob.github.io/Sirbna/version.json") as answer:
+        newest = int(json.load(answer)["build_number"])
+    here = build_number()
+    print("note  this build:", here, "newest:", newest)
+    if here >= newest:
+        time.sleep(3)
+        if "has an update" in notifications():
+            failed.append("told of no update")
+            print("FAIL  it tells of an update that isn't there")
+        return
+    wait("it says that an update is out, app closed", says("has an update"), 90)
+    shell("cmd statusbar expand-notifications")
+    time.sleep(2)
+    shot("update")
+    tap("has an update", tries=4)
+    wait("tapping it opens the app, with the button", shows("Update"), 30)
+    time.sleep(2)
+    shot("update-bar")
+    shell("input keyevent KEYCODE_HOME")
+    done = subprocess.run(["adb", "install", "-r", published], capture_output=True, timeout=300)
+    if done.returncode:
+        print("note  not installed over it:", (done.stdout + done.stderr).decode()[-200:])
+        return
+    wait("the update is in", lambda: build_number() == newest, 30)
+    wait("and the service starts again by itself", serving, 60)
+
+
+def main(apk, published):
     mom = Person()
     mom.run("create_family", family_name="Device test", my_name="Mom")
     code = mom.read("families")[0]["invite_code"]
@@ -511,6 +544,7 @@ def main(apk):
         time.sleep(4)
         wait("the service is still there", serving, 30)
         check_alerts(mom, "app closed")
+        check_update(published)
         # The service waits a little before it takes over from the app.
         time.sleep(60)
         check_location(mom, "app closed", 24.9)
@@ -554,4 +588,4 @@ def main(apk):
     sys.exit(1 if failed else 0)
 
 
-main(sys.argv[1])
+main(*sys.argv[1:3])

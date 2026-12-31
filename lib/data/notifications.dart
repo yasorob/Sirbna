@@ -22,6 +22,31 @@ Future<void> startNotifications(FlutterLocalNotificationsPlugin plugin) async {
   }
 }
 
+/// Next to the alerts, which use the first few numbers.
+const _updateId = 502;
+
+/// Says that a newer version is out. It makes no sound: it can wait. Tapping it
+/// opens the app, which has the button that gets it.
+Future<void> postUpdate(FlutterLocalNotificationsPlugin plugin, S s) =>
+    plugin.show(
+      id: _updateId,
+      title: s.updateTitle,
+      body: s.updateBody,
+      notificationDetails: NotificationDetails(
+        android: AndroidNotificationDetails(
+          'updates_1',
+          s.channelUpdates,
+          playSound: false,
+          enableVibration: false,
+          category: AndroidNotificationCategory.recommendation,
+          styleInformation: BigTextStyleInformation(s.updateBody),
+        ),
+      ),
+    );
+
+Future<void> clearUpdate(FlutterLocalNotificationsPlugin plugin) =>
+    plugin.cancel(id: _updateId);
+
 /// Another tune each time. See SoundProvider.kt.
 AndroidNotificationSound _bird(SoundKind kind) => UriAndroidNotificationSound(
       'content://com.sirbna.sirbna.sounds/${kind.file}',

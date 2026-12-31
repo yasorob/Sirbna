@@ -16,10 +16,12 @@ import 'home_widgets.dart';
 import 'location_service.dart';
 import 'notifications.dart';
 import 'supabase_config.dart';
+import 'update_check.dart';
 import 'watch_news.dart';
 import 'widget_people.dart';
 
 const watchConfigKey = 'watch';
+const _toldBuildKey = 'told_build';
 
 @pragma('vm:entry-point')
 void startWatching() => FlutterForegroundTask.setTaskHandler(WatchTask());
@@ -33,6 +35,7 @@ class WatchTask extends TaskHandler {
   static const _appIsGone = Duration(seconds: 50);
   static const _restWhenLive = Duration(minutes: 4);
   static const _restWhenNot = Duration(seconds: 50);
+  static const _restForUpdates = Duration(hours: 3);
 
   final _notifications = FlutterLocalNotificationsPlugin();
   SupabaseClient? _client;
@@ -43,6 +46,7 @@ class WatchTask extends TaskHandler {
   int? _speed;
   DateTime? _heardApp;
   DateTime? _syncedAt;
+  DateTime? _updatesAt;
   bool _front = false;
   bool _live = false;
   bool _syncing = false;
@@ -68,6 +72,9 @@ class WatchTask extends TaskHandler {
       _heardApp = DateTime.now();
     }
     await startNotifications(_notifications);
+    // An update starts this again, and then there is nothing left to tell.
+    final told = await FlutterForegroundTask.getData<int>(key: _toldBuildKey);
+    if (told != null && told <= appBuild) await clearUpdate(_notifications);
     await _reload();
   }
 
@@ -107,6 +114,7 @@ class WatchTask extends TaskHandler {
   @override
   void onRepeatEvent(DateTime timestamp) {
     unawaited(_followGps());
+    unawaited(_lookForUpdate());
     final last = _syncedAt;
     final rest = _live ? _restWhenLive : _restWhenNot;
     if (last == null || DateTime.now().difference(last) > rest) {
@@ -219,6 +227,31 @@ class WatchTask extends TaskHandler {
       debugPrint('No news: $e');
     } finally {
       _syncing = false;
+    }
+  }
+
+  /// Tells the person once about each new version. While they look at the app,
+  /// the app tells them itself.
+  Future<void> _lookForUpdate() async {
+    final now = DateTime.now();
+    final last = _updatesAt;
+    if (_front && _appIsHere) return;
+    if (last != null && now.difference(last) < _restForUpdates) return;
+    _updatesAt = now;
+    try {
+      final build = await UpdateCheck.latestBuild();
+      if (build == null) {
+        // No connection. Again in a quarter of an hour.
+        _updatesAt = now.subtract(_restForUpdates - const Duration(minutes: 15));
+        return;
+      }
+      if (build <= appBuild) return;
+      final told = await FlutterForegroundTask.getData<int>(key: _toldBuildKey);
+      if (told != null && told >= build) return;
+      await postUpdate(_notifications, _s);
+      await FlutterForegroundTask.saveData(key: _toldBuildKey, value: build);
+    } on Object catch (e) {
+      debugPrint("Couldn't tell about the update: $e");
     }
   }
 

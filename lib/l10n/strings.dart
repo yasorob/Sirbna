@@ -935,6 +935,12 @@ class S {
         'فيه نسخة جديدة. تنزل فوق الحالية، ولا تحذف شي.',
         'A new version is out. It installs over this one, so nothing is lost.',
       );
+  String get updateTitle => _('فيه تحديث جديد لسربنا', 'Sirbna has an update');
+  String get updateBody => _(
+        'افتح التطبيق واضغط «حدّث». ينزل فوق الحالي، ولا يحذف شي.',
+        'Open the app and tap “Update”. It installs over this one, so nothing is lost.',
+      );
+  String get channelUpdates => _('التحديثات', 'Updates');
   String get updateWeb => _('فيه نسخة جديدة من سربنا.', 'A new version of Sirbna is out.');
   String get updateNow => _('حدّث', 'Update');
   String get alwaysOn => _('سربنا وهو مقفول', 'When Sirbna is closed');

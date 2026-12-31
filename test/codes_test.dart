@@ -28,11 +28,15 @@ void main() {
   });
 
   test('only a newer version is worth telling, until it is closed', () {
-    final updates = UpdateCheck()..report('{"build_number":"$appBuild"}');
+    final updates = UpdateCheck()..report(appBuild);
     expect(updates.isOut, isFalse);
-    updates.report('{"build_number":"${appBuild + 1}"}');
+    updates.report(appBuild + 1);
     expect(updates.isOut, isTrue);
     updates.close();
+    updates.report(appBuild + 1);
     expect(updates.isOut, isFalse);
+    updates.report(appBuild + 2);
+    expect(updates.isOut, isTrue);
+    expect(UpdateCheck.readBuild('{"build_number":"41"}'), 41);
   });
 }
