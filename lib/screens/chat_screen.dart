@@ -16,6 +16,7 @@ import '../theme.dart';
 import '../widgets/brand_header.dart';
 import '../widgets/member_pin.dart';
 import '../widgets/run_or_explain.dart';
+import '../widgets/motion.dart';
 import 'calls_screen.dart';
 import 'chat_media.dart';
 import 'member_sheet.dart';
@@ -351,17 +352,38 @@ class _ChatScreenState extends State<ChatScreen> {
           if (s.system(message) case final line when line.isNotEmpty)
             _Chip(text: '$line · ${clock(message.at)}'),
         ] else
-          _Bubble(
+          _arrive(store, message, i == 0, _Bubble(
             store: store,
             message: message,
             showAuthor: !message.isMine && !sameAuthor,
             isNewest: i == 0,
             onLongPress: () => _actions(store, message),
             onShowOnMap: () => widget.onShowOnMap(message),
-          ),
+          )),
       ],
     );
   }
+
+  /// Only a line that came just now moves in. The rest are simply there.
+  Widget _arrive(
+    FamilyStore store,
+    FamilyMessage message,
+    bool isNewest,
+    Widget bubble,
+  ) {
+    if (isNewest && store.now.difference(message.at).inSeconds.abs() < 6) {
+      _arrived.add(message.id);
+    }
+    return _arrived.contains(message.id)
+        ? Appear(
+            key: ValueKey(message.id),
+            from: const Offset(0, 22),
+            child: bubble,
+          )
+        : bubble;
+  }
+
+  final _arrived = <int>{};
 
   Widget _composer(FamilyStore store, S s, {required bool showIdeas}) {
     final palette = context.palette;
@@ -407,7 +429,6 @@ class _ChatScreenState extends State<ChatScreen> {
                         child: ActionChip(
                           label: Text(s.quick(idea)),
                           backgroundColor: palette.soft,
-                          side: BorderSide.none,
                           onPressed: () => _send(store, idea),
                         ),
                       ),
@@ -447,6 +468,18 @@ class _ChatScreenState extends State<ChatScreen> {
                         null => s.writeHere,
                       },
                       isDense: true,
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(24),
+                        borderSide: BorderSide.none,
+                      ),
+                      focusedBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(24),
+                        borderSide: BorderSide.none,
+                      ),
+                      contentPadding: const EdgeInsets.symmetric(
+                        horizontal: 18,
+                        vertical: 14,
+                      ),
                     ),
                   ),
                 ),
@@ -461,8 +494,14 @@ class _ChatScreenState extends State<ChatScreen> {
                       style: IconButton.styleFrom(
                         minimumSize: const Size.square(48),
                       ),
-                      icon: Icon(
-                        empty ? Icons.mic_rounded : Icons.send_rounded,
+                      icon: AnimatedSwitcher(
+                        duration: const Duration(milliseconds: 180),
+                        transitionBuilder: (child, move) =>
+                            ScaleTransition(scale: move, child: child),
+                        child: Icon(
+                          empty ? Icons.mic_rounded : Icons.send_rounded,
+                          key: ValueKey(empty),
+                        ),
                       ),
                       onPressed: () => empty
                           ? setState(() => _recording = true)
@@ -562,8 +601,16 @@ class _Pick extends StatelessWidget {
           child: Badge.count(
             count: unread,
             isLabelVisible: unread > 0,
-            child: Material(
-              color: isPicked ? SirbnaColors.tealDark : context.palette.soft,
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 220),
+              curve: Curves.easeOutCubic,
+              decoration: BoxDecoration(
+                color:
+                    isPicked ? SirbnaColors.tealDark : context.palette.soft,
+                borderRadius: BorderRadius.circular(24),
+              ),
+              child: Material(
+              type: MaterialType.transparency,
               borderRadius: BorderRadius.circular(24),
               clipBehavior: Clip.antiAlias,
               child: InkWell(
@@ -592,6 +639,7 @@ class _Pick extends StatelessWidget {
                   ),
                 ),
               ),
+            ),
             ),
           ),
         ),
@@ -667,7 +715,7 @@ class _Bubble extends StatelessWidget {
         ? SirbnaColors.fazaa
         : mine
             ? SirbnaColors.tealDark
-            : palette.card;
+            : palette.raised;
     final ink = mine || sos ? Colors.white : palette.ink;
     final author = store.memberById(message.memberId);
     final index =
@@ -689,6 +737,7 @@ class _Bubble extends StatelessWidget {
         padding: const EdgeInsets.fromLTRB(14, 8, 14, 7),
         decoration: BoxDecoration(
           color: fill,
+          boxShadow: mine || sos ? null : palette.lift,
           borderRadius: BorderRadiusDirectional.only(
             topStart: Radius.circular(mine ? 20 : (showAuthor ? 6 : 20)),
             topEnd: const Radius.circular(20),

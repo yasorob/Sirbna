@@ -35,6 +35,14 @@ class HomeWidgets {
 
   static const _channel = MethodChannel('sirbna/widgets');
 
+  /// Says when a tap comes in while the app is already running.
+  static void listen(void Function() tapped) {
+    if (!isSupported) return;
+    _channel.setMethodCallHandler((call) async {
+      if (call.method == 'tapped') tapped();
+    });
+  }
+
   /// What was tapped to open the app: sirbna://sos, sirbna://member?id=… and
   /// so on. Told once. See MainActivity.kt.
   static Future<Uri?> takeTap() async {

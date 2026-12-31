@@ -25,5 +25,7 @@ class HomeWidgets {
 
   static Future<void> showLines(List<WidgetLine> lines) async {}
 
+  static void listen(void Function() tapped) {}
+
   static Future<void> clear() async {}
 }

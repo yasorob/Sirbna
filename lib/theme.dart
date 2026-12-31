@@ -1,3 +1,4 @@
+import 'package:flutter/cupertino.dart' show CupertinoPageTransitionsBuilder;
 import 'package:flutter/material.dart';
 
 /// Brand colors, from the Sirbna identity.
@@ -28,6 +29,10 @@ abstract final class SirbnaColors {
 class Palette extends ThemeExtension<Palette> {
   const Palette({
     required this.surface,
+    required this.page,
+    required this.raised,
+    required this.line,
+    required this.lift,
     required this.card,
     required this.soft,
     required this.ink,
@@ -43,7 +48,13 @@ class Palette extends ThemeExtension<Palette> {
 
   static const day = Palette(
     surface: Colors.white,
-    card: SirbnaColors.mist,
+    page: Color(0xFFF4F8F9),
+    raised: Colors.white,
+    line: Color(0xFFEDF2F4),
+    lift: [
+      BoxShadow(color: Color(0x0D12304A), blurRadius: 18, offset: Offset(0, 4)),
+    ],
+    card: Color(0xFFEBF1F3),
     soft: SirbnaColors.breeze,
     ink: SirbnaColors.navy,
     muted: SirbnaColors.slate,
@@ -58,6 +69,10 @@ class Palette extends ThemeExtension<Palette> {
 
   static const night = Palette(
     surface: Color(0xFF0C2233),
+    page: Color(0xFF0C2233),
+    raised: Color(0xFF132F45),
+    line: Color(0xFF1C3D57),
+    lift: [],
     card: Color(0xFF132F45),
     soft: Color(0xFF17405A),
     ink: Color(0xFFEAF4F4),
@@ -71,7 +86,20 @@ class Palette extends ThemeExtension<Palette> {
     chatBird: Color(0xFF112A3E),
   );
 
+  /// Sheets, bars and what lies over the map.
   final Color surface;
+
+  /// Behind the cards of a page.
+  final Color page;
+  final Color raised;
+
+  /// Between the lines of a card.
+  final Color line;
+
+  /// The shadow of a card. There is none at night.
+  final List<BoxShadow> lift;
+
+  /// Fields, and what isn't picked.
   final Color card;
 
   /// Behind icons and quiet buttons.
@@ -122,9 +150,7 @@ ThemeData buildTheme([Palette palette = Palette.day]) {
     secondaryContainer: palette.accent,
     onSecondaryContainer: palette.onAccent,
   );
-  const buttonShape = RoundedRectangleBorder(
-    borderRadius: BorderRadius.all(Radius.circular(16)),
-  );
+  const buttonShape = StadiumBorder();
   const buttonText = TextStyle(
     fontFamily: 'Alexandria',
     fontFamilyFallback: ['AlexandriaLatin'],
@@ -136,7 +162,40 @@ ThemeData buildTheme([Palette palette = Palette.day]) {
     colorScheme: scheme,
     brightness: brightness,
     extensions: [palette],
-    scaffoldBackgroundColor: palette.surface,
+    scaffoldBackgroundColor: palette.page,
+    splashFactory: InkSparkle.splashFactory,
+    pageTransitionsTheme: PageTransitionsTheme(
+      builders: {
+        TargetPlatform.android: const PredictiveBackPageTransitionsBuilder(),
+        TargetPlatform.iOS: const CupertinoPageTransitionsBuilder(),
+        for (final other in const [
+          TargetPlatform.macOS,
+          TargetPlatform.windows,
+          TargetPlatform.linux,
+        ])
+          other: FadeForwardsPageTransitionsBuilder(
+            backgroundColor: palette.page,
+          ),
+      },
+    ),
+    chipTheme: ChipThemeData(
+      shape: const StadiumBorder(),
+      side: BorderSide.none,
+      backgroundColor: palette.card,
+      disabledColor: palette.card,
+      selectedColor: palette.accent,
+      showCheckmark: false,
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 9),
+      labelStyle: buttonText.copyWith(
+        fontSize: 14,
+        fontWeight: FontWeight.w500,
+        color: palette.ink,
+      ),
+      secondaryLabelStyle: buttonText.copyWith(
+        fontSize: 14,
+        color: palette.onAccent,
+      ),
+    ),
     fontFamily: 'Alexandria',
     fontFamilyFallback: const ['AlexandriaLatin'],
     filledButtonTheme: FilledButtonThemeData(
@@ -194,7 +253,7 @@ ThemeData buildTheme([Palette palette = Palette.day]) {
       backgroundColor: palette.surface,
       surfaceTintColor: Colors.transparent,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(32)),
       ),
     ),
     dialogTheme: DialogThemeData(
@@ -204,26 +263,17 @@ ThemeData buildTheme([Palette palette = Palette.day]) {
         borderRadius: BorderRadius.all(Radius.circular(26)),
       ),
     ),
-    segmentedButtonTheme: SegmentedButtonThemeData(
-      style: SegmentedButton.styleFrom(
-        selectedBackgroundColor: palette.accent,
-        selectedForegroundColor: palette.onAccent,
-        backgroundColor: palette.card,
-        foregroundColor: palette.ink,
-        side: BorderSide.none,
-        minimumSize: const Size.fromHeight(46),
-        textStyle: buttonText.copyWith(fontSize: 15),
-      ),
-    ),
     appBarTheme: AppBarTheme(
-      backgroundColor: palette.surface,
+      backgroundColor: palette.page,
+      surfaceTintColor: Colors.transparent,
+      scrolledUnderElevation: 0,
       foregroundColor: palette.ink,
       centerTitle: false,
       titleTextStyle: TextStyle(
         fontFamily: 'Alexandria',
         fontFamilyFallback: ['AlexandriaLatin'],
         color: palette.ink,
-        fontSize: 24,
+        fontSize: 21,
         fontWeight: FontWeight.w700,
       ),
     ),
@@ -257,11 +307,11 @@ ThemeData buildTheme([Palette palette = Palette.day]) {
       filled: true,
       fillColor: palette.card,
       border: OutlineInputBorder(
-        borderRadius: BorderRadius.all(Radius.circular(16)),
+        borderRadius: BorderRadius.all(Radius.circular(20)),
         borderSide: BorderSide.none,
       ),
       focusedBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.all(Radius.circular(16)),
+        borderRadius: BorderRadius.all(Radius.circular(20)),
         borderSide: BorderSide(color: palette.accent, width: 2),
       ),
     ),

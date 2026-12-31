@@ -14,6 +14,7 @@ import '../widgets/layout.dart';
 import '../widgets/member_pin.dart';
 import '../widgets/option_row.dart';
 import '../widgets/run_or_explain.dart';
+import '../widgets/motion.dart';
 import 'always_on_screen.dart';
 import 'family_screen.dart';
 import 'help_screen.dart';
@@ -137,12 +138,13 @@ class AccountScreen extends StatelessWidget {
           child: Narrow(child: ListView(
             padding: const EdgeInsets.fromLTRB(16, 18, 16, 24),
             children: [
-              _FirstSteps(store: store, open: (screen) => _open(context, screen)),
+              Appear(child: _FirstSteps(store: store, open: (screen) => _open(context, screen))),
               // Only for who paused before this was taken out.
               if (store.me?.isPausedAt(store.now) ?? false) ...[
                 _SharingCard(store: store),
                 const SizedBox(height: 14),
               ],
+              Appear(order: 1, child: OptionGroup(children: [
               OptionRow(
                 icon: Icons.face_rounded,
                 title: s.profile,
@@ -157,11 +159,6 @@ class AccountScreen extends StatelessWidget {
                 },
               ),
               OptionRow(
-                icon: Icons.replay_rounded,
-                title: s.myReturnCode,
-                onTap: () => _open(context, const ReturnCodeScreen()),
-              ),
-              OptionRow(
                 icon: Icons.verified_user_rounded,
                 title: s.myRights,
                 onTap: () {
@@ -169,7 +166,13 @@ class AccountScreen extends StatelessWidget {
                   if (id != null) _open(context, RightsScreen(memberId: id));
                 },
               ),
-              _Title(s.familySettings),
+              OptionRow(
+                icon: Icons.replay_rounded,
+                title: s.myReturnCode,
+                onTap: () => _open(context, const ReturnCodeScreen()),
+              ),
+              ])),
+              Appear(order: 2, child: OptionGroup(title: s.familySettings, children: [
               OptionRow(
                 icon: Icons.groups_rounded,
                 title: s.manageFamily,
@@ -181,7 +184,8 @@ class AccountScreen extends StatelessWidget {
                 title: s.inviteSomeone,
                 onTap: () => _open(context, const InviteScreen()),
               ),
-              _Title(s.alerts),
+              ])),
+              Appear(order: 3, child: OptionGroup(title: s.alerts, inset: 18, children: [
               for (final (label, value, set) in [
                 (
                   s.alertsPlaces,
@@ -200,37 +204,35 @@ class AccountScreen extends StatelessWidget {
                 ),
               ])
                 SwitchListTile(
-                  contentPadding: const EdgeInsets.symmetric(horizontal: 14),
-                  title: Text(label, style: text.titleMedium),
+                  contentPadding: const EdgeInsets.symmetric(horizontal: 18),
+                  title: Text(label, style: text.titleMedium?.copyWith(fontSize: 16)),
                   value: value,
                   onChanged: set,
                 ),
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 14),
-                child: Text(s.alertsAlways, style: text.bodySmall),
-              ),
-              const SizedBox(height: 10),
               OptionRow(
                 icon: Icons.music_note_rounded,
                 title: s.alertSounds,
                 onTap: () => _open(context, const SoundsScreen()),
               ),
-              if (HomeWidgets.isSupported)
-                OptionRow(
-                  icon: Icons.widgets_rounded,
-                  title: s.widgets,
-                  onTap: () => _open(context, const WidgetsScreen()),
-                ),
-              if (AppScope.watchOf(context).isSupported) ...[
-                const SizedBox(height: 10),
-                OptionRow(
+              if (AppScope.watchOf(context).isSupported)
+              OptionRow(
                   icon: Icons.battery_saver_rounded,
                   title: s.alwaysOn,
                   onTap: () => _open(context, const AlwaysOnScreen()),
                 ),
-              ],
-              _Title(s.appearance),
-              _Choice<ThemeMode>(
+              if (HomeWidgets.isSupported)
+              OptionRow(
+                  icon: Icons.widgets_rounded,
+                  title: s.widgets,
+                  onTap: () => _open(context, const WidgetsScreen()),
+                ),
+              ])),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(14, 0, 14, 16),
+                child: Text(s.alertsAlways, style: text.bodySmall),
+              ),
+              GroupTitle(s.appearance),
+              Segments<ThemeMode>(
                 options: [
                   (ThemeMode.light, s.light),
                   (ThemeMode.dark, s.dark),
@@ -239,13 +241,15 @@ class AccountScreen extends StatelessWidget {
                 picked: settings.themeMode,
                 onPick: (mode) => settings.themeMode = mode,
               ),
-              _Title(s.language),
-              _Choice<bool>(
+              const SizedBox(height: 14),
+              GroupTitle(s.language),
+              Segments<bool>(
                 options: const [(false, 'العربية'), (true, 'English')],
                 picked: settings.isEnglish,
                 onPick: (en) => settings.language = en ? 'en' : 'ar',
               ),
               const SizedBox(height: 20),
+              OptionGroup(children: [
               OptionRow(
                 icon: Icons.help_outline_rounded,
                 title: s.howItWorks,
@@ -267,6 +271,7 @@ class AccountScreen extends StatelessWidget {
                 color: palette.danger,
                 onTap: () => _leave(context, store),
               ),
+              ]),
             ],
           )),
         ),
@@ -317,11 +322,12 @@ class _FirstSteps extends StatelessWidget {
       return const SizedBox.shrink();
     }
     return Container(
-      margin: const EdgeInsets.only(bottom: 14),
+      margin: const EdgeInsets.only(bottom: 16),
       padding: const EdgeInsets.fromLTRB(18, 10, 8, 10),
       decoration: BoxDecoration(
-        color: palette.card,
-        borderRadius: BorderRadius.circular(22),
+        color: palette.raised,
+        boxShadow: palette.lift,
+        borderRadius: BorderRadius.circular(24),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -417,45 +423,4 @@ class _SharingCard extends StatelessWidget {
       ),
     );
   }
-}
-
-class _Title extends StatelessWidget {
-  const _Title(this.text);
-
-  final String text;
-
-  @override
-  Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.fromLTRB(4, 18, 4, 8),
-        child: Text(
-          text,
-          style: Theme.of(context)
-              .textTheme
-              .titleMedium
-              ?.copyWith(color: context.palette.accent),
-        ),
-      );
-}
-
-class _Choice<T extends Object> extends StatelessWidget {
-  const _Choice({
-    required this.options,
-    required this.picked,
-    required this.onPick,
-  });
-
-  final List<(T, String)> options;
-  final T picked;
-  final ValueChanged<T> onPick;
-
-  @override
-  Widget build(BuildContext context) => SegmentedButton<T>(
-        showSelectedIcon: false,
-        segments: [
-          for (final (value, label) in options)
-            ButtonSegment(value: value, label: Text(label)),
-        ],
-        selected: {picked},
-        onSelectionChanged: (choice) => onPick(choice.first),
-      );
 }

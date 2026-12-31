@@ -84,11 +84,11 @@ class ChecksScreen extends StatelessWidget {
                       Padding(
                         padding: const EdgeInsets.only(bottom: 10),
                         child: Material(
-                          color: palette.card,
-                          borderRadius: BorderRadius.circular(20),
+                          color: palette.raised,
+                          borderRadius: BorderRadius.circular(24),
                           child: ListTile(
                             shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(20),
+                              borderRadius: BorderRadius.circular(24),
                             ),
                             contentPadding: const EdgeInsetsDirectional.fromSTEB(
                               14,

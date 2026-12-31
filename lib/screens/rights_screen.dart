@@ -7,6 +7,7 @@ import '../widgets/brand_header.dart';
 import '../widgets/layout.dart';
 import '../widgets/run_or_explain.dart';
 import '../theme.dart';
+import '../widgets/option_row.dart';
 
 const roleIcons = {
   Role.admin: Icons.shield_rounded,
@@ -70,11 +71,11 @@ class RightsScreen extends StatelessWidget {
                         child: Material(
                           color: role == member.role
                               ? palette.soft
-                              : palette.card,
-                          borderRadius: BorderRadius.circular(18),
+                              : palette.raised,
+                          borderRadius: BorderRadius.circular(22),
                           child: ListTile(
                             shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(18),
+                              borderRadius: BorderRadius.circular(22),
                             ),
                             leading:
                                 Icon(roleIcons[role], color: palette.accent),
@@ -97,12 +98,13 @@ class RightsScreen extends StatelessWidget {
                         ),
                       ),
                   const SizedBox(height: 8),
+                  OptionGroup(inset: 18, children: [
                   for (final right in Right.values)
                     if (right != Right.leave || member.role == Role.child)
                       SwitchListTile(
                         contentPadding:
-                            const EdgeInsets.symmetric(horizontal: 14),
-                        title: Text(s.rightName(right), style: text.titleMedium),
+                            const EdgeInsets.symmetric(horizontal: 18),
+                        title: Text(s.rightName(right), style: text.titleMedium?.copyWith(fontSize: 16)),
                         value: rights.contains(right),
                         onChanged: mayChange && !member.isAdmin
                             ? (on) => runOrExplain(
@@ -116,6 +118,7 @@ class RightsScreen extends StatelessWidget {
                                 )
                             : null,
                       ),
+                  ]),
                   if (mayChange && member.ownRights != null)
                     TextButton(
                       onPressed: () => runOrExplain(

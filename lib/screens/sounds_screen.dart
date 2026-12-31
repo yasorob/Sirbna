@@ -8,6 +8,8 @@ import '../l10n/strings.dart';
 import '../theme.dart';
 import '../widgets/brand_header.dart';
 import '../widgets/layout.dart';
+import '../widgets/motion.dart';
+import '../widgets/option_row.dart';
 
 /// The sound for a message, an arrival and a call. Tapping one plays it.
 class SoundsScreen extends StatefulWidget {
@@ -37,32 +39,20 @@ class _SoundsScreenState extends State<SoundsScreen> {
               child: ListView(
                 padding: const EdgeInsets.fromLTRB(16, 18, 16, 24),
                 children: [
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 4,
-                    children: [
+                  Segments<SoundKind>(
+                    options: [
                       for (final kind in SoundKind.values)
-                        ChoiceChip(
-                          label: Text(s.soundFor(kind)),
-                          selected: kind == _kind,
-                          showCheckmark: false,
-                          onSelected: (_) => setState(() => _kind = kind),
-                        ),
+                        (kind, s.soundFor(kind)),
                     ],
+                    picked: _kind,
+                    onPick: (kind) => setState(() => _kind = kind),
                   ),
                   const SizedBox(height: 14),
+                  OptionGroup(inset: 64, children: [
                   for (final choice in soundChoices)
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 8),
-                      child: Semantics(
+                      Semantics(
                         selected: choice == picked,
-                        child: Material(
-                          color: choice == picked ? palette.soft : palette.card,
-                          borderRadius: BorderRadius.circular(18),
-                          child: ListTile(
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(18),
-                            ),
+                        child: ListTile(
                             minTileHeight: 62,
                             leading: SizedBox(
                               width: 34,
@@ -95,9 +85,8 @@ class _SoundsScreenState extends State<SoundsScreen> {
                               unawaited(alerts.preview(_kind, choice));
                             },
                           ),
-                        ),
                       ),
-                    ),
+                  ]),
                   const SizedBox(height: 8),
                   Text(s.sosSoundNote, style: text.bodySmall),
                 ],

@@ -10,6 +10,8 @@ import '../theme.dart';
 import '../widgets/brand_header.dart';
 import '../widgets/layout.dart';
 import '../widgets/member_pin.dart';
+import '../widgets/motion.dart';
+import '../widgets/option_row.dart';
 
 class HistoryScreen extends StatefulWidget {
   const HistoryScreen({super.key});
@@ -33,6 +35,12 @@ class _HistoryScreenState extends State<HistoryScreen> {
       for (final e in store.events)
         if (only == null || e.memberId == only) e,
     ];
+    final days = <(String, List<FamilyEvent>)>[];
+    for (final event in events) {
+      final day = s.day(event.at, store.now);
+      if (days.isEmpty || days.last.$1 != day) days.add((day, []));
+      days.last.$2.add(event);
+    }
     return Column(
       children: [
         BrandHeader(title: s.history, subtitle: s.historyNote),
@@ -53,12 +61,6 @@ class _HistoryScreenState extends State<HistoryScreen> {
                       label: Text(name),
                       selected: id == only,
                       showCheckmark: false,
-                      side: BorderSide.none,
-                      backgroundColor: palette.card,
-                      selectedColor: palette.accent,
-                      labelStyle: TextStyle(
-                        color: id == only ? palette.onAccent : palette.ink,
-                      ),
                       onSelected: (_) => setState(() => _only = id),
                     ),
                   ),
@@ -69,12 +71,12 @@ class _HistoryScreenState extends State<HistoryScreen> {
           child: events.isEmpty
               ? EmptyFlight(text: s.historyEmpty)
               : Narrow(child: ListView.builder(
-                  padding: const EdgeInsets.fromLTRB(18, 8, 18, 24),
-                  itemCount: events.length + 1,
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+                  itemCount: days.length + 1,
                   itemBuilder: (context, i) {
-                    if (i == events.length) {
+                    if (i == days.length) {
                       return Padding(
-                        padding: const EdgeInsets.all(16),
+                        padding: const EdgeInsets.all(12),
                         child: Text(
                           s.historyKept(FamilyStore.historyDays),
                           textAlign: TextAlign.center,
@@ -82,24 +84,29 @@ class _HistoryScreenState extends State<HistoryScreen> {
                         ),
                       );
                     }
-                    final event = events[i];
-                    final day = s.day(event.at, store.now);
-                    final newDay =
-                        i == 0 || s.day(events[i - 1].at, store.now) != day;
-                    return Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        if (newDay)
-                          Padding(
-                            padding: const EdgeInsets.only(top: 10, bottom: 4),
-                            child: Text(
-                              day,
-                              style: text.titleMedium
-                                  ?.copyWith(color: palette.accent),
+                    final (day, those) = days[i];
+                    return Appear(
+                      key: ValueKey('$_only $day'),
+                      order: i,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          GroupTitle(day),
+                          Raised(
+                            margin: const EdgeInsets.only(bottom: 16),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 16,
+                              vertical: 8,
+                            ),
+                            child: Column(
+                              children: [
+                                for (final event in those)
+                                  _EventRow(store: store, event: event),
+                              ],
                             ),
                           ),
-                        _EventRow(store: store, event: event),
-                      ],
+                        ],
+                      ),
                     );
                   },
                 )),
@@ -143,7 +150,7 @@ class _EventRow extends StatelessWidget {
                   bottom: 0,
                   child: CircleAvatar(
                     radius: 11,
-                    backgroundColor: palette.surface,
+                    backgroundColor: palette.raised,
                     child: CircleAvatar(
                       radius: 9,
                       backgroundColor:

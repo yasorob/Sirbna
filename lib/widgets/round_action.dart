@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../theme.dart';
+import 'motion.dart';
 
 /// One of a row of round buttons with a word under each. Gray without [onTap].
 class RoundAction extends StatelessWidget {
@@ -20,8 +21,9 @@ class RoundAction extends StatelessWidget {
     final palette = context.palette;
     final on = onTap != null;
     return Expanded(
-      child: InkWell(
-        borderRadius: BorderRadius.circular(18),
+      child: Pressable(
+        child: InkWell(
+        borderRadius: BorderRadius.circular(22),
         onTap: onTap,
         child: Padding(
           padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 2),
@@ -29,8 +31,10 @@ class RoundAction extends StatelessWidget {
             children: [
               CircleAvatar(
                 radius: 26,
-                backgroundColor: on ? palette.accent : palette.card,
-                foregroundColor: on ? palette.onAccent : palette.muted,
+                backgroundColor: on ? palette.soft : palette.card,
+                foregroundColor: on
+                    ? palette.accent
+                    : palette.muted.withValues(alpha: 0.6),
                 child: Icon(icon),
               ),
               const SizedBox(height: 6),
@@ -44,6 +48,7 @@ class RoundAction extends StatelessWidget {
             ],
           ),
         ),
+      ),
       ),
     );
   }

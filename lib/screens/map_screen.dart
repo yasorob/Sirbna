@@ -21,6 +21,7 @@ import '../widgets/layout.dart';
 import '../widgets/member_layer.dart';
 import '../widgets/member_pin.dart';
 import '../widgets/run_or_explain.dart';
+import '../widgets/motion.dart';
 import 'always_on_screen.dart';
 import 'ask_sheet.dart';
 import 'invite_screen.dart';
@@ -969,14 +970,18 @@ class _FamilySheet extends StatelessWidget {
               label: Text(s.inviteFamily),
             )
           else
-            FilledButton(
-              onPressed: asking ? null : onAsk,
-              child: Text(asking ? s.asking : s.whereAreYou),
+            Pressable(
+              child: FilledButton.icon(
+                onPressed: asking ? null : onAsk,
+                icon: const Icon(Icons.question_answer_rounded, size: 21),
+                label: Text(asking ? s.asking : s.whereAreYou),
+              ),
             ),
           if (!alone)
             Padding(
-              padding: const EdgeInsets.only(top: 4),
+              padding: const EdgeInsets.only(top: 8),
               child: Row(
+                spacing: 8,
                 children: [
                   for (final (icon, label, onTap) in [
                     (
@@ -995,6 +1000,10 @@ class _FamilySheet extends StatelessWidget {
                   ])
                     Expanded(
                       child: TextButton.icon(
+                        style: TextButton.styleFrom(
+                          backgroundColor: palette.soft,
+                          minimumSize: const Size.fromHeight(44),
+                        ),
                         onPressed: onTap,
                         icon: Icon(icon, size: 20),
                         label: Text(

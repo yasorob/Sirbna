@@ -11,6 +11,7 @@ import '../widgets/layout.dart';
 import '../widgets/member_pin.dart';
 import '../widgets/option_row.dart';
 import '../widgets/run_or_explain.dart';
+import '../widgets/motion.dart';
 import 'invite_screen.dart';
 import 'member_sheet.dart';
 import 'profile_screen.dart';
@@ -65,14 +66,12 @@ class FamilyScreen extends StatelessWidget {
               child: ListView(
                 padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
                 children: [
+                  Appear(child: OptionGroup(inset: 80, children: [
                   for (final (i, m) in members.indexed)
                     ListTile(
                       contentPadding: const EdgeInsets.symmetric(
-                        horizontal: 8,
-                        vertical: 2,
-                      ),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(18),
+                        horizontal: 16,
+                        vertical: 4,
                       ),
                       leading: MemberAvatar(
                         member: m,
@@ -94,7 +93,8 @@ class FamilyScreen extends StatelessWidget {
                           ? open(const ProfileScreen())
                           : showMemberSheet(context, m.id),
                     ),
-                  const SizedBox(height: 14),
+                  ])),
+                  Appear(order: 1, child: OptionGroup(children: [
                   if (store.can(Right.invite))
                   OptionRow(
                     icon: Icons.person_add_alt_1_rounded,
@@ -113,13 +113,13 @@ class FamilyScreen extends StatelessWidget {
                       title: s.stepDown,
                       onTap: () => _stepDown(context, store),
                     ),
-                  const SizedBox(height: 6),
+                  ])),
                   Text(s.speedAlerts, style: text.titleMedium),
                   Text(s.speedAlertsNote, style: text.bodySmall),
                   const SizedBox(height: 8),
                   Wrap(
                     spacing: 8,
-                    runSpacing: 4,
+                    runSpacing: 8,
                     children: [
                       for (final limit in const [null, 80, 100, 120, 140])
                         ChoiceChip(

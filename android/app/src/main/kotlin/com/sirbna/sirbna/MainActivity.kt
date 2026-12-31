@@ -27,8 +27,9 @@ class MainActivity : FlutterActivity() {
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
-        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "sirbna/widgets")
-            .setMethodCallHandler { call, result ->
+        val taps = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "sirbna/widgets")
+        widgets = taps
+        taps.setMethodCallHandler { call, result ->
                 if (call.method == "takeTap") {
                     result.success(tapped)
                     tapped = null
@@ -77,6 +78,7 @@ class MainActivity : FlutterActivity() {
     }
 
     override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
+        widgets = null
         CallService.channel = null
         CallService.hide(this)
         super.cleanUpFlutterEngine(flutterEngine)
@@ -87,6 +89,7 @@ class MainActivity : FlutterActivity() {
         if (uri?.scheme == "sirbna") {
             tapped = uri.toString()
             Log.i("Sirbna", "tapped ${uri.host}")
+            widgets?.invokeMethod("tapped", null)
         }
     }
 

@@ -23,6 +23,7 @@ import '../widgets/layout.dart';
 import '../widgets/run_or_explain.dart';
 import '../widgets/side_bar.dart';
 import '../widgets/update_bar.dart';
+import '../widgets/motion.dart';
 import 'account_screen.dart';
 import 'arrival_sheet.dart';
 import 'call_screen.dart';
@@ -96,6 +97,7 @@ class ShellScreenState extends State<ShellScreen>
       ..addListener(_showWidgets);
     _calls.addListener(_onCall);
     CallKeeper.listen(() => unawaited(_calls.hangUp()));
+    HomeWidgets.listen(() => unawaited(_takeWidgetTap()));
     WidgetsBinding.instance.addObserver(this);
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       _calls.start();
@@ -307,6 +309,7 @@ class ShellScreenState extends State<ShellScreen>
   /// Opens what a widget or a notification stands for.
   Future<void> openTap(Uri uri) async {
     final ready = await _isReady();
+    debugPrint('Tapped ${uri.host}: $ready');
     if (!ready || !mounted) return;
     if (uri.host == 'call') {
       final id = uri.queryParameters['id'];
@@ -595,8 +598,10 @@ class ShellScreenState extends State<ShellScreen>
         badge: 0,
       ),
     ];
-    final pages = IndexedStack(
+    final pages = TabFade(
       key: _pagesKey,
+      tab: _tab,
+      child: IndexedStack(
       index: _tab,
       children: [
         MapScreen(
@@ -608,6 +613,7 @@ class ShellScreenState extends State<ShellScreen>
         const HistoryScreen(),
         const AccountScreen(),
       ],
+    ),
     );
     // The back button returns to the map before it leaves the app.
     return PopScope(

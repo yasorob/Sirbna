@@ -14,6 +14,7 @@ import '../theme.dart';
 import '../widgets/layout.dart';
 import '../widgets/member_pin.dart';
 import '../widgets/open_link.dart';
+import '../widgets/motion.dart';
 
 /// A voice call, from ringing to its end. Closes itself.
 class CallScreen extends StatefulWidget {
@@ -98,7 +99,13 @@ class _CallScreenState extends State<CallScreen> {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     if (other != null)
-                      CircleAvatar(
+                      Halo(
+                        color: SirbnaColors.tealLight,
+                        radius: small ? 50 : 66,
+                        isOn: calls.phase == CallPhase.incoming ||
+                            calls.phase == CallPhase.outgoing ||
+                            calls.phase == CallPhase.connecting,
+                        child: CircleAvatar(
                         radius: small ? 50 : 66,
                         backgroundColor: Colors.white,
                         child: MemberAvatar(
@@ -106,6 +113,7 @@ class _CallScreenState extends State<CallScreen> {
                           color: lookColor(other.color, index),
                           radius: small ? 45 : 60,
                         ),
+                      ),
                       ),
                     SizedBox(height: small ? 8 : 20),
                     Text(
@@ -301,7 +309,7 @@ class _CallBarState extends State<CallBar> {
         .titleMedium
         ?.copyWith(color: Colors.white);
     return Material(
-      color: SirbnaColors.teal,
+      color: SirbnaColors.tealDark,
       child: InkWell(
         onTap: widget.onOpen,
         child: Padding(

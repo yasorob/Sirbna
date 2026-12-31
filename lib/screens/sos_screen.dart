@@ -9,6 +9,7 @@ import '../l10n/strings.dart';
 import '../theme.dart';
 import '../widgets/layout.dart';
 import '../widgets/run_or_explain.dart';
+import '../widgets/motion.dart';
 
 Future<void> openSos(BuildContext context) => Navigator.of(context).push(
       MaterialPageRoute<void>(builder: (_) => const SosScreen()),
@@ -111,7 +112,24 @@ class _SosScreenState extends State<SosScreen>
   Widget _openCall(BuildContext context) {
     final s = S.of(context);
     return _layOut(
-      const Icon(Icons.campaign_rounded, size: 110, color: SirbnaColors.fazaa),
+      const Halo(
+        color: SirbnaColors.fazaa,
+        radius: 78,
+        child: SizedBox.square(
+          dimension: 156,
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              color: Colors.white,
+              shape: BoxShape.circle,
+            ),
+            child: Icon(
+              Icons.campaign_rounded,
+              size: 84,
+              color: SirbnaColors.fazaa,
+            ),
+          ),
+        ),
+      ),
       [
         _Message(s.sosSent),
         _Notice(s.sosSentNote),
@@ -153,7 +171,11 @@ class _SosScreenState extends State<SosScreen>
             },
             onPointerUp: (_) => _release(),
             onPointerCancel: (_) => _release(),
-            child: SizedBox.square(
+            child: Halo(
+              color: SirbnaColors.fazaa,
+              radius: 108,
+              isOn: _state == _SosState.ready,
+              child: SizedBox.square(
               dimension: 230,
               child: Stack(
                 fit: StackFit.expand,
@@ -184,6 +206,7 @@ class _SosScreenState extends State<SosScreen>
                   ),
                 ],
               ),
+            ),
             ),
             ),
           ),

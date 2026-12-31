@@ -11,6 +11,7 @@ import '../theme.dart';
 import '../widgets/brand_header.dart';
 import '../widgets/layout.dart';
 import '../widgets/member_pin.dart';
+import '../widgets/motion.dart';
 import 'call_screen.dart';
 
 /// The calls of the last 30 days, with the missed ones in red.
@@ -56,27 +57,10 @@ class _CallsScreenState extends State<CallsScreen> {
           BrandHeader(title: s.callLog, canGoBack: true),
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
-            child: Row(
-              children: [
-                for (final only in [false, true])
-                  Padding(
-                    padding: const EdgeInsetsDirectional.only(end: 8),
-                    child: ChoiceChip(
-                      label: Text(only ? s.callsMissed : s.everyone),
-                      selected: only == _onlyMissed,
-                      showCheckmark: false,
-                      side: BorderSide.none,
-                      backgroundColor: palette.card,
-                      selectedColor: palette.accent,
-                      labelStyle: TextStyle(
-                        color: only == _onlyMissed
-                            ? palette.onAccent
-                            : palette.ink,
-                      ),
-                      onSelected: (_) => setState(() => _onlyMissed = only),
-                    ),
-                  ),
-              ],
+            child: Segments<bool>(
+              options: [(false, s.everyone), (true, s.callsMissed)],
+              picked: _onlyMissed,
+              onPick: (only) => setState(() => _onlyMissed = only),
             ),
           ),
           Expanded(

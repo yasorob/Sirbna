@@ -15,6 +15,7 @@ import '../widgets/layout.dart';
 import '../widgets/run_or_explain.dart';
 import '../widgets/open_link.dart';
 import '../widgets/option_row.dart';
+import '../widgets/motion.dart';
 import 'checks_screen.dart';
 import 'place_editor.dart';
 
@@ -97,17 +98,16 @@ class PlacesScreen extends StatelessWidget {
                   ],
                 ),
               ],
+              if (store.places.isNotEmpty)
+              Appear(child: OptionGroup(inset: 76, children: [
               for (final place in store.places)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 10),
-                  child: Material(
-                    color: palette.card,
-                    borderRadius: BorderRadius.circular(20),
-                    child: InkWell(
-                      borderRadius: BorderRadius.circular(20),
+                    InkWell(
                       onTap: mayChange ? () => _edit(context, place) : null,
                       child: Padding(
-                        padding: const EdgeInsets.all(14),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 14,
+                          vertical: 13,
+                        ),
                         child: Row(
                           children: [
                             CircleAvatar(
@@ -146,8 +146,8 @@ class PlacesScreen extends StatelessWidget {
                         ),
                       ),
                     ),
-                  ),
-                ),
+              ])),
+              Appear(order: 1, child: OptionGroup(children: [
               if (MapLinks.canBeShared && mayChange)
                 OptionRow(
                   icon: Icons.travel_explore_rounded,
@@ -164,6 +164,7 @@ class PlacesScreen extends StatelessWidget {
                     ),
                   ),
                 ),
+              ])),
             ],
           )),
         ),

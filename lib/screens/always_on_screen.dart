@@ -127,8 +127,8 @@ class _Need extends StatelessWidget {
       margin: const EdgeInsets.only(bottom: 12),
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: isMissing ? palette.soft : palette.card,
-        borderRadius: BorderRadius.circular(22),
+        color: isMissing ? palette.soft : palette.raised,
+        borderRadius: BorderRadius.circular(24),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
