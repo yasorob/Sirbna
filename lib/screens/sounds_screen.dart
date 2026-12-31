@@ -9,7 +9,7 @@ import '../theme.dart';
 import '../widgets/brand_header.dart';
 import '../widgets/layout.dart';
 
-/// Which bird sings for a message, an arrival and a call. Tapping one plays it.
+/// The sound for a message, an arrival and a call. Tapping one plays it.
 class SoundsScreen extends StatefulWidget {
   const SoundsScreen({super.key});
 
