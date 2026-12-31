@@ -1077,7 +1077,7 @@ class S {
   String get sosButton => _('فزعة', 'SOS');
   String get sosHold => _('اضغط ثلاث ثواني', 'Hold for three seconds');
   String get sosSending => _('نرسل الحين...', 'Sending...');
-  String get sosSent => _('وصّلنا فزعتك للعائلة', 'Your SOS was sent');
+  String get sosSent => _('أرسلنا فزعتك للعائلة', 'Your SOS was sent');
   String get sosFailed => _(
         'ما قدرنا نرسل. اتصل بأحد الحين.',
         "Couldn't send it. Call someone now.",
