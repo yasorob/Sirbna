@@ -155,7 +155,6 @@ class ShellScreenState extends State<ShellScreen>
   }
 
   void _open(int tab) {
-    debugPrint('Tab $tab after $_tab ${StackTrace.current.toString().split('\n').take(5).join(' < ')}');
     // A message about the chat would cover the field to answer in.
     ScaffoldMessenger.of(context).clearSnackBars();
     // The keyboard would lie over the tabs, and over the next page.
@@ -303,7 +302,6 @@ class ShellScreenState extends State<ShellScreen>
   /// Opens what a widget or a notification stands for.
   Future<void> openTap(Uri uri) async {
     final ready = await _isReady();
-    debugPrint('Tapped ${uri.host}, ready: $ready');
     if (!ready || !mounted) return;
     if (uri.host == 'call') {
       final id = uri.queryParameters['id'];
