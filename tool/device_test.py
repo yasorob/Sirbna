@@ -233,12 +233,19 @@ def check_bird(when):
     if not tunes:
         failed.append(f"no bird {when}")
         print(f"FAIL  no bird was heard, {when}")
-        print(shell("logcat -g"))
-        words = "sirbna.sounds|NotificationPlayer|RingtonePlayer|NotificationService|MediaPlayer|UriGrants|SoundProvider"
-        print("\n".join(line[:260] for line in log.splitlines() if re.search(words, line))[-6000:])
-        print("lines", len(log.splitlines()), log.splitlines()[1][:60] if log else "")
-        print(shell("dumpsys audio | grep -A9 -i 'STREAM_NOTIFICATION\\|STREAM_RING\\|ringer mode'")[:2500])
-        print(shell("dumpsys notification | grep -i 'mSoundNotif\\|mDisableNotificationEffects\\|mCallState\\|mSystemReady\\|mZenMode\\|disabledEffects\\|mListenerHints'")[:1500])
+        audio = shell("dumpsys audio")
+        at = audio.find("Audio Focus")
+        print(audio[at:at + 900])
+        for name in ("STREAM_NOTIFICATION:", "STREAM_RING:"):
+            at = audio.find(name)
+            print(audio[at:at + 260])
+        print("\n".join(l for l in audio.splitlines() if re.search("(?i)ringer mode|exclusive|requestAudioFocus|abandonAudioFocus", l))[-2500:])
+        notes = shell("dumpsys notification")
+        print("\n".join(l[:200] for l in notes.splitlines() if re.search("mSoundNotif|DisableNotificationEffects|mCallState|mSystemReady|mInterruptionFilter|mZenMode|HintsRequest", l)))
+        lines = log.splitlines()
+        asked = [i for i, l in enumerate(lines) if "granting content://com.sirbna" in l]
+        if asked:
+            print("\n".join(l[:200] for l in lines[max(0, asked[-1] - 25):asked[-1] + 60]))
     for line in log.splitlines():
         if "sirbna.sounds" in line and re.search("(?i)fail|error|exception|denied", line):
             failed.append("sound refused")
