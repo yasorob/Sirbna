@@ -247,17 +247,17 @@ def check_call(mom):
     if joined and after["frames"] - before["frames"] < 1000:
         failed.append("call cut behind")
         print("FAIL  the sound stopped behind the other app")
-    tap("Mom", tries=4)
-    time.sleep(2)
+    # The screen can't be read while the time on it runs, so by place.
+    old = int(shell("getprop ro.build.version.sdk")) < 31
+    touch(0.3, 0.27 if old else 0.284)
+    time.sleep(3)
     shot("call-reopened")
     wait("tapping it opens the call", shows("Speaker"), 20)
     shell("input keyevent KEYCODE_HOME")
     time.sleep(1)
     shell("cmd statusbar expand-notifications")
     time.sleep(2)
-    if not (tap_any_case("Hang Up") or tap_any_case("End")):
-        print("note  no button to end it in sight")
-        shot("no-end")
+    touch(0.075 if old else 0.39, 0.315 if old else 0.352)
     wait("the button on it ends the call", lambda: all(c["status"] == "ended" for c in mom.read("calls") if c["id"] == call["id"]), 20)
     shell("cmd statusbar collapse")
     wait("and it goes", lambda: "call_on_1" not in notifications(), 15)
@@ -421,6 +421,11 @@ def check_plans(mom):
     check_call(mom)
     check_shared(mom)
     tap("Map", last=True)
+
+
+def touch(x, y):
+    size = re.search(r"(\d+)x(\d+)", shell("wm size"))
+    shell(f"input tap {int(int(size[1]) * x)} {int(int(size[2]) * y)}")
 
 
 def tap_any_case(label):
