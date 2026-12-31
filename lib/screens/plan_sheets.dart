@@ -284,6 +284,7 @@ class _MeetupSheet extends StatelessWidget {
     final me = store.me;
     final mine = meetup.answers[me?.id];
     final canEnd = (me?.isAdmin ?? false) ||
+        me?.role == Role.deputy ||
         meetup.madeBy == null ||
         meetup.madeBy == me?.id;
     return SafeArea(

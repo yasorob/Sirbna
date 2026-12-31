@@ -4,6 +4,7 @@ import '../app.dart';
 import '../brand/flight.dart';
 import '../brand/looks.dart';
 import '../data/family_store.dart';
+import '../data/models.dart';
 import '../data/plans.dart';
 import '../l10n/strings.dart';
 import '../theme.dart';
@@ -63,6 +64,7 @@ class ChecksScreen extends StatelessWidget {
     final palette = context.palette;
     final text = Theme.of(context).textTheme;
     final checks = store.plans.checks;
+    final mayChange = store.can(Right.checks);
     return Scaffold(
       body: Column(
         children: [
@@ -114,7 +116,7 @@ class ChecksScreen extends StatelessWidget {
                               )}\n${s.days(check.days)}',
                               style: text.bodySmall,
                             ),
-                            trailing: IconButton(
+                            trailing: !mayChange ? null : IconButton(
                               tooltip: s.delete,
                               icon: const Icon(Icons.delete_outline_rounded),
                               onPressed: () => runOrExplain(
@@ -122,7 +124,9 @@ class ChecksScreen extends StatelessWidget {
                                 () => store.repository.deleteCheck(check.id!),
                               ),
                             ),
-                            onTap: () => _edit(context, store, check),
+                            onTap: mayChange
+                                ? () => _edit(context, store, check)
+                                : null,
                           ),
                         ),
                       ),
@@ -136,6 +140,7 @@ class ChecksScreen extends StatelessWidget {
               ),
             ),
           ),
+          if (mayChange)
           SafeArea(
             top: false,
             child: Narrow(

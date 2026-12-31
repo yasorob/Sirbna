@@ -118,6 +118,21 @@ class FakeRepository implements FamilyRepository {
   Future<void> removeMember(String memberId) async => _check();
 
   @override
+  Future<void> setRole(String memberId, Role role) async {
+    _check();
+    roles.add((memberId, role));
+  }
+
+  final roles = <(String, Role)>[];
+  final rights = <(String, Set<Right>?)>[];
+
+  @override
+  Future<void> setRights(String memberId, Set<Right>? next) async {
+    _check();
+    rights.add((memberId, next));
+  }
+
+  @override
   Future<void> setAdmin(String memberId, bool isAdmin) async {
     _check();
     admins.add((memberId, isAdmin));

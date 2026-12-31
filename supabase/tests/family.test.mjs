@@ -262,8 +262,8 @@ test('the family can let back in someone who lost their code', async () => {
 test('only an admin manages the family, and there is always one', async () => {
   await family();
   const mom = people.mom;
-  await assert.rejects(as('sara', 'select remove_member($1)', [mom]), /admin_only/);
-  await assert.rejects(as('sara', "select rename_family('x')"), /admin_only/);
+  await assert.rejects(as('sara', 'select remove_member($1)', [mom]), /admin_only|not_allowed/);
+  await assert.rejects(as('sara', "select rename_family('x')"), /admin_only|not_allowed/);
   await assert.rejects(as('mom', 'select remove_member($1)', [mom]), /not_yourself/);
   await as('mom', "select rename_family('سرب جديد')");
   assert.equal((await as('sara', 'select name from families'))[0].name, 'سرب جديد');
@@ -718,7 +718,7 @@ test('a route is kept only for who turned it on, and goes with it', async () => 
 test('speeding is told after two readings, and not again right away', async () => {
   await family();
   await as('sara', 'select set_route_sharing(true)');
-  await assert.rejects(as('sara', 'select set_speed_limit(120)'), /admin_only/);
+  await assert.rejects(as('sara', 'select set_speed_limit(120)'), /admin_only|not_allowed/);
   await as('mom', 'select set_speed_limit(120)');
   const drive = (m, speed) => as('sara', 'select update_location($1, $2, 50, $3)', [...north(m), speed]);
   await drive(0, 110);
@@ -813,6 +813,42 @@ test('the widgets of a closed phone see the family, and ask', async () => {
   assert.equal(await ask(device.mom.key), 'asked');
   assert.equal((await as('mom', "select * from messages where kind = 'ask'")).length, 1);
   assert.equal(await ask('nope'), null);
+});
+
+test('a child changes nothing of the family, until an admin allows it', async () => {
+  const id = await family();
+  const add = (who) => as(who, "insert into places (family_id, name, lat, lng) values ($1, 'مكان', 24.7, 46.6)", [id]);
+  const child = people.sara;
+  await assert.rejects(as('sara', "select set_role($1, 'child')", [people.mom]), /admin_only/);
+  await as('mom', "select set_role($1, 'child')", [child]);
+  await assert.rejects(add('sara'), /row-level security/);
+  assert.equal((await as('sara', "update places set name = 'x' returning id")).length, 0);
+  assert.equal((await as('sara', 'delete from places returning id')).length, 0);
+  for (const what of ["renew_invite()", "leave_family()", "rename_family('x')", `make_return_code('${people.mom}')`, `remove_member('${people.mom}')`]) {
+    await assert.rejects(as('sara', `select ${what}`), /not_allowed/, what);
+  }
+  await assert.rejects(as('sara', "select set_rights($1, array['places'])", [child]), /admin_only/);
+  await as('mom', "select set_rights($1, array['places'])", [child]);
+  await add('sara');
+  await assert.rejects(as('mom', "select set_rights($1, array['fly'])", [child]), /check/);
+  // Another role starts afresh.
+  await as('mom', "select set_role($1, 'member')", [child]);
+  assert.equal((await as('mom', 'select rights from members where id = $1', [child]))[0].rights, null);
+  await as('sara', 'select leave_family()');
+});
+
+test('a deputy helps, but not against the ones who run the family', async () => {
+  await three();
+  await as('mom', "select set_role($1, 'deputy')", [people.sara]);
+  await as('sara', "select rename_family('بيتنا')");
+  await assert.rejects(as('sara', 'select remove_member($1)', [people.mom]), /admin_only/);
+  await assert.rejects(as('sara', "select set_role($1, 'child')", [people.stranger]), /admin_only/);
+  await assert.rejects(as('stranger', 'select make_return_code($1)', [people.sara]), /admin_only/);
+  await as('sara', 'select remove_member($1)', [people.stranger]);
+  await assert.rejects(as('mom', "select set_role($1, 'child')", [people.mom]), /last_admin/);
+  // The deputy takes over when the admin leaves.
+  await as('mom', 'select leave_family()');
+  assert.equal((await as('sara', 'select role from members'))[0].role, 'admin');
 });
 
 test('everyone hears about a place that is added, changed or deleted', async () => {

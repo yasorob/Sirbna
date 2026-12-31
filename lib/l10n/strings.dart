@@ -71,6 +71,10 @@ class S {
             'هذي للمشرف بس.',
             'Only an admin can do this.',
           ),
+        FamilyError.notAllowed => _(
+            'هذي مو من صلاحياتك. اطلبها من المشرف.',
+            "You're not allowed to do this. Ask an admin.",
+          ),
         FamilyError.busy => _(
             'في مكالمة ثانية الحين.',
             'On another call right now.',
@@ -166,8 +170,8 @@ class S {
         (
           _('برضاك أنت', 'Only if you want to'),
           _(
-            'توقّف مشاركة مكانك متى ما تبي. ما نبيع بياناتك، ولا فيه إعلانات. مجاني للكل.',
-            'Stop sharing whenever you like. No ads, and your data is never sold. Free for everyone.',
+            'مكانك لعائلتك بس. ما نبيع بياناتك، ولا فيه إعلانات. مجاني للكل.',
+            'Only your family sees where you are. No ads, and your data is never sold. Free for everyone.',
           ),
         ),
       ];
@@ -189,8 +193,8 @@ class S {
   String get needInvite => _('اكتب اسمك والرمز', 'Enter your name and the code');
   String get needReturn => _('اكتب رمز الرجوع', 'Enter your return code');
   String get consentNote => _(
-        'كل واحد يشارك مكانه برضاه، ويوقّف المشاركة متى ما يبي.',
-        'Everyone shares their location by choice, and can stop at any time.',
+        'كل واحد يشارك مكانه برضاه. وإذا ما تبي تشارك، طفّ الموقع من الجوال.',
+        "Everyone shares by choice. If you don't want to share, turn off location on your phone.",
       );
   String get returnNote => _(
         'حذفت التطبيق أو غيّرت جوالك؟ رمز الرجوع يرجّعك بنفس اسمك وسجلك. ضاع الرمز؟ أي أحد من عائلتك يطلّعه لك: يضغط على اسمك، ثم «رمز رجوع».',
@@ -668,6 +672,10 @@ class S {
       'admin_on' => _('الإشراف صار مع $about', '$about is now an admin'),
       'admin_off' =>
         _('$about ترك الإشراف', '$about is no longer an admin'),
+      'role_deputy' => _('$about: الدور صار نائب المشرف', '$about is now a deputy'),
+      'role_member' => _('$about: الدور صار عضو', '$about is now a member'),
+      'role_child' => _('$about: الدور صار طفل', '$about is now in child mode'),
+      'rights' => _('تعديل صلاحيات $about', 'What $about can do was changed'),
       'battery' =>
         _('بطارية $who وصلت $about%', "$who's battery is at $about%"),
       'going' => _('$who بالطريق إلى $about', '$who is on the way to $about'),
@@ -737,12 +745,56 @@ class S {
       _('تعطي $name الإشراف؟', 'Make $name an admin?');
   String get adminCan => _('وش يقدر يسوي المشرف؟', 'What can an admin do?');
   String get adminCanNote => _(
-        'يغيّر اسم العائلة، ويخرج شخص منها، ويحذف أي رسالة من محادثة العائلة، ويعطي الإشراف لغيره. ما يشوف المحادثات الخاصة، وما يقدر يشوف مكان أحد موقّف المشاركة، ولا يشغّلها بداله.',
-        "Rename the family, remove someone, delete any message in the family chat, and make others admins. An admin can't see private chats, or where someone is while they have paused sharing, or turn it back on for them.",
+        'كل شي في العائلة، ويحدد دور كل شخص وصلاحياته: نائب، عضو، أو طفل. بس ما يشوف المحادثات الخاصة.',
+        "Everything in the family, and choose what each person is and can do: deputy, member or child. But an admin can't see private chats.",
+      );
+  String get roleAndRights => _('الدور والصلاحيات', 'Role and rights');
+  String get myRights => _('صلاحياتي', 'What I can do');
+  String get myRightsNote =>
+      _('يحددها المشرف.', 'An admin decides this.');
+  String roleName(Role role) => switch (role) {
+        Role.admin => admin,
+        Role.deputy => _('نائب المشرف', 'Deputy'),
+        Role.member => _('عضو', 'Member'),
+        Role.child => _('طفل', 'Child'),
+      };
+  String roleNote(Role role) => switch (role) {
+        Role.admin => _('يقدر على كل شي.', 'Can do everything.'),
+        Role.deputy => _(
+            'يساعد المشرف: يدير الأماكن والناس والمحادثة.',
+            'Helps the admin with places, people and the chat.',
+          ),
+        Role.member => _(
+            'يستخدم كل شي، بدون ما يدير العائلة.',
+            'Uses everything, but does not run the family.',
+          ),
+        Role.child => _(
+            'يشارك مكانه ويكلمكم ويطلب فزعة، وما يغيّر شي في العائلة.',
+            "Shares a location, talks and can call for help, but can't change the family.",
+          ),
+      };
+  String rightName(Right right) => switch (right) {
+        Right.places => _('إضافة الأماكن وتعديلها', 'Add and change places'),
+        Right.invite => _('دعوة ناس للعائلة', 'Invite people'),
+        Right.checks => _('تحديد مواعيد الوصول', 'Set arrival times'),
+        Right.meet => _('تحديد مكان اللقاء', 'Set a meeting place'),
+        Right.messages =>
+          _('حذف رسائل غيره في محادثة العائلة', "Delete others' messages"),
+        Right.people => _('إخراج شخص من العائلة', 'Remove people'),
+        Right.family => _(
+            'تغيير اسم العائلة وحد السرعة',
+            'Change the family name and speed limit',
+          ),
+        Right.leave => _('الخروج من العائلة', 'Leave the family'),
+      };
+  String get rightsBack => _('رجّع الأساسي للدور', 'Back to the usual');
+  String get rightsTold => _(
+        'العائلة تعرف إن الصلاحيات تغيّرت، وكل واحد يشوف صلاحياته في «حسابي».',
+        'The family is told that this changed, and everyone sees their own rights under “Me”.',
       );
   String get onlyAdmin => _(
-        'أنت المشرف الوحيد. عشان تترك الإشراف، افتح اسم شخص ثاني واضغط «ترقية لمشرف» أول.',
-        "You're the only admin. To step down, open someone else's name and make them an admin first.",
+        'أنت المشرف الوحيد. عشان تترك الإشراف، افتح اسم شخص ثاني، ثم «الدور والصلاحيات»، واختر «مشرف» أول.',
+        "You're the only admin. To step down, open someone else's name, then “Role and rights”, and pick “Admin” first.",
       );
   String get stepDown => _('اترك الإشراف', 'Step down as admin');
   String get stepDownQuestion => _('تترك الإشراف؟', 'Step down as admin?');
@@ -820,14 +872,6 @@ class S {
   String pausedUntil(String time) =>
       _('مشاركتك متوقفة لين $time', 'Paused until $time');
   String get pausedOpen => _('مشاركتك متوقفة', 'Sharing is paused');
-  String get pauseNote => _(
-        'إذا وقّفتها، تعرف العائلة إنها متوقفة، وما يوصلهم مكانك.',
-        'While paused, your family sees that it is paused, not where you are.',
-      );
-  String get pauseHour => _('ساعة', '1 hour');
-  String get pauseFour => _('4 ساعات', '4 hours');
-  String get pauseOpen => _('لين أرجّعها', 'Until I resume');
-  String get pauseFor => _('وقّفها لمدة', 'Pause for');
   String get resume => _('رجّع المشاركة', 'Resume sharing');
   String get myReturnCode => _('رمز الرجوع', 'My return code');
   String get myReturnNote => _(
@@ -981,8 +1025,8 @@ class S {
       );
   String get needLocation => _('الموقع طول الوقت', 'Location all the time');
   String get needLocationNote => _(
-        'اختر «السماح طوال الوقت». وتقدر توقّف المشاركة من التطبيق متى ما تبي.',
-        'Choose “Allow all the time”. You can still pause sharing in the app whenever you want.',
+        'اختر «السماح طوال الوقت». وتقدر تغيّره من إعدادات الجوال متى ما تبي.',
+        'Choose “Allow all the time”. You can turn it off in the phone settings whenever you want.',
       );
   String get needBattery => _('البطارية بدون قيود', 'Unrestricted battery');
   String get needBatteryNote => _(
@@ -992,8 +1036,8 @@ class S {
   String get watchChannel => _('سربنا وهو مقفول', 'While Sirbna is closed');
   String get watchTitle => _('سربنا معك', 'Sirbna is with you');
   String get watchText => _(
-        'يسمع لعائلتك ويشارك مكانك. توقفها من التطبيق.',
-        'Listening for your family and sharing your location. Pause it in the app.',
+        'يسمع لعائلتك ويشارك مكانك.',
+        'Listening for your family and sharing your location.',
       );
   String get tapToAnswer => _('اضغط عشان ترد', 'Tap to answer');
 
@@ -1176,8 +1220,8 @@ class S {
   String get channelPlaces => _('الوصول والخروج', 'Arrivals and departures');
   String get serviceTitle => _('سربنا شغّال', 'Sirbna is on');
   String get serviceText => _(
-        'افتح التطبيق لتوقف مشاركة مكانك.',
-        'Open the app to stop sharing your location.',
+        'مكانك يوصل لعائلتك.',
+        'Your family can see where you are.',
       );
   String get serviceChannel => _('مشاركة الموقع', 'Location sharing');
 

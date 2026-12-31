@@ -128,6 +128,21 @@ class SupabaseFamilyRepository implements FamilyRepository {
   }
 
   @override
+  Future<void> setRole(String memberId, Role role) async {
+    await _call('set_role', {'member': memberId, 'new_role': role.name});
+    await _reload('members', _loadMembers);
+  }
+
+  @override
+  Future<void> setRights(String memberId, Set<Right>? rights) async {
+    await _call('set_rights', {
+      'member': memberId,
+      'new_rights': rights?.map((r) => r.name).toList(),
+    });
+    await _reload('members', _loadMembers);
+  }
+
+  @override
   Future<void> setAdmin(String memberId, bool isAdmin) async {
     await _call('set_admin', {'member': memberId, 'is_admin': isAdmin});
     _reloadQuietly('members', _loadMembers);
@@ -333,6 +348,13 @@ class SupabaseFamilyRepository implements FamilyRepository {
           updatedAt: _time(row['located_at']),
           isMe: row['id'] == _myId,
           isAdmin: row['role'] == 'admin',
+          role: Role.values.asNameMap()[row['role']] ?? Role.member,
+          ownRights: switch (row['rights']) {
+            final List<dynamic> names => {
+                for (final n in names) ?Right.values.asNameMap()[n],
+              },
+            _ => null,
+          },
           battery: row['battery'] as int?,
           pausedUntil: _time(row['paused_until']),
           color: row['color'] as int?,
@@ -885,6 +907,7 @@ class SupabaseFamilyRepository implements FamilyRepository {
           'too_soon' => FamilyError.tooSoon,
           'name_taken' => FamilyError.nameTaken,
           'admin_only' => FamilyError.adminOnly,
+          'not_allowed' => FamilyError.notAllowed,
           'last_admin' => FamilyError.lastAdmin,
           'busy' => FamilyError.busy,
           'call_over' => FamilyError.callOver,

@@ -239,7 +239,7 @@ class _ChoicePicture extends StatelessWidget {
               child: CircleAvatar(
                 radius: 34,
                 backgroundColor: SirbnaColors.navy,
-                child: Icon(Icons.pause_rounded, color: Colors.white, size: 40),
+                child: Icon(Icons.lock_rounded, color: Colors.white, size: 40),
               ),
             ),
           ],

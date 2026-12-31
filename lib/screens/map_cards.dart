@@ -136,7 +136,9 @@ class SpotCard extends StatelessWidget {
                 RoundAction(
                   icon: Icons.flag_rounded,
                   label: s.meetHere,
-                  onTap: () => planMeetup(context, spot: spot),
+                  onTap: store.can(Right.meet)
+                      ? () => planMeetup(context, spot: spot)
+                      : null,
                 ),
               ],
             ),
@@ -151,7 +153,9 @@ class SpotCard extends StatelessWidget {
                 RoundAction(
                   icon: Icons.bookmark_add_rounded,
                   label: s.saveAsPlace,
-                  onTap: () => Navigator.of(context).push(
+                  onTap: !store.can(Right.places)
+                      ? null
+                      : () => Navigator.of(context).push(
                     MaterialPageRoute<void>(
                       builder: (_) => PlaceEditor(
                         place: Place(

@@ -19,6 +19,7 @@ import 'package:sirbna/data/place_search.dart';
 import 'package:sirbna/l10n/strings.dart';
 import 'package:sirbna/data/plans.dart';
 import 'package:sirbna/screens/widgets_screen.dart';
+import 'package:sirbna/screens/rights_screen.dart';
 import 'package:sirbna/screens/route_screen.dart';
 import 'package:sirbna/screens/plan_sheets.dart';
 import 'package:sirbna/screens/chat_media.dart';
@@ -667,6 +668,14 @@ void main() {
         past('4', 'dad', CallStatus.ended, 26, 42),
         past('5', 'dad', CallStatus.declined, 30),
       ]);
+      await over(
+        'rights',
+        top.push(
+          MaterialPageRoute<Object>(
+            builder: (_) => const RightsScreen(memberId: 'sara'),
+          ),
+        ),
+      );
       await over(
         'calls',
         top.push(MaterialPageRoute<Object>(builder: (_) => const CallsScreen())),

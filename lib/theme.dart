@@ -15,6 +15,10 @@ abstract final class SirbnaColors {
   static const gold = Color(0xFFF2A93B);
   static const slate = Color(0xFF4F6577);
   static const danger = Color(0xFFB3261E);
+
+  /// Asking the family for help: warm, not frightening.
+  static const fazaa = Color(0xFFBF4F38);
+  static const fazaaSoft = Color(0xFFFFEFE7);
 }
 
 /// The colors that change between day and night.

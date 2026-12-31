@@ -18,6 +18,7 @@ import '../widgets/run_or_explain.dart';
 import 'checks_screen.dart';
 import 'plan_sheets.dart';
 import 'profile_screen.dart';
+import 'rights_screen.dart';
 import 'route_screen.dart';
 import 'shell_screen.dart';
 
@@ -122,26 +123,6 @@ class _MemberSheet extends StatelessWidget {
     if (done) navigator.pop();
   }
 
-  Future<void> _setAdmin(
-    BuildContext context,
-    FamilyStore store,
-    Member member,
-  ) async {
-    final s = S.of(context);
-    final sure = member.isAdmin ||
-        await askFirst(
-          context,
-          title: s.makeAdminQuestion(member.name),
-          note: s.adminCanNote,
-          yes: s.makeAdmin,
-        );
-    if (!sure || !context.mounted) return;
-    await runOrExplain(
-      context,
-      () => store.repository.setAdmin(member.id, !member.isAdmin),
-    );
-  }
-
   Future<void> _returnCode(
     BuildContext context,
     FamilyStore store,
@@ -190,6 +171,9 @@ class _MemberSheet extends StatelessWidget {
     final phone = member.phone;
     final battery = member.battery;
     final iAmAdmin = store.me?.isAdmin ?? false;
+    // A deputy can't act against the ones who run the family.
+    final mayRemove = store.can(Right.people) &&
+        (iAmAdmin || member.role.index > Role.deputy.index);
     final alone = member.isMe;
     return SafeArea(
       child: SingleChildScrollView(
@@ -220,9 +204,9 @@ class _MemberSheet extends StatelessWidget {
                               style: text.titleLarge,
                             ),
                           ),
-                          if (member.isAdmin) ...[
+                          if (member.role != Role.member) ...[
                             const SizedBox(width: 8),
-                            Tag(text: s.admin),
+                            Tag(text: s.roleName(member.role)),
                           ],
                         ],
                       ),
@@ -351,18 +335,25 @@ class _MemberSheet extends StatelessWidget {
                   ),
                 ),
               const SizedBox(height: 14),
+              if (store.me?.role != Role.child || store.can(Right.people))
               ListTile(
                 leading: const Icon(Icons.replay_rounded),
                 title: Text(s.makeReturnCode),
                 subtitle: Text(s.returnHint),
                 onTap: () => _returnCode(context, store, member),
               ),
-              if (iAmAdmin) ...[
+              if (iAmAdmin)
                 ListTile(
                   leading: const Icon(Icons.shield_outlined),
-                  title: Text(member.isAdmin ? s.removeAdmin : s.makeAdmin),
-                  onTap: () => _setAdmin(context, store, member),
+                  title: Text(s.roleAndRights),
+                  subtitle: Text(s.roleName(member.role)),
+                  onTap: () => Navigator.of(context).pushReplacement(
+                    MaterialPageRoute<void>(
+                      builder: (_) => RightsScreen(memberId: member.id),
+                    ),
+                  ),
                 ),
+              if (mayRemove)
                 ListTile(
                   leading: const Icon(Icons.person_remove_rounded),
                   iconColor: context.palette.danger,
@@ -370,7 +361,6 @@ class _MemberSheet extends StatelessWidget {
                   title: Text(s.removeFromFamily),
                   onTap: () => _remove(context, store, member),
                 ),
-              ],
             ],
           ],
         ),

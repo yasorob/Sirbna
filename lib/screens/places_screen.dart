@@ -70,6 +70,7 @@ class PlacesScreen extends StatelessWidget {
     final s = S.of(context);
     final palette = context.palette;
     final text = Theme.of(context).textTheme;
+    final mayChange = store.can(Right.places);
     return Column(
       children: [
         BrandHeader(title: s.places, subtitle: s.placesNote),
@@ -79,6 +80,7 @@ class PlacesScreen extends StatelessWidget {
             children: [
               if (store.places.isEmpty) ...[
                 EmptyFlight(text: s.placesEmpty),
+                if (mayChange)
                 Wrap(
                   alignment: WrapAlignment.center,
                   spacing: 10,
@@ -103,7 +105,7 @@ class PlacesScreen extends StatelessWidget {
                     borderRadius: BorderRadius.circular(20),
                     child: InkWell(
                       borderRadius: BorderRadius.circular(20),
-                      onTap: () => _edit(context, place),
+                      onTap: mayChange ? () => _edit(context, place) : null,
                       child: Padding(
                         padding: const EdgeInsets.all(14),
                         child: Row(
@@ -131,11 +133,13 @@ class PlacesScreen extends StatelessWidget {
                               label: s.alertsFor(place.name),
                               child: Switch(
                                 value: place.alerts,
-                                onChanged: (on) => runOrExplain(
-                                  context,
-                                  () => store.repository
-                                      .savePlace(place.withAlerts(on)),
-                                ),
+                                onChanged: !mayChange
+                                    ? null
+                                    : (on) => runOrExplain(
+                                          context,
+                                          () => store.repository
+                                              .savePlace(place.withAlerts(on)),
+                                        ),
                               ),
                             ),
                           ],
@@ -144,7 +148,7 @@ class PlacesScreen extends StatelessWidget {
                     ),
                   ),
                 ),
-              if (MapLinks.canBeShared)
+              if (MapLinks.canBeShared && mayChange)
                 OptionRow(
                   icon: Icons.travel_explore_rounded,
                   title: s.fromGoogle,
@@ -163,6 +167,7 @@ class PlacesScreen extends StatelessWidget {
             ],
           )),
         ),
+        if (mayChange)
         Narrow(child: Padding(
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 14),
           child: FilledButton.icon(

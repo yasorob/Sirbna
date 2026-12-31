@@ -170,8 +170,16 @@ class FamilyStore extends ChangeNotifier {
     if (!(me?.isAdmin ?? false)) return null;
     final others = members.where((m) => !m.isMe);
     if (others.any((m) => m.isAdmin)) return null;
-    return others.firstOrNull;
+    for (final role in Role.values) {
+      final next = others.where((m) => m.role == role).firstOrNull;
+      if (next != null) return next;
+    }
+    return null;
   }
+
+  /// Whether an admin lets me do this. Before the people are known nothing is
+  /// hidden: the server checks it anyway.
+  bool can(Right right) => me?.can(right) ?? true;
 
   // The family ----------------------------------------------------------------
 

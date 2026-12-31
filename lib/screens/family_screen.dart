@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../app.dart';
 import '../brand/looks.dart';
 import '../data/family_store.dart';
+import '../data/models.dart';
 import '../l10n/strings.dart';
 import '../theme.dart';
 import '../widgets/brand_header.dart';
@@ -86,18 +87,21 @@ class FamilyScreen extends StatelessWidget {
                         whereabouts(s, store, m),
                         style: text.bodySmall,
                       ),
-                      trailing: m.isAdmin ? Tag(text: s.admin) : null,
+                      trailing: m.role == Role.member
+                          ? null
+                          : Tag(text: s.roleName(m.role)),
                       onTap: () => m.isMe
                           ? open(const ProfileScreen())
                           : showMemberSheet(context, m.id),
                     ),
                   const SizedBox(height: 14),
+                  if (store.can(Right.invite))
                   OptionRow(
                     icon: Icons.person_add_alt_1_rounded,
                     title: s.inviteSomeone,
                     onTap: () => open(const InviteScreen()),
                   ),
-                  if (iAmAdmin)
+                  if (store.can(Right.family))
                     OptionRow(
                       icon: Icons.edit_rounded,
                       title: s.renameFamily,
@@ -124,7 +128,7 @@ class FamilyScreen extends StatelessWidget {
                           ),
                           selected: store.family?.speedLimit == limit,
                           showCheckmark: false,
-                          onSelected: iAmAdmin
+                          onSelected: store.can(Right.family)
                               ? (_) => runOrExplain(context, () async {
                                     await store.repository.setSpeedLimit(limit);
                                     await store.refreshFamily();

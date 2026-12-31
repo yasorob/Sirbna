@@ -694,12 +694,48 @@ void main() {
     expect(find.text(s.stepDown), findsNothing);
     await tester.tap(find.text('سارة'));
     await settle(tester);
-    await tester.ensureVisible(find.text(s.makeAdmin));
-    await tester.tap(find.text(s.makeAdmin));
+    await tester.ensureVisible(find.text(s.roleAndRights));
+    await tester.tap(find.text(s.roleAndRights));
+    await settle(tester);
+    await tester.tap(find.text(s.roleName(Role.child)));
+    await settle(tester);
+    await tester.tap(find.text(s.roleName(Role.admin)));
     await settle(tester);
     await tester.tap(find.widgetWithText(TextButton, s.makeAdmin));
     await settle(tester);
-    expect(repository.admins, [('سارة', true)]);
+    expect(repository.roles, [('سارة', Role.child), ('سارة', Role.admin)]);
+    await tester.tap(find.text(s.rightName(Right.places)));
+    await settle(tester);
+    expect(repository.rights, hasLength(1));
+    expect(repository.rights.single.$2, isNot(contains(Right.places)));
+    await close(tester);
+  });
+
+  testWidgets('a child sees everything, but changes nothing', (tester) async {
+    await open(tester);
+    repository.members.add([
+      const Member(id: 'نورة', name: 'نورة', isMe: true, role: Role.child),
+      person('سارة', isAdmin: true),
+    ]);
+    repository.places.add([
+      const Place(id: 'p', name: 'المدرسة', center: LatLng(24.7, 46.6)),
+    ]);
+    await settle(tester);
+    await tester.tap(find.text(s.places));
+    await settle(tester);
+    expect(find.text('المدرسة'), findsOneWidget);
+    expect(find.text(s.addPlace), findsNothing);
+    await tester.tap(find.text(s.account));
+    await settle(tester);
+    expect(find.text(s.inviteSomeone), findsNothing);
+    await tester.ensureVisible(find.text(s.myRights));
+    await tester.tap(find.text(s.myRights));
+    await settle(tester);
+    expect(find.text(s.roleName(Role.child)), findsOneWidget);
+    expect(find.text(s.roleName(Role.admin)), findsNothing);
+    await tester.tap(find.text(s.rightName(Right.places)));
+    await settle(tester);
+    expect(repository.rights, isEmpty);
     await close(tester);
   });
 

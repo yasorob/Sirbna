@@ -4,6 +4,7 @@ import '../app.dart';
 import '../brand/bird.dart';
 import '../brand/looks.dart';
 import '../data/family_store.dart';
+import '../data/models.dart';
 import '../data/home_widgets.dart';
 import '../data/update_check.dart';
 import '../l10n/strings.dart';
@@ -19,6 +20,7 @@ import 'help_screen.dart';
 import 'invite_screen.dart';
 import 'profile_screen.dart';
 import 'return_code_screen.dart';
+import 'rights_screen.dart';
 import 'route_screen.dart';
 import 'shell_screen.dart';
 import 'sounds_screen.dart';
@@ -136,8 +138,11 @@ class AccountScreen extends StatelessWidget {
             padding: const EdgeInsets.fromLTRB(16, 18, 16, 24),
             children: [
               _FirstSteps(store: store, open: (screen) => _open(context, screen)),
-              _SharingCard(store: store),
-              const SizedBox(height: 14),
+              // Only for who paused before this was taken out.
+              if (store.me?.isPausedAt(store.now) ?? false) ...[
+                _SharingCard(store: store),
+                const SizedBox(height: 14),
+              ],
               OptionRow(
                 icon: Icons.face_rounded,
                 title: s.profile,
@@ -156,12 +161,21 @@ class AccountScreen extends StatelessWidget {
                 title: s.myReturnCode,
                 onTap: () => _open(context, const ReturnCodeScreen()),
               ),
+              OptionRow(
+                icon: Icons.verified_user_rounded,
+                title: s.myRights,
+                onTap: () {
+                  final id = store.me?.id;
+                  if (id != null) _open(context, RightsScreen(memberId: id));
+                },
+              ),
               _Title(s.familySettings),
               OptionRow(
                 icon: Icons.groups_rounded,
                 title: s.manageFamily,
                 onTap: () => _open(context, const FamilyScreen()),
               ),
+              if (store.can(Right.invite))
               OptionRow(
                 icon: Icons.person_add_alt_1_rounded,
                 title: s.inviteSomeone,
@@ -246,6 +260,7 @@ class AccountScreen extends StatelessWidget {
                   applicationVersion: appVersion,
                 ),
               ),
+              if (store.can(Right.leave))
               OptionRow(
                 icon: Icons.logout_rounded,
                 title: s.leave,
@@ -279,11 +294,13 @@ class _FirstSteps extends StatelessWidget {
         s.stepPhoto,
         () => open(const ProfileScreen()),
       ),
+      if (store.can(Right.invite))
       (
         store.members.length > 1,
         s.stepInvite,
         () => open(const InviteScreen()),
       ),
+      if (store.can(Right.places))
       (
         store.places.isNotEmpty,
         s.stepPlace,
@@ -359,9 +376,6 @@ class _FirstSteps extends StatelessWidget {
 class _SharingCard extends StatelessWidget {
   const _SharingCard({required this.store});
 
-  /// Until I resume it myself.
-  static const _open = Duration(days: 365 * 50);
-
   final FamilyStore store;
 
   @override
@@ -390,7 +404,6 @@ class _SharingCard extends StatelessWidget {
                     : s.pausedOpen,
             style: text.titleLarge?.copyWith(fontSize: 19),
           ),
-          Text(s.pauseNote, style: text.bodyMedium),
           const SizedBox(height: 14),
           if (paused)
             FilledButton(
@@ -399,35 +412,7 @@ class _SharingCard extends StatelessWidget {
                 () => store.setPausedUntil(null),
               ),
               child: Text(s.resume),
-            )
-          else ...[
-            Text(s.pauseFor, style: text.titleMedium),
-            const SizedBox(height: 8),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                for (final (label, time) in [
-                  (s.pauseHour, const Duration(hours: 1)),
-                  (s.pauseFour, const Duration(hours: 4)),
-                  (s.pauseOpen, _open),
-                ])
-                  ActionChip(
-                    label: Text(label),
-                    backgroundColor: palette.surface,
-                    side: BorderSide.none,
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 10,
-                      vertical: 9,
-                    ),
-                    onPressed: () => runOrExplain(
-                      context,
-                      () => store.setPausedUntil(store.now.add(time)),
-                    ),
-                  ),
-              ],
             ),
-          ],
         ],
       ),
     );

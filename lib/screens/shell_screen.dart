@@ -8,6 +8,7 @@ import '../data/app_settings.dart';
 import '../data/background_watch.dart';
 import '../data/call_controller.dart';
 import '../data/call_keeper.dart';
+import '../data/family_repository.dart';
 import '../data/family_store.dart';
 import '../data/home_widgets.dart';
 import '../data/map_link.dart';
@@ -244,6 +245,10 @@ class ShellScreenState extends State<ShellScreen>
 
   /// Opens a place that was shared from a map app, ready to be saved.
   Future<void> saveShared(String text) async {
+    if (!_store.can(Right.places)) {
+      _show(_s.error(FamilyError.notAllowed));
+      return;
+    }
     final navigator = Navigator.of(context);
     navigator.popUntil((route) => route.isFirst);
     _open(2);
@@ -323,6 +328,8 @@ class ShellScreenState extends State<ShellScreen>
         openChat(null);
       case 'way':
         await goThere(context);
+      case 'meet' when _store.plans.meetup == null && !_store.can(Right.meet):
+        _show(_s.error(FamilyError.notAllowed));
       case 'meet':
         await (_store.plans.meetup == null
             ? planMeetup(context)

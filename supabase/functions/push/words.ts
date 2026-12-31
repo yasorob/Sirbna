@@ -47,6 +47,10 @@ function system(n: Note): [string, string] | null {
     // The server doesn't know the reader's time zone, so the time is left out.
     case 'meet': return [`${who}: نتقابل في ${place}`, `${who}: let’s meet at ${place}`];
     case 'meet_off': return [`إلغاء اللقاء في ${about}`, `The meeting at ${about} is cancelled`];
+    case 'role_deputy': return [`${about}: الدور صار نائب المشرف`, `${about} is now a deputy`];
+    case 'role_member': return [`${about}: الدور صار عضو`, `${about} is now a member`];
+    case 'role_child': return [`${about}: الدور صار طفل`, `${about} is now in child mode`];
+    case 'rights': return [`تعديل صلاحيات ${about}`, `What ${about} can do was changed`];
     case 'place_new': return [`${who}: مكان جديد «${about}»`, `${who} added the place “${about}”`];
     case 'place_changed': return [`${who}: تعديل مكان «${about}»`, `${who} changed the place “${about}”`];
     case 'place_gone': return [`${who}: حذف مكان «${about}»`, `${who} deleted the place “${about}”`];

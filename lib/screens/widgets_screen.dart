@@ -49,7 +49,7 @@ class WidgetsScreen extends StatelessWidget {
                           CircleAvatar(
                             radius: 24,
                             backgroundColor: kind == HomeWidgetKind.sos
-                                ? SirbnaColors.danger
+                                ? SirbnaColors.fazaa
                                 : palette.accent,
                             foregroundColor: kind == HomeWidgetKind.sos
                                 ? Colors.white

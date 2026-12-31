@@ -74,13 +74,13 @@ class _SosScreenState extends State<SosScreen>
     final s = S.of(context);
     final open = StoreScope.of(context).mySos != null;
     return Scaffold(
-      backgroundColor: SirbnaColors.danger,
+      backgroundColor: SirbnaColors.fazaaSoft,
       appBar: AppBar(
-        backgroundColor: SirbnaColors.danger,
-        foregroundColor: Colors.white,
+        backgroundColor: SirbnaColors.fazaaSoft,
+        foregroundColor: SirbnaColors.navy,
         title: Text(
           s.sosButton,
-          style: const TextStyle(color: Colors.white),
+          style: const TextStyle(color: SirbnaColors.navy),
         ),
       ),
       body: SafeArea(
@@ -111,14 +111,14 @@ class _SosScreenState extends State<SosScreen>
   Widget _openCall(BuildContext context) {
     final s = S.of(context);
     return _layOut(
-      const Icon(Icons.campaign_rounded, size: 110, color: Colors.white),
+      const Icon(Icons.campaign_rounded, size: 110, color: SirbnaColors.fazaa),
       [
         _Message(s.sosSent),
         _Notice(s.sosSentNote),
         FilledButton(
           style: FilledButton.styleFrom(
-            backgroundColor: Colors.white,
-            foregroundColor: SirbnaColors.danger,
+            backgroundColor: SirbnaColors.fazaa,
+            foregroundColor: Colors.white,
           ),
           onPressed: _cancelling ? null : _cancel,
           child: Text(s.sosCancel),
@@ -165,20 +165,20 @@ class _SosScreenState extends State<SosScreen>
                       strokeWidth: 12,
                       strokeCap: StrokeCap.round,
                       color: SirbnaColors.gold,
-                      backgroundColor: Colors.white24,
+                      backgroundColor: const Color(0x33BF4F38),
                     ),
                   ),
                   const Padding(
                     padding: EdgeInsets.all(20),
                     child: DecoratedBox(
                       decoration: BoxDecoration(
-                        color: Colors.white,
+                        color: SirbnaColors.fazaa,
                         shape: BoxShape.circle,
                       ),
                       child: Icon(
                         Icons.campaign_rounded,
                         size: 104,
-                        color: SirbnaColors.danger,
+                        color: Colors.white,
                       ),
                     ),
                   ),
@@ -216,7 +216,7 @@ class _Message extends StatelessWidget {
         style: Theme.of(context)
             .textTheme
             .headlineSmall
-            ?.copyWith(color: Colors.white),
+            ?.copyWith(color: SirbnaColors.navy),
       );
 }
 
@@ -232,6 +232,6 @@ class _Notice extends StatelessWidget {
         style: Theme.of(context)
             .textTheme
             .bodyLarge
-            ?.copyWith(color: Colors.white),
+            ?.copyWith(color: SirbnaColors.navy),
       );
 }

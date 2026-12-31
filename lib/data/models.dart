@@ -21,6 +21,29 @@ class Family {
   final int? speedLimit;
 }
 
+/// What someone is in the family. An admin can always do everything.
+enum Role { admin, deputy, member, child }
+
+/// What an admin can allow or not for each person. The server checks them too.
+/// See supabase/migrations.
+enum Right { places, invite, checks, meet, messages, people, family, leave }
+
+const _member = {Right.places, Right.invite, Right.checks, Right.meet};
+
+/// What comes with a role until an admin changes it for someone.
+Set<Right> rightsOf(Role role) => switch (role) {
+      Role.admin => {...Right.values},
+      Role.deputy => {
+          ..._member,
+          Right.messages,
+          Right.people,
+          Right.family,
+          Right.leave,
+        },
+      Role.member => {..._member, Right.leave},
+      Role.child => {Right.meet},
+    };
+
 /// One person in the family.
 class Member {
   const Member({
@@ -30,6 +53,8 @@ class Member {
     this.updatedAt,
     this.isMe = false,
     this.isAdmin = false,
+    Role role = Role.member,
+    this.ownRights,
     this.battery,
     this.pausedUntil,
     this.color,
@@ -38,7 +63,7 @@ class Member {
     this.phone,
     this.lastRead = 0,
     this.sharesRoute = false,
-  });
+  }) : _role = role;
 
   final String id;
   final String name;
@@ -48,6 +73,21 @@ class Member {
   final DateTime? updatedAt;
   final bool isMe;
   final bool isAdmin;
+  final Role _role;
+  Role get role => isAdmin ? Role.admin : _role;
+
+  /// Set when an admin changed what comes with the role.
+  final Set<Right>? ownRights;
+
+  Set<Right> get rights => isAdmin
+      ? {...Right.values}
+      : {
+          ...ownRights ?? rightsOf(role),
+          // Only a child needs to be allowed to leave.
+          if (role != Role.child) Right.leave,
+        };
+
+  bool can(Right right) => rights.contains(right);
 
   /// Battery percentage, when the phone shares it.
   final int? battery;
@@ -82,6 +122,8 @@ class Member {
         updatedAt: until == null ? updatedAt : null,
         isMe: isMe,
         isAdmin: isAdmin,
+        role: _role,
+        ownRights: ownRights,
         battery: battery,
         pausedUntil: until,
         color: color,

@@ -13,6 +13,7 @@ enum FamilyError {
   nameTaken,
   tooSoon,
   adminOnly,
+  notAllowed,
   lastAdmin,
   busy,
   callOver,
@@ -62,6 +63,11 @@ abstract class FamilyRepository {
   Future<void> removeMember(String memberId);
 
   Future<void> setAdmin(String memberId, bool isAdmin);
+
+  Future<void> setRole(String memberId, Role role);
+
+  /// Null for what comes with the role.
+  Future<void> setRights(String memberId, Set<Right>? rights);
 
   Future<void> updateProfile({
     required String name,

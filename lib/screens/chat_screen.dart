@@ -180,7 +180,7 @@ class _ChatScreenState extends State<ChatScreen> {
     _focus.unfocus();
     final mine = store.reactionsTo(message)[store.me?.id];
     final canDelete = message.isMine ||
-        (message.withId == null && (store.me?.isAdmin ?? false));
+        (message.withId == null && store.can(Right.messages));
     final choice = await showModalBottomSheet<String>(
       context: context,
       isScrollControlled: true,
@@ -664,7 +664,7 @@ class _Bubble extends StatelessWidget {
     final mine = message.isMine;
     final sos = message.kind == MessageKind.sos;
     final fill = sos
-        ? SirbnaColors.danger
+        ? SirbnaColors.fazaa
         : mine
             ? SirbnaColors.tealDark
             : palette.card;

@@ -27,19 +27,19 @@ class SosAlertScreen extends StatelessWidget {
     final s = S.of(context);
     final ago = s.ago(message.at, store.now);
     final text = Theme.of(context).textTheme;
-    final color = cancelled ? SirbnaColors.teal : SirbnaColors.danger;
+    final color = cancelled ? SirbnaColors.tealDark : SirbnaColors.fazaa;
     final words = [
               Icon(
                 cancelled ? Icons.check_circle_rounded : Icons.campaign_rounded,
                 size: 64,
-                color: Colors.white,
+                color: color,
               ),
               Text(
                 cancelled
                     ? s.sosOver(message.memberName)
                     : s.sosFrom(message.memberName),
                 textAlign: TextAlign.center,
-                style: text.headlineSmall?.copyWith(color: Colors.white),
+                style: text.headlineSmall?.copyWith(color: SirbnaColors.navy),
               ),
               Text(
                 cancelled
@@ -48,7 +48,7 @@ class SosAlertScreen extends StatelessWidget {
                         ? '$ago. ${s.placeUnknown}'
                         : ago,
                 textAlign: TextAlign.center,
-                style: text.bodyLarge?.copyWith(color: Colors.white),
+                style: text.bodyLarge?.copyWith(color: SirbnaColors.navy),
               ),
     ];
     final map = position == null
@@ -134,20 +134,21 @@ class SosAlertScreen extends StatelessWidget {
                   child: Text(
                     s.sosCallNow,
                     textAlign: TextAlign.center,
-                    style: text.titleMedium?.copyWith(color: Colors.white),
+                    style: text.titleMedium?.copyWith(color: SirbnaColors.navy),
                   ),
                 ),
               FilledButton(
                 style: FilledButton.styleFrom(
-                  backgroundColor: Colors.white,
-                  foregroundColor: color,
+                  backgroundColor: color,
+                  foregroundColor: Colors.white,
                 ),
                 onPressed: () => Navigator.pop(context),
                 child: Text(cancelled ? s.thankGod : s.sosSeen),
               ),
     ];
     return Scaffold(
-      backgroundColor: color,
+      backgroundColor:
+          cancelled ? SirbnaColors.breeze : SirbnaColors.fazaaSoft,
       body: SafeArea(
         child: Padding(
           padding: const EdgeInsets.all(20),

@@ -742,7 +742,7 @@ class _SosButton extends StatelessWidget {
         shape: const CircleBorder(
           side: BorderSide(color: Colors.white, width: 3),
         ),
-        backgroundColor: SirbnaColors.danger,
+        backgroundColor: SirbnaColors.fazaa,
         foregroundColor: Colors.white,
         onPressed: () => openSos(context),
         child: const Icon(Icons.campaign_rounded, size: 30),
@@ -771,7 +771,7 @@ class _Status extends StatelessWidget {
     final (text, color, icon, onTap) = store.mySos != null
         ? (
             s.sosRunning,
-            SirbnaColors.danger,
+            SirbnaColors.fazaa,
             Icons.campaign_rounded,
             () => openSos(context),
           )
@@ -827,7 +827,7 @@ class _Status extends StatelessWidget {
                                 null,
                               );
     return Material(
-      color: store.mySos != null ? SirbnaColors.danger : palette.surface,
+      color: store.mySos != null ? SirbnaColors.fazaa : palette.surface,
       elevation: 2,
       shadowColor: const Color(0x6612304A),
       borderRadius: BorderRadius.circular(24),
@@ -880,9 +880,14 @@ class _FamilySheet extends StatelessWidget {
   /// Next to the map instead of over its bottom.
   final bool isSide;
 
-  void _invite(BuildContext context) => Navigator.of(context).push(
-        MaterialPageRoute<void>(builder: (_) => const InviteScreen()),
-      );
+  Future<void> _invite(BuildContext context) => store.can(Right.invite)
+      ? Navigator.of(context).push(
+          MaterialPageRoute<void>(builder: (_) => const InviteScreen()),
+        )
+      : runOrExplain(
+          context,
+          () async => throw const FamilyException(FamilyError.notAllowed),
+        );
 
   @override
   Widget build(BuildContext context) {
@@ -979,6 +984,7 @@ class _FamilySheet extends StatelessWidget {
                       s.onMyWay,
                       () => goThere(context),
                     ),
+                    if (store.can(Right.meet) || store.plans.meetup != null)
                     (
                       Icons.flag_rounded,
                       s.meetUp,
