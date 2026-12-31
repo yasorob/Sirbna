@@ -147,6 +147,7 @@ class PlacesScreen extends StatelessWidget {
                       ),
                     ),
               ])),
+              if (store.places.isEmpty) const SizedBox(height: 20),
               Appear(order: 1, child: OptionGroup(children: [
               if (MapLinks.canBeShared && mayChange)
                 OptionRow(

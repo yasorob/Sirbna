@@ -222,7 +222,17 @@ class _ProfileScreenState extends State<ProfileScreen> {
             )
           : Column(
               children: [
-                SizedBox(height: 176, width: double.infinity, child: preview),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(28),
+                    child: SizedBox(
+                      height: 172,
+                      width: double.infinity,
+                      child: preview,
+                    ),
+                  ),
+                ),
                 Expanded(child: fields),
               ],
             ),

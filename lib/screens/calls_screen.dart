@@ -67,11 +67,13 @@ class _CallsScreenState extends State<CallsScreen> {
             child: all.isEmpty
                 ? EmptyFlight(text: s.callsEmpty)
                 : Narrow(
-                    child: ListView.builder(
-                      padding: const EdgeInsets.fromLTRB(12, 4, 12, 24),
-                      itemCount: all.length,
-                      itemBuilder: (context, i) {
-                        final call = all[i];
+                    child: ListView(
+                      padding: const EdgeInsets.fromLTRB(16, 10, 16, 24),
+                      children: [
+                        Appear(
+                          child: OptionGroup(inset: 76, children: [
+                            for (final call in all)
+                              Builder(builder: (context) {
                         final index = store.members
                             .indexWhere((m) => m.id == call.otherId);
                         final member = store.members[index];
@@ -135,7 +137,10 @@ class _CallsScreenState extends State<CallsScreen> {
                                 : () => unawaited(calls.call(member.id)),
                           ),
                         );
-                      },
+                              }),
+                          ]),
+                        ),
+                      ],
                     ),
                   ),
           ),
