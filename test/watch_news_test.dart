@@ -79,4 +79,14 @@ void main() {
         .alerts(s, places: true, chat: true);
     expect(photo.single.body, '📷 Photo');
   });
+
+  test('a private message says that it is private', () {
+    final alerts = WatchNews.of({
+      ...news(messages: [message(3, 'text', 'Dad', 'Hello')]),
+      'direct': [
+        {'id': 2, 'kind': 'text', 'name': 'Sara', 'body': 'Hi'},
+      ],
+    }).alerts(s, places: true, chat: true);
+    expect(alerts.single.body, 'Sara (private): Hi\nDad: Hello');
+  });
 }

@@ -997,12 +997,114 @@ void main() {
     await tester.tap(find.byType(PhotoThumb));
     await settle(tester);
     expect(find.byType(InteractiveViewer), findsOneWidget);
+    // The photo has the whole screen, not a corner of it.
+    final screen = tester.getSize(find.byType(MaterialApp));
+    expect(tester.getSize(find.byType(InteractiveViewer)), screen);
+    final shown = find.descendant(
+      of: find.byType(InteractiveViewer),
+      matching: find.byType(Image),
+    );
+    expect(tester.getSize(shown), screen);
     await tester.tap(find.byTooltip(s.close));
     await settle(tester);
     repository.kept[9] = drawnPhoto();
     repository.chat.add([media(9, MediaKind.voice)]);
     await settle(tester);
     expect(find.text('1:05'), findsOneWidget);
+    await close(tester);
+  });
+
+  FamilyMessage direct(int id, String text, {bool isMine = false}) =>
+      FamilyMessage(
+        id: id,
+        kind: MessageKind.text,
+        memberId: isMine ? 'نورة' : 'سارة',
+        memberName: '',
+        at: DateTime.now(),
+        text: text,
+        isMine: isMine,
+        withId: 'سارة',
+      );
+
+  testWidgets('a private chat stays apart from the family', (tester) async {
+    await open(tester);
+    await addFamily(tester);
+    repository.direct.add([]);
+    await tester.tap(find.text(s.chat));
+    await settle(tester);
+    // A draft for everyone stays with everyone.
+    await tester.enterText(find.byType(TextField), 'للكل');
+    await tester.tap(find.text('سارة'));
+    await settle(tester);
+    expect(find.text(s.privateNote('سارة')), findsOneWidget);
+    expect(find.text('للكل'), findsNothing);
+    await tester.enterText(find.byType(TextField), 'بيننا');
+    await tester.pump();
+    await tester.tap(find.byIcon(Icons.send_rounded));
+    await settle(tester);
+    expect(repository.written, ['بيننا']);
+    expect(repository.sentTo, ['سارة']);
+
+    repository.direct.add([direct(9, 'وصلت'), direct(8, 'بيننا', isMine: true)]);
+    await settle(tester);
+    expect(find.text('وصلت'), findsOneWidget);
+    expect(repository.directRead, [('سارة', 9)]);
+    expect(repository.read, isEmpty);
+
+    await tester.tap(find.text(s.familyChat));
+    await settle(tester);
+    expect(find.text('وصلت'), findsNothing);
+    expect(find.text('للكل'), findsOneWidget);
+    await tester.pump();
+    await tester.tap(find.byIcon(Icons.send_rounded));
+    await settle(tester);
+    expect(repository.sentTo, ['سارة', null]);
+    await close(tester);
+  });
+
+  testWidgets('a private message is announced, and opens its own chat',
+      (tester) async {
+    await open(tester);
+    await addFamily(tester);
+    repository.direct.add([]);
+    await tester.tap(find.text(s.chat));
+    await settle(tester);
+    // Reading the family's chat isn't reading this one.
+    repository.direct.add([direct(9, 'وينك؟')]);
+    await settle(tester);
+    expect(alerts.shown.single.$2, s.privately('سارة'));
+    expect(find.text('${s.privately('سارة')}: وينك؟'), findsOneWidget);
+    expect(find.widgetWithText(Badge, '1'), findsWidgets);
+    expect(repository.directRead, isEmpty);
+    await tester.tap(find.widgetWithText(SnackBarAction, s.chat));
+    await settle(tester);
+    expect(find.text(s.privateNote('سارة')), findsOneWidget);
+    expect(repository.directRead, [('سارة', 9)]);
+    expect(find.widgetWithText(Badge, '1'), findsNothing);
+    // Back goes to the family's chat first.
+    await tester.binding.handlePopRoute();
+    await settle(tester);
+    expect(find.text(s.chatNote), findsOneWidget);
+    await close(tester);
+  });
+
+  testWidgets('a voice note begun for one person never goes to another',
+      (tester) async {
+    final recorder = FakeRecorder();
+    VoiceRecorder.create = () => recorder;
+    await open(tester);
+    await addFamily(tester);
+    await tester.tap(find.text(s.chat));
+    await settle(tester);
+    await tester.tap(find.text('سارة'));
+    await settle(tester);
+    await tester.tap(find.byTooltip(s.recordVoice));
+    await settle(tester);
+    await tester.tap(find.text(s.familyChat));
+    await settle(tester);
+    expect(recorder.cancelled, isTrue);
+    expect(find.byTooltip(s.recordVoice), findsOneWidget);
+    expect(repository.mediaSent, isEmpty);
     await close(tester);
   });
 }

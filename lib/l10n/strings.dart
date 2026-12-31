@@ -568,6 +568,19 @@ class S {
         'أول رسالة عليك. سلّم على السرب!',
         'The first message is yours. Say hello to the flock!',
       );
+  String get familyChat => _('العائلة', 'Family');
+  String get privateMessage => _('رسالة خاصة', 'Private message');
+  String privateNote(String name) =>
+      _('خاصة بينك وبين $name.', 'Only between you and $name.');
+  String privateEmpty(String name) => _(
+        'ما يشوف اللي هنا إلا أنت و$name، حتى المشرف. اكتب أول رسالة.',
+        'Only you and $name see what is written here, not even an admin. Say something first.',
+      );
+  String privateTo(String name) => _('رسالة لـ$name', 'Message $name');
+
+  /// Whose private message an alert is about.
+  String privately(String name) => _('$name (خاص)', '$name (private)');
+  String get seen => _('شافها', 'Seen');
   String get writeHere => _('اكتب رسالة', 'Write a message');
   String get send => _('إرسال', 'Send');
   String get shareLocation => _('أرسل مكاني الحين', 'Send where I am');
@@ -670,8 +683,8 @@ class S {
       _('تعطي $name الإشراف؟', 'Make $name an admin?');
   String get adminCan => _('وش يقدر يسوي المشرف؟', 'What can an admin do?');
   String get adminCanNote => _(
-        'يغيّر اسم العائلة، ويخرج شخص منها، ويحذف أي رسالة، ويعطي الإشراف لغيره. ما يقدر يشوف مكان أحد موقّف المشاركة، ولا يشغّلها بداله.',
-        "Rename the family, remove someone, delete any message, and make others admins. An admin can't see where someone is while they have paused sharing, or turn it back on for them.",
+        'يغيّر اسم العائلة، ويخرج شخص منها، ويحذف أي رسالة من محادثة العائلة، ويعطي الإشراف لغيره. ما يشوف المحادثات الخاصة، وما يقدر يشوف مكان أحد موقّف المشاركة، ولا يشغّلها بداله.',
+        "Rename the family, remove someone, delete any message in the family chat, and make others admins. An admin can't see private chats, or where someone is while they have paused sharing, or turn it back on for them.",
       );
   String get onlyAdmin => _(
         'أنت المشرف الوحيد. عشان تترك الإشراف، افتح اسم شخص ثاني واضغط «ترقية لمشرف» أول.',
@@ -709,8 +722,8 @@ class S {
       );
   String returnFor(String name) => _('رمز رجوع لـ$name', 'Return code for $name');
   String get returnForNote => _(
-        'أرسله لصاحبه بس. يكتبه في «أرجع لعائلتي»، فيرجع بنفس اسمه وسجله، ويطلع من جواله القديم. يشتغل مرة وحدة، ولمدة يوم.',
-        "Send it only to them. They enter it under “I'm coming back” and return with their name and history. Their old phone is signed out. It works once, for one day.",
+        'أرسله لصاحبه بس. يكتبه في «أرجع لعائلتي»، فيرجع بنفس اسمه وسجله، ويطلع من جواله القديم. محادثاته الخاصة القديمة ما تنفتح بهذا الرمز، عشان تبقى خاصة. يشتغل مرة وحدة، ولمدة يوم.',
+        "Send it only to them. They enter it under “I'm coming back” and return with their name and history. Their old phone is signed out. Their earlier private chats don't open with this code, so that they stay private. It works once, for one day.",
       );
   String get cantOpen =>
       _('ما قدرنا نفتحه على هذا الجوال.', "Couldn't open that on this phone.");
@@ -1087,6 +1100,14 @@ class S {
           ),
         ),
         (
+          IconKey.private,
+          _('المحادثة الخاصة', 'Private chat'),
+          _(
+            'من فوق المحادثة اختر اسم الشخص، أو افتح صفحته واضغط «رسالة خاصة». ما يشوفها في سربنا إلا أنتم الاثنين، حتى المشرف. إذا خرج واحد منكم من العائلة، تنحذف. ورمز رجوع طلّعه لك غيرك ما يفتح القديم منها. رمزك أنت يفتحه.\n\nهي مو مشفّرة من جوال لجوال، فاللي يدير سيرفر سربنا يقدر يوصلها. لا ترسل فيها كلمات سر.',
+            'Pick someone at the top of the chat, or open their page and tap “Private message”. In Sirbna only the two of you see it, not even an admin. If one of you leaves the family, it is erased. A return code that someone else made for you doesn’t open the earlier ones. Your own code does.\n\nIt is not encrypted from phone to phone, so whoever runs Sirbna’s server could reach it. Don’t send passwords there.',
+          ),
+        ),
+        (
           IconKey.call,
           _('المكالمات', 'Calls'),
           _(
@@ -1144,6 +1165,7 @@ class S {
 
 /// Which icon a help topic shows.
 enum IconKey {
+  private,
   ask,
   sos,
   comeBack,

@@ -4,7 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 
 /// This build. Has to match pubspec.yaml, which a test checks.
-const appVersion = '0.9.2';
+const appVersion = '0.10.0';
 const appBuild = 16;
 
 /// Notices when a newer version is out. It installs over this one, with

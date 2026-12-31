@@ -22,6 +22,11 @@ class FakeRepository implements FamilyRepository {
   final places = StreamController<List<Place>>.broadcast();
   final events = StreamController<List<FamilyEvent>>.broadcast();
   final chat = StreamController<List<FamilyMessage>>.broadcast();
+  final direct = StreamController<List<FamilyMessage>>.broadcast();
+  final directRead = <(String, int)>[];
+
+  /// Who each message was for. Null for the family.
+  final sentTo = <String?>[];
   final reactions = StreamController<List<Reaction>>.broadcast();
   final sosCalls = StreamController<List<FamilyMessage>>.broadcast();
   final calls = StreamController<List<CallInfo>>.broadcast();
@@ -165,6 +170,9 @@ class FakeRepository implements FamilyRepository {
   Stream<List<FamilyMessage>> watchChat() => chat.stream;
 
   @override
+  Stream<List<FamilyMessage>> watchDirect() => direct.stream;
+
+  @override
   Stream<List<Reaction>> watchReactions() => reactions.stream;
 
   @override
@@ -212,8 +220,14 @@ class FakeRepository implements FamilyRepository {
   }
 
   @override
-  Future<int> sendMessage(String text, {int? replyTo, LatLng? position}) async {
+  Future<int> sendMessage(
+    String text, {
+    int? replyTo,
+    LatLng? position,
+    String? toId,
+  }) async {
     _check();
+    sentTo.add(toId);
     written.add(text);
     return 1000 + written.length;
   }
@@ -227,8 +241,10 @@ class FakeRepository implements FamilyRepository {
     Uint8List bytes, {
     int? seconds,
     int? replyTo,
+    String? toId,
   }) async {
     _check();
+    sentTo.add(toId);
     mediaSent.add((kind, bytes.length, seconds));
     return 2000 + mediaSent.length;
   }
@@ -307,6 +323,15 @@ class FakeRepository implements FamilyRepository {
     _check();
     read.add(upTo);
   }
+
+  @override
+  Future<void> markDirectRead(String otherId, int upTo) async {
+    _check();
+    directRead.add((otherId, upTo));
+  }
+
+  @override
+  Future<void> loadOlderDirect() async => _check();
 
   @override
   Future<void> loadOlderMessages() async => _check();

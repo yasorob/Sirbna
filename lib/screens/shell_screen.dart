@@ -170,6 +170,13 @@ class ShellScreenState extends State<ShellScreen>
 
   void openPlaces() => _open(2);
 
+  /// The chat with one person, or with everyone.
+  void openChat(String? withId) {
+    if (!mounted) return;
+    _store.chatWith = withId;
+    _open(_chatTab);
+  }
+
   /// Once this phone is out of the family, no page or question about it may
   /// stay on top of the welcome screen.
   void _leaveWhenOut() {
@@ -316,14 +323,20 @@ class ShellScreenState extends State<ShellScreen>
     if (text.isEmpty) return;
     final system = message.kind == MessageKind.system;
     final ask = message.kind == MessageKind.ask;
-    final reading = _alerts.inFront && _tab == _chatTab;
+    final private = message.withId != null;
+    final name = private
+        ? _s.privately(_store.authorOf(message))
+        : message.memberName;
+    final reading = _alerts.inFront &&
+        _tab == _chatTab &&
+        _store.chatWith == message.withId;
     // A question waits for an answer, so it always comes through.
     final mustSee = ask || isWarning(message);
     if ((_settings.chatAlerts && !reading) || mustSee) {
       unawaited(
         _alerts.show(
           AlertKind.chat,
-          system ? _s.appName : message.memberName,
+          system ? _s.appName : name,
           text,
         ),
       );
@@ -334,10 +347,10 @@ class ShellScreenState extends State<ShellScreen>
         _alerts.inFront &&
         (_settings.chatAlerts || mustSee)) {
       _show(
-        system ? text : '${message.memberName}: $text',
+        system ? text : '$name: $text',
         action: SnackBarAction(
           label: _s.chat,
-          onPressed: () => _open(_chatTab),
+          onPressed: () => openChat(message.withId),
         ),
       );
     }
@@ -396,7 +409,7 @@ class ShellScreenState extends State<ShellScreen>
   @override
   Widget build(BuildContext context) {
     final s = S.of(context);
-    final unread = StoreScope.of(context).unread;
+    final unread = StoreScope.of(context).allUnread;
     final wide = isWide(context);
     final tabs = <TabInfo>[
       (
@@ -451,6 +464,8 @@ class ShellScreenState extends State<ShellScreen>
         if (didPop) return;
         if (_fullMap) {
           _mapKey.currentState?.expand(false);
+        } else if (_tab == _chatTab && _store.chatWith != null) {
+          _store.chatWith = null;
         } else {
           _open(0);
         }

@@ -92,6 +92,11 @@ abstract class FamilyRepository {
   /// The chat, newest first. Has as many lines as [loadOlderMessages] asked for.
   Stream<List<FamilyMessage>> watchChat();
 
+  /// Private messages between me and someone, newest first. They have numbers
+  /// from the same count as the family's, so deleting, reacting and reading a
+  /// photo work on both.
+  Stream<List<FamilyMessage>> watchDirect();
+
   Stream<List<Reaction>> watchReactions();
 
   /// The calls for help of the last hour that weren't cancelled.
@@ -119,8 +124,13 @@ abstract class FamilyRepository {
 
   Future<void> sendReply(String text);
 
-  /// Returns the new message's id.
-  Future<int> sendMessage(String text, {int? replyTo, LatLng? position});
+  /// Returns the new message's id. With [toId] only that person gets it.
+  Future<int> sendMessage(
+    String text, {
+    int? replyTo,
+    LatLng? position,
+    String? toId,
+  });
 
   /// Returns the new message's id. [seconds] is for a voice note.
   Future<int> sendMedia(
@@ -128,6 +138,7 @@ abstract class FamilyRepository {
     Uint8List bytes, {
     int? seconds,
     int? replyTo,
+    String? toId,
   });
 
   /// Null when it is no longer kept.
@@ -140,7 +151,12 @@ abstract class FamilyRepository {
 
   Future<void> markRead(int upTo);
 
+  /// I have seen what this person wrote to me in private.
+  Future<void> markDirectRead(String otherId, int upTo);
+
   Future<void> loadOlderMessages();
+
+  Future<void> loadOlderDirect();
 
   Future<void> sendSos(LatLng? position);
 

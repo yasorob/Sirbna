@@ -199,24 +199,27 @@ Future<void> showPhoto(BuildContext context, Uint8List bytes) =>
         builder: (context) => Scaffold(
           backgroundColor: Colors.black,
           body: Stack(
+            // Else the page is only as large as the button.
+            fit: StackFit.expand,
             children: [
-              Positioned.fill(
-                child: InteractiveViewer(
-                  maxScale: 5,
-                  child: Center(child: Image.memory(bytes)),
-                ),
+              InteractiveViewer(
+                maxScale: 5,
+                child: Image.memory(bytes, fit: BoxFit.contain),
               ),
-              SafeArea(
-                child: Padding(
-                  padding: const EdgeInsets.all(8),
-                  child: IconButton(
-                    tooltip: S.of(context).close,
-                    style: IconButton.styleFrom(
-                      backgroundColor: Colors.black54,
-                      foregroundColor: Colors.white,
+              Align(
+                alignment: AlignmentDirectional.topStart,
+                child: SafeArea(
+                  child: Padding(
+                    padding: const EdgeInsets.all(8),
+                    child: IconButton(
+                      tooltip: S.of(context).close,
+                      style: IconButton.styleFrom(
+                        backgroundColor: Colors.black54,
+                        foregroundColor: Colors.white,
+                      ),
+                      icon: const Icon(Icons.close_rounded),
+                      onPressed: () => Navigator.pop(context),
                     ),
-                    icon: const Icon(Icons.close_rounded),
-                    onPressed: () => Navigator.pop(context),
                   ),
                 ),
               ),

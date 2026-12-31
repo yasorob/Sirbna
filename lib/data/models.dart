@@ -183,6 +183,9 @@ class FamilyMessage {
     this.isOver = false,
     this.media,
     this.seconds,
+    this.withId,
+    this.isSeen = false,
+    this.emojis = const {},
   });
 
   final int id;
@@ -214,6 +217,14 @@ class FamilyMessage {
 
   /// How long the voice note is.
   final int? seconds;
+
+  /// For a private message: the other person. Null in the family's chat.
+  final String? withId;
+
+  /// For a private message: whether the one it was for has seen it, and who
+  /// reacted with what.
+  final bool isSeen;
+  final Map<String, String> emojis;
 }
 
 /// A message on its way to the server.
@@ -228,7 +239,11 @@ class OutgoingMessage {
     this.media,
     this.bytes,
     this.seconds,
+    this.toId,
   });
+
+  /// Who a private message is for. Null for the whole family.
+  final String? toId;
 
   final int key;
   final String text;
@@ -250,6 +265,7 @@ class OutgoingMessage {
         media: media,
         bytes: bytes,
         seconds: seconds,
+        toId: toId,
       );
 }
 

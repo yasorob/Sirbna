@@ -323,4 +323,37 @@ void main() {
     expect(store.outgoing, isEmpty);
     expect(repository.mediaSent.single.$1, MediaKind.photo);
   });
+
+  test('a private message is news, and unread until its chat is open', () async {
+    const sara = Member(id: 'sara', name: 'سارة');
+    FamilyMessage direct(int id, {bool isSeen = false}) => FamilyMessage(
+          id: id,
+          kind: MessageKind.text,
+          memberId: 'sara',
+          memberName: '',
+          at: now,
+          text: 'سر',
+          withId: 'sara',
+          isSeen: isSeen,
+        );
+    final news = <String>[];
+    store.incoming.listen((m) => news.add(store.authorOf(m)));
+    repository.members.add([me(), sara]);
+    repository.direct.add([direct(1, isSeen: true)]);
+    repository.direct.add([direct(2), direct(1, isSeen: true)]);
+    await pumpEventQueue();
+    expect(news, ['سارة']);
+    expect((store.unread, store.unreadFrom('sara'), store.allUnread), (0, 1, 1));
+    store.chatOpen = true;
+    await pumpEventQueue();
+    expect(repository.directRead, isEmpty);
+    store.chatWith = 'sara';
+    await pumpEventQueue();
+    expect(repository.directRead, [('sara', 2)]);
+    expect(store.allUnread, 0);
+    // She leaves while her chat is open.
+    repository.members.add([me()]);
+    await pumpEventQueue();
+    expect(store.chatWith, isNull);
+  });
 }

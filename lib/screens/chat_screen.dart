@@ -19,7 +19,7 @@ import '../widgets/run_or_explain.dart';
 import 'chat_media.dart';
 import 'member_sheet.dart';
 
-/// The family's own chat.
+/// The family's own chat, and the private ones between two people.
 class ChatScreen extends StatefulWidget {
   const ChatScreen({super.key, required this.onShowOnMap});
 
@@ -34,15 +34,43 @@ class _ChatScreenState extends State<ChatScreen> {
   static const _emojis = ['❤️', '👍', '😂', '🤲', '🌹', '😮'];
   static const _ideas = ['#arrived', '#road', '#call', '#fine'];
 
-  final _text = TextEditingController();
+  /// One for each chat, so that what was meant for one person never ends up in
+  /// front of everyone.
+  final _drafts = <String?, TextEditingController>{};
+  late final FamilyStore _store = StoreScope.read(context);
+  String? _with;
   final _focus = FocusNode();
   FamilyMessage? _replyTo;
   bool _loadingOlder = false;
   bool _recording = false;
 
   @override
+  void initState() {
+    super.initState();
+    _with = _store.chatWith;
+    _store.addListener(_onStore);
+  }
+
+  /// Another chat was opened: an answer or a recording begun in the last one
+  /// doesn't come along.
+  void _onStore() {
+    if (_store.chatWith == _with) return;
+    setState(() {
+      _with = _store.chatWith;
+      _replyTo = null;
+      _recording = false;
+    });
+  }
+
+  TextEditingController get _text =>
+      _drafts.putIfAbsent(_with, TextEditingController.new);
+
+  @override
   void dispose() {
-    _text.dispose();
+    _store.removeListener(_onStore);
+    for (final draft in _drafts.values) {
+      draft.dispose();
+    }
     _focus.dispose();
     super.dispose();
   }
@@ -50,12 +78,12 @@ class _ChatScreenState extends State<ChatScreen> {
   void _send(FamilyStore store, String text) {
     final trimmed = text.trim();
     if (trimmed.isEmpty) return;
-    unawaited(store.sendMessage(trimmed, replyTo: _replyTo?.id));
+    unawaited(store.sendMessage(trimmed, replyTo: _replyTo?.id, toId: _with));
     _text.clear();
     setState(() => _replyTo = null);
   }
 
-  void _sendLocation(FamilyStore store) {
+  void _sendLocation(FamilyStore store, String? toId) {
     final position = store.myPosition;
     if (position == null) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -63,12 +91,15 @@ class _ChatScreenState extends State<ChatScreen> {
       );
       return;
     }
-    unawaited(store.sendMessage('', position: position));
+    unawaited(store.sendMessage('', position: position, toId: toId));
   }
 
   /// A photo, or where I am.
   Future<void> _attach(FamilyStore store) async {
     final s = S.of(context);
+    // Whoever it was for when it was begun.
+    final toId = _with;
+    final replyTo = _replyTo?.id;
     final picked = await showModalBottomSheet<Object>(
       context: context,
       isScrollControlled: true,
@@ -96,18 +127,23 @@ class _ChatScreenState extends State<ChatScreen> {
     );
     if (picked == null || !mounted) return;
     if (picked is! ImageSource) {
-      _sendLocation(store);
+      _sendLocation(store, toId);
       return;
     }
     final photo = await pickChatPhoto(context, picked);
     if (photo == null || !mounted) return;
     unawaited(
-      store.sendMedia(MediaKind.photo, photo, replyTo: _replyTo?.id),
+      store.sendMedia(MediaKind.photo, photo, replyTo: replyTo, toId: toId),
     );
     setState(() => _replyTo = null);
   }
 
-  void _recorded(FamilyStore store, Uint8List? bytes, int seconds) {
+  void _recorded(
+    FamilyStore store,
+    Uint8List? bytes,
+    int seconds,
+    String? toId,
+  ) {
     setState(() => _recording = false);
     if (bytes == null) return;
     unawaited(
@@ -116,6 +152,7 @@ class _ChatScreenState extends State<ChatScreen> {
         bytes,
         seconds: seconds,
         replyTo: _replyTo?.id,
+        toId: toId,
       ),
     );
     setState(() => _replyTo = null);
@@ -123,7 +160,12 @@ class _ChatScreenState extends State<ChatScreen> {
 
   Future<void> _older(FamilyStore store) async {
     setState(() => _loadingOlder = true);
-    await runOrExplain(context, store.repository.loadOlderMessages);
+    await runOrExplain(
+      context,
+      _with == null
+          ? store.repository.loadOlderMessages
+          : store.repository.loadOlderDirect,
+    );
     if (mounted) setState(() => _loadingOlder = false);
   }
 
@@ -131,13 +173,9 @@ class _ChatScreenState extends State<ChatScreen> {
     if (message.isDeleted) return;
     final s = S.of(context);
     unawaited(HapticFeedback.selectionClick());
-    final mine = store.reactions
-        .where(
-          (r) => r.messageId == message.id && r.memberId == store.me?.id,
-        )
-        .firstOrNull
-        ?.emoji;
-    final canDelete = message.isMine || (store.me?.isAdmin ?? false);
+    final mine = store.reactionsTo(message)[store.me?.id];
+    final canDelete = message.isMine ||
+        (message.withId == null && (store.me?.isAdmin ?? false));
     final choice = await showModalBottomSheet<String>(
       context: context,
       isScrollControlled: true,
@@ -211,8 +249,9 @@ class _ChatScreenState extends State<ChatScreen> {
     final store = StoreScope.of(context);
     final s = S.of(context);
     final text = Theme.of(context).textTheme;
-    final chat = store.chat;
-    final outgoing = store.outgoing.reversed.toList();
+    final other = store.memberById(_with);
+    final chat = store.linesWith(_with);
+    final outgoing = store.outgoingTo(_with).reversed.toList();
     final count = outgoing.length + chat.length + 1;
     // With the keyboard up on a phone's side, the messages come first.
     return LayoutBuilder(
@@ -220,17 +259,32 @@ class _ChatScreenState extends State<ChatScreen> {
       children: [
         if (box.maxHeight > 250)
         BrandHeader(
-          title: store.family?.name ?? s.chat,
-          subtitle: s.chatNote,
-          trailing: _Faces(store: store),
+          title: other?.name ?? store.family?.name ?? s.chat,
+          subtitle: other == null ? s.chatNote : s.privateNote(other.name),
+          trailing: other == null
+              ? null
+              : IconButton(
+                  tooltip: s.callHere,
+                  color: Colors.white,
+                  icon: const Icon(Icons.headset_mic_rounded),
+                  onPressed: () =>
+                      unawaited(CallScope.read(context).call(other.id)),
+                ),
         ),
+        if (box.maxHeight > 250 && store.members.length > 1)
+          _Chats(store: store),
         Expanded(
           child: FlockPattern(
             color: context.palette.chatBird,
             scale: 0.8,
             child: chat.isEmpty && outgoing.isEmpty
-                ? EmptyFlight(text: s.chatEmpty)
+                ? EmptyFlight(
+                    text: other == null
+                        ? s.chatEmpty
+                        : s.privateEmpty(other.name),
+                  )
                 : ListView.builder(
+                    key: ValueKey(_with),
                     reverse: true,
                     padding: const EdgeInsets.fromLTRB(12, 12, 12, 8),
                     itemCount: count,
@@ -252,9 +306,12 @@ class _ChatScreenState extends State<ChatScreen> {
   }
 
   /// Above the oldest line.
-  Widget _top(FamilyStore store, S s, TextTheme text) => Padding(
+  Widget _top(FamilyStore store, S s, TextTheme text) {
+    // All private chats are read together, a page at a time.
+    final read = (_with == null ? store.chat : store.direct).length;
+    return Padding(
         padding: const EdgeInsets.symmetric(vertical: 10),
-        child: store.chat.length >= 100 && store.chat.length % 100 == 0
+        child: read >= 100 && read % 100 == 0
             ? Center(
                 child: TextButton(
                   onPressed: _loadingOlder ? null : () => _older(store),
@@ -267,6 +324,7 @@ class _ChatScreenState extends State<ChatScreen> {
                 style: text.bodySmall,
               ),
       );
+  }
 
   Widget _line(FamilyStore store, S s, List<FamilyMessage> chat, int i) {
     final message = chat[i];
@@ -313,7 +371,7 @@ class _ChatScreenState extends State<ChatScreen> {
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
-                      '${s.answeringTo(replyTo.memberName)}: '
+                      '${s.answeringTo(store.authorOf(replyTo))}: '
                       '${_preview(s, replyTo)}',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
@@ -349,7 +407,9 @@ class _ChatScreenState extends State<ChatScreen> {
             const SizedBox(height: 4),
             if (_recording)
               RecordBar(
-                onDone: (bytes, seconds) => _recorded(store, bytes, seconds),
+                key: ValueKey(_with),
+                onDone: (bytes, seconds) =>
+                    _recorded(store, bytes, seconds, _with),
               )
             else
             Row(
@@ -372,7 +432,10 @@ class _ChatScreenState extends State<ChatScreen> {
                       LengthLimitingTextInputFormatter(_maxLength),
                     ],
                     decoration: InputDecoration(
-                      hintText: s.writeHere,
+                      hintText: switch (store.memberById(_with)) {
+                        final other? => s.privateTo(other.name),
+                        null => s.writeHere,
+                      },
                       isDense: true,
                     ),
                   ),
@@ -417,39 +480,112 @@ String _preview(S s, FamilyMessage m) {
   };
 }
 
-/// The first few people, overlapping, in the header.
-class _Faces extends StatelessWidget {
-  const _Faces({required this.store});
-
-  static const _shown = 4;
+/// Picks whose chat is open: the whole family's, or one with a single person.
+class _Chats extends StatelessWidget {
+  const _Chats({required this.store});
 
   final FamilyStore store;
 
   @override
   Widget build(BuildContext context) {
-    final members = store.members.take(_shown).toList();
-    return SizedBox(
-      width: 34.0 + (members.length - 1).clamp(0, _shown) * 22,
-      height: 34,
-      child: Stack(
+    final s = S.of(context);
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      padding: const EdgeInsets.fromLTRB(12, 10, 12, 6),
+      child: Row(
         children: [
-          for (final (i, m) in members.indexed)
-            PositionedDirectional(
-              start: i * 22,
-              child: CircleAvatar(
-                radius: 17,
-                backgroundColor: Colors.white,
-                child: MemberAvatar(
+          _Pick(
+            label: s.familyChat,
+            isPicked: store.chatWith == null,
+            unread: store.chatWith == null ? 0 : store.unread,
+            onTap: () => store.chatWith = null,
+            leading: CircleAvatar(
+              radius: 15,
+              backgroundColor: context.palette.surface,
+              child: Icon(
+                Icons.groups_rounded,
+                size: 20,
+                color: context.palette.accent,
+              ),
+            ),
+          ),
+          for (final (i, m) in store.members.indexed)
+            if (!m.isMe)
+              _Pick(
+                label: m.name,
+                isPicked: store.chatWith == m.id,
+                unread: store.unreadFrom(m.id),
+                onTap: () => store.chatWith = m.id,
+                leading: MemberAvatar(
                   member: m,
                   color: lookColor(m.color, i),
                   radius: 15,
                 ),
               ),
-            ),
         ],
       ),
     );
   }
+}
+
+class _Pick extends StatelessWidget {
+  const _Pick({
+    required this.label,
+    required this.isPicked,
+    required this.unread,
+    required this.onTap,
+    required this.leading,
+  });
+
+  final String label;
+  final bool isPicked;
+  final int unread;
+  final VoidCallback onTap;
+  final Widget leading;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsetsDirectional.only(end: 8),
+        child: Semantics(
+          button: true,
+          selected: isPicked,
+          child: Badge.count(
+            count: unread,
+            isLabelVisible: unread > 0,
+            child: Material(
+              color: isPicked ? SirbnaColors.tealDark : context.palette.soft,
+              borderRadius: BorderRadius.circular(24),
+              clipBehavior: Clip.antiAlias,
+              child: InkWell(
+                onTap: onTap,
+                child: Padding(
+                  padding: const EdgeInsetsDirectional.fromSTEB(8, 7, 16, 7),
+                  child: Row(
+                    children: [
+                      leading,
+                      const SizedBox(width: 8),
+                      ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 130),
+                        child: Text(
+                          label,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                                fontWeight: FontWeight.w600,
+                                color: isPicked
+                                    ? Colors.white
+                                    : context.palette.ink,
+                              ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
 }
 
 /// A day, or a line the server wrote.
@@ -501,6 +637,7 @@ class _Bubble extends StatelessWidget {
   /// Who has read my newest message.
   String? _seen(S s) {
     if (!message.isMine || !isNewest) return null;
+    if (message.withId != null) return message.isSeen ? s.seen : null;
     final seen = store.seenBy(message);
     if (seen.isEmpty) return null;
     if (seen.length == store.members.length - 1 && seen.length > 1) {
@@ -528,10 +665,8 @@ class _Bubble extends StatelessWidget {
     final color = lookColor(author?.color, index);
     final original = store.messageById(message.replyTo);
     final reactions = <String, int>{};
-    for (final r in store.reactions) {
-      if (r.messageId == message.id) {
-        reactions[r.emoji] = (reactions[r.emoji] ?? 0) + 1;
-      }
+    for (final emoji in store.reactionsTo(message).values) {
+      reactions[emoji] = (reactions[emoji] ?? 0) + 1;
     }
     final seen = _seen(s);
     final bubble = GestureDetector(
@@ -573,7 +708,7 @@ class _Bubble extends StatelessWidget {
                   borderRadius: BorderRadius.circular(10),
                 ),
                 child: Text(
-                  '${original.isMine ? s.me : original.memberName}: '
+                  '${original.isMine ? s.me : store.authorOf(original)}: '
                   '${_preview(s, original)}',
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,

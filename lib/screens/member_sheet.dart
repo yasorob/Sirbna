@@ -295,6 +295,17 @@ class _MemberSheet extends StatelessWidget {
               ),
             if (!alone) ...[
               const SizedBox(height: 10),
+              if (shell != null) ...[
+                FilledButton.icon(
+                  icon: const Icon(Icons.lock_person_rounded),
+                  label: Text(s.privateMessage),
+                  onPressed: () {
+                    Navigator.pop(context);
+                    shell?.openChat(member.id);
+                  },
+                ),
+                const SizedBox(height: 14),
+              ],
               Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [

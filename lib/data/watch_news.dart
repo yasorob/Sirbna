@@ -20,7 +20,9 @@ class WatchNews {
         _messages = [
           for (final m in json['messages'] as List? ?? const [])
             _message(m as Map<String, dynamic>),
-        ],
+          for (final m in json['direct'] as List? ?? const [])
+            _message(m as Map<String, dynamic>, private: true),
+        ]..sort((a, b) => a.id.compareTo(b.id)),
         _events = [
           for (final e in json['events'] as List? ?? const [])
             _event(e as Map<String, dynamic>),
@@ -35,13 +37,19 @@ class WatchNews {
   final List<FamilyMessage> _messages;
   final List<FamilyEvent> _events;
 
-  static FamilyMessage _message(Map<String, dynamic> m) => FamilyMessage(
+  static FamilyMessage _message(
+    Map<String, dynamic> m, {
+    bool private = false,
+  }) =>
+      FamilyMessage(
         id: m['id'] as int,
         kind: MessageKind.values.asNameMap()[m['kind']] ?? MessageKind.system,
         memberName: m['name'] as String,
         at: DateTime.now(),
         text: m['body'] as String?,
         extra: m['extra'] as String?,
+        // Who with doesn't matter here, only that it is private.
+        withId: private ? '' : null,
       );
 
   static FamilyEvent _event(Map<String, dynamic> e) => FamilyEvent(
@@ -64,6 +72,8 @@ class WatchNews {
             (chat || m.kind == MessageKind.ask || isWarning(m)))
           if (s.messageLine(m) case final line when line.isNotEmpty) (m, line),
     ];
+    String nameOf(FamilyMessage m) =>
+        m.withId == null ? m.memberName : s.privately(m.memberName);
     final (first, firstLine) = lines.firstOrNull ?? (null, '');
     return [
       if (sos != null)
@@ -83,7 +93,7 @@ class WatchNews {
       if (first != null && lines.length == 1)
         (
           kind: AlertKind.chat,
-          title: first.kind == MessageKind.system ? s.appName : first.memberName,
+          title: first.kind == MessageKind.system ? s.appName : nameOf(first),
           body: firstLine,
         )
       else if (lines.isNotEmpty)
@@ -94,7 +104,7 @@ class WatchNews {
             for (final (m, line) in lines.skip(
               lines.length > 6 ? lines.length - 6 : 0,
             ))
-              m.kind == MessageKind.system ? line : '${m.memberName}: $line',
+              m.kind == MessageKind.system ? line : '${nameOf(m)}: $line',
           ].join('\n'),
         ),
     ];

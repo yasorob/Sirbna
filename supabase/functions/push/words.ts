@@ -8,6 +8,7 @@ export type Note = {
   extra?: string | null;
   place?: string | null;
   type?: string | null;
+  private?: boolean | null; // for one person only
 };
 
 const quick: Record<string, [string, string]> = {
@@ -63,6 +64,7 @@ function system(n: Note): [string, string] | null {
 export function words(n: Note, english: boolean) {
   const pick = (both: [string, string]) => both[english ? 1 : 0];
   const app = pick(['سربنا', 'Sirbna']);
+  const from = n.private ? pick([`${n.name} (خاص)`, `${n.name} (private)`]) : n.name;
   const say = (title: string, body: string, tag: string, urgent = false) =>
     ({ title, body, tag, urgent });
   switch (n.kind) {
@@ -83,7 +85,7 @@ export function words(n: Note, english: boolean) {
       app, 'place',
     );
     case 'ask': return say(n.name, pick(['وينكم؟', 'Where are you?']), 'ask', true);
-    case 'location': return say(n.name, n.body || pick(['مكان وقت الإرسال', 'Location when sent']), 'chat');
+    case 'location': return say(from, n.body || pick(['مكان وقت الإرسال', 'Location when sent']), 'chat');
     case 'system': {
       const line = system(n);
       return line && say(app, pick(line), n.body === 'late' || n.body === 'late_unknown' ? 'late' : 'chat');
@@ -91,5 +93,5 @@ export function words(n: Note, english: boolean) {
   }
   if (!n.body) return null;
   const known = quick[n.body];
-  return say(n.name, known ? pick(known) : n.body, 'chat');
+  return say(from, known ? pick(known) : n.body, 'chat');
 }

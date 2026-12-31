@@ -44,6 +44,9 @@ class FamilyStore extends ChangeNotifier {
   Set<int> _dismissedSos = {};
   int? _newestLine;
   int _readHere = 0;
+  int? _newestDirect;
+  final _directReadHere = <String, int>{};
+  String? _chatWith;
   int _lastKey = 0;
   bool _chatOpen = false;
   bool _leaving = false;
@@ -64,6 +67,9 @@ class FamilyStore extends ChangeNotifier {
   /// The chat, newest first, and what is still on its way there.
   List<FamilyMessage> chat = const [];
   List<OutgoingMessage> outgoing = const [];
+
+  /// All my private messages, newest first, whoever they are with.
+  List<FamilyMessage> direct = const [];
   List<Reaction> reactions = const [];
 
   Plans plans = const Plans();
@@ -242,11 +248,15 @@ class FamilyStore extends ChangeNotifier {
   Future<void> _forgetFamily() async {
     _stopFollowing();
     chat = const [];
+    direct = const [];
     outgoing = const [];
     reactions = const [];
     plans = const Plans();
     _newestLine = null;
     _readHere = 0;
+    _newestDirect = null;
+    _directReadHere.clear();
+    _chatWith = null;
     _chatOpen = false;
     members = const [];
     places = const [];
@@ -295,6 +305,7 @@ class FamilyStore extends ChangeNotifier {
         }),
       )
       ..add(repository.watchChat().listen(_onChat))
+      ..add(repository.watchDirect().listen(_onDirect))
       ..add(
         repository.watchReactions().listen((next) {
           reactions = next;
@@ -339,6 +350,8 @@ class FamilyStore extends ChangeNotifier {
   void _onMembers(List<Member> next) {
     final first = me == null;
     members = next;
+    // Someone who has left has no chat to be in.
+    if (_chatWith != null && memberById(_chatWith) == null) _chatWith = null;
     _notify();
     // Everyone but me, or nobody at all: this phone may be out.
     if (me == null) unawaited(_checkFamily());
@@ -366,7 +379,76 @@ class FamilyStore extends ChangeNotifier {
     _notify();
   }
 
+  void _onDirect(List<FamilyMessage> next) {
+    final newestSeen = _newestDirect;
+    direct = next;
+    _newestDirect = next.firstOrNull?.id ?? 0;
+    if (newestSeen != null) {
+      for (final message in next.reversed) {
+        if (message.id <= newestSeen || message.isMine || message.isDeleted) {
+          continue;
+        }
+        if (_now().difference(message.at).inMinutes < 10) {
+          _incoming.add(message);
+        }
+      }
+    }
+    if (_chatOpen) unawaited(_markRead());
+    _notify();
+  }
+
   // Chat ----------------------------------------------------------------------
+
+  /// Who the open chat is with. Null for the whole family.
+  String? get chatWith => _chatWith;
+
+  set chatWith(String? id) {
+    if (id == _chatWith) return;
+    _chatWith = id;
+    if (_chatOpen) unawaited(_markRead());
+    _notify();
+  }
+
+  /// The lines of one chat, newest first.
+  List<FamilyMessage> linesWith(String? id) => id == null
+      ? chat
+      : [
+          for (final m in direct)
+            if (m.withId == id) m,
+        ];
+
+  List<OutgoingMessage> outgoingTo(String? id) => [
+        for (final m in outgoing)
+          if (m.toId == id) m,
+      ];
+
+  /// The private messages from this person that I haven't read.
+  int unreadFrom(String id) => direct
+      .where(
+        (m) =>
+            m.withId == id &&
+            !m.isMine &&
+            !m.isSeen &&
+            !m.isDeleted &&
+            m.id > (_directReadHere[id] ?? 0),
+      )
+      .length;
+
+  /// In the family's chat and all the private ones.
+  int get allUnread => members
+      .where((m) => !m.isMe)
+      .fold(unread, (sum, m) => sum + unreadFrom(m.id));
+
+  /// What the writer is called now, or was when they wrote it.
+  String authorOf(FamilyMessage message) =>
+      memberById(message.memberId)?.name ?? message.memberName;
+
+  /// Who reacted to a message, and with what.
+  Map<String, String> reactionsTo(FamilyMessage message) => {
+        ...message.emojis,
+        for (final r in reactions)
+          if (r.messageId == message.id) r.memberId: r.emoji,
+      };
 
   /// How many messages I haven't read. Lines the server wrote don't count.
   int get unread {
@@ -383,7 +465,8 @@ class FamilyStore extends ChangeNotifier {
   }
 
   FamilyMessage? messageById(int? id) {
-    for (final m in chat) {
+    if (id == null) return null;
+    for (final m in chat.followedBy(direct)) {
       if (m.id == id) return m;
     }
     return null;
@@ -408,6 +491,8 @@ class FamilyStore extends ChangeNotifier {
   }
 
   Future<void> _markRead() async {
+    final other = _chatWith;
+    if (other != null) return _markDirectRead(other);
     final newest = chat.firstOrNull?.id ?? 0;
     if (newest <= _readHere || newest <= (me?.lastRead ?? 0)) return;
     _readHere = newest;
@@ -419,11 +504,25 @@ class FamilyStore extends ChangeNotifier {
     }
   }
 
+  Future<void> _markDirectRead(String other) async {
+    if (unreadFrom(other) == 0) return;
+    final newest = linesWith(other).first.id;
+    _directReadHere[other] = newest;
+    _notify();
+    try {
+      await repository.markDirectRead(other, newest);
+    } on FamilyException {
+      _directReadHere.remove(other); // Tries again with the next message.
+    }
+  }
+
   /// Shows the message at once, and keeps it to try again if it fails.
+  /// With [toId] it is private.
   Future<void> sendMessage(
     String text, {
     int? replyTo,
     LatLng? position,
+    String? toId,
   }) =>
       _deliver(
         OutgoingMessage(
@@ -432,6 +531,7 @@ class FamilyStore extends ChangeNotifier {
           at: _now(),
           replyTo: replyTo,
           position: position,
+          toId: toId,
         ),
       );
 
@@ -440,6 +540,7 @@ class FamilyStore extends ChangeNotifier {
     Uint8List bytes, {
     int? seconds,
     int? replyTo,
+    String? toId,
   }) =>
       _deliver(
         OutgoingMessage(
@@ -450,6 +551,7 @@ class FamilyStore extends ChangeNotifier {
           media: media,
           bytes: bytes,
           seconds: seconds,
+          toId: toId,
         ),
       );
 
@@ -478,12 +580,14 @@ class FamilyStore extends ChangeNotifier {
           bytes,
           seconds: message.seconds,
           replyTo: message.replyTo,
+          toId: message.toId,
         );
       } else {
         await repository.sendMessage(
           message.text,
           replyTo: message.replyTo,
           position: message.position,
+          toId: message.toId,
         );
       }
       _dropOutgoing(message.key);

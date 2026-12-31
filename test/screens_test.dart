@@ -19,6 +19,7 @@ import 'package:sirbna/data/plans.dart';
 import 'package:sirbna/screens/widgets_screen.dart';
 import 'package:sirbna/screens/route_screen.dart';
 import 'package:sirbna/screens/plan_sheets.dart';
+import 'package:sirbna/screens/chat_media.dart';
 import 'package:sirbna/screens/checks_screen.dart';
 import 'package:sirbna/screens/always_on_screen.dart';
 import 'package:sirbna/screens/family_screen.dart';
@@ -362,6 +363,44 @@ void main() {
           ),
         );
         await shoot(name);
+        if (name != 'chat') continue;
+        FamilyMessage private(int id, String who, String? text,
+                {MediaKind? media, bool isSeen = true}) =>
+            FamilyMessage(
+              id: id,
+              kind: MessageKind.text,
+              memberId: who,
+              memberName: '',
+              at: now.subtract(Duration(minutes: 60 - id)),
+              isMine: who == 'me',
+              text: text,
+              withId: 'dad',
+              media: media,
+              isSeen: isSeen,
+              emojis: id == 30 ? const {'dad': '❤️'} : const {},
+            );
+        repository.kept[31] = photos[1];
+        repository.direct.add([
+          private(33, 'dad', english ? 'Don’t tell her!' : 'لا تقولين لها!',
+              isSeen: false),
+        ]);
+        await shoot('chat-unread');
+        final tabs = tester.state<ShellScreenState>(find.byType(ShellScreen));
+        tabs.openChat('dad');
+        repository.direct.add([
+          private(32, 'me', english ? 'She will love it' : 'بتفرح فيها مرة'),
+          private(31, 'dad', '📷', media: MediaKind.photo),
+          private(30, 'me',
+              english ? 'What about Sara’s gift?' : 'وش صار على هدية سارة؟'),
+        ]);
+        await shoot('private');
+        showPhoto(tabs.context, photos[1]).ignore();
+        await shoot('photo');
+        Navigator.of(tabs.context, rootNavigator: true).pop();
+        await settle();
+        tabs.openChat(null);
+        repository.direct.add([]);
+        await settle();
       }
 
       final shell = tester.element(find.byType(ShellScreen));

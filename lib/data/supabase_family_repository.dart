@@ -22,11 +22,15 @@ class SupabaseFamilyRepository implements FamilyRepository {
   static const _timeout = Duration(seconds: 15);
   static const _chatPage = 100;
 
+  /// A photo takes a while on a weak connection.
+  static const _slow = Duration(seconds: 60);
+
   final SupabaseClient _client;
   final _members = StreamController<List<Member>>.broadcast();
   final _places = StreamController<List<Place>>.broadcast();
   final _events = StreamController<List<FamilyEvent>>.broadcast();
   final _chat = StreamController<List<FamilyMessage>>.broadcast();
+  final _direct = StreamController<List<FamilyMessage>>.broadcast();
   final _reactions = StreamController<List<Reaction>>.broadcast();
   final _calls = StreamController<List<CallInfo>>.broadcast();
   final _family = StreamController<void>.broadcast();
@@ -44,6 +48,7 @@ class SupabaseFamilyRepository implements FamilyRepository {
   /// Each person's photo, and which one it is. Read once, not on every move.
   final _photos = <String, (String, Uint8List?)>{};
   int _chatLines = _chatPage;
+  int _directLines = _chatPage;
   RealtimeChannel? _channel;
   String? _familyId;
 
@@ -175,6 +180,9 @@ class SupabaseFamilyRepository implements FamilyRepository {
   Stream<List<FamilyMessage>> watchChat() => _chat.stream;
 
   @override
+  Stream<List<FamilyMessage>> watchDirect() => _direct.stream;
+
+  @override
   Stream<List<Reaction>> watchReactions() => _reactions.stream;
 
   @override
@@ -228,6 +236,7 @@ class SupabaseFamilyRepository implements FamilyRepository {
         ('places', _loadPlaces),
         ('events', _loadEvents),
         ('messages', _loadMessages),
+        ('direct', _loadDirect),
         ('reactions', _loadReactions),
         ('calls', _loadCalls),
         ('families', _loadFamily),
@@ -255,6 +264,7 @@ class SupabaseFamilyRepository implements FamilyRepository {
     _channel = null;
     _familyId = null;
     _chatLines = _chatPage;
+    _directLines = _chatPage;
     _photos.clear();
     _media.clear();
     if (channel != null) await _client.removeChannel(channel);
@@ -426,6 +436,41 @@ class SupabaseFamilyRepository implements FamilyRepository {
         seconds: row['seconds'] as int?,
       );
 
+  Future<void> _loadDirect() async {
+    final rows = await _client
+        .from('direct')
+        .select()
+        .order('id', ascending: false)
+        .limit(_directLines);
+    if (_direct.isClosed) return;
+    _direct.add([
+      for (final row in rows)
+        FamilyMessage(
+          id: row['id'] as int,
+          kind: MessageKind.values.asNameMap()[row['kind']] ?? MessageKind.text,
+          memberId: row['sender'] as String,
+          // The store knows the names.
+          memberName: '',
+          at: _time(row['created_at'])!,
+          isMine: row['sender'] == _myId,
+          text: row['body'] as String?,
+          position: _point(row),
+          replyTo: row['reply_to'] as int?,
+          isDeleted: row['deleted_at'] != null,
+          media: MediaKind.values.asNameMap()[row['media']],
+          seconds: row['seconds'] as int?,
+          withId: (row['sender'] == _myId ? row['receiver'] : row['sender'])
+              as String,
+          isSeen: row['read_at'] != null,
+          emojis: {
+            for (final side in ['sender', 'receiver'])
+              if (row['${side}_emoji'] case final String emoji)
+                row[side] as String: emoji,
+          },
+        ),
+    ]);
+  }
+
   Future<void> _loadReactions() async {
     final rows = await _client.from('reactions').select().limit(1000);
     if (_reactions.isClosed) return;
@@ -503,7 +548,16 @@ class SupabaseFamilyRepository implements FamilyRepository {
     String text, {
     int? replyTo,
     LatLng? position,
+    String? toId,
   }) async {
+    if (toId != null) {
+      return _sendDirect(toId, {
+        'body': text,
+        'reply_to': replyTo,
+        'at_lat': position?.latitude,
+        'at_lng': position?.longitude,
+      });
+    }
     final id = await _get<int>('send_message', {
       'body': text,
       'reply_to': replyTo,
@@ -520,21 +574,33 @@ class SupabaseFamilyRepository implements FamilyRepository {
     Uint8List bytes, {
     int? seconds,
     int? replyTo,
+    String? toId,
   }) async {
-    final id = await _get<int>(
-      'send_media',
-      {
-        'kind': kind.name,
-        'data': base64Encode(bytes),
-        'seconds': seconds,
-        'reply_to': replyTo,
-      },
-      // A photo takes a while on a weak connection.
-      const Duration(seconds: 60),
-    );
+    final values = {
+      'data': base64Encode(bytes),
+      'seconds': seconds,
+      'reply_to': replyTo,
+    };
+    final int id;
+    if (toId != null) {
+      id = await _sendDirect(toId, {'media': kind.name, ...values}, _slow);
+    } else {
+      id = await _get<int>('send_media', {'kind': kind.name, ...values}, _slow);
+      _reloadQuietly('messages', _loadMessages);
+    }
     _remember(id, bytes);
     unawaited(keep('$id', bytes));
-    _reloadQuietly('messages', _loadMessages);
+    return id;
+  }
+
+  Future<int> _sendDirect(
+    String toId,
+    Map<String, Object?> values, [
+    Duration timeout = _timeout,
+  ]) async {
+    final id =
+        await _get<int>('send_direct', {'other': toId, ...values}, timeout);
+    _reloadQuietly('direct', _loadDirect);
     return id;
   }
 
@@ -548,7 +614,7 @@ class SupabaseFamilyRepository implements FamilyRepository {
     final data = await _get<String?>(
       'get_media',
       {'message': messageId},
-      const Duration(seconds: 60),
+      _slow,
     );
     if (data == null) return null;
     final bytes = base64Decode(data);
@@ -650,22 +716,38 @@ class SupabaseFamilyRepository implements FamilyRepository {
   @override
   Future<void> deleteMessage(int id) async {
     await _call('delete_message', {'message': id});
-    await _reload('messages', _loadMessages);
+    await Future.wait([
+      _reload('messages', _loadMessages),
+      _reload('direct', _loadDirect),
+    ]);
   }
 
   @override
   Future<void> react(int messageId, String? emoji) async {
     await _call('react', {'message': messageId, 'emoji': emoji});
-    await _reload('reactions', _loadReactions);
+    await Future.wait([
+      _reload('reactions', _loadReactions),
+      _reload('direct', _loadDirect),
+    ]);
   }
 
   @override
   Future<void> markRead(int upTo) => _call('mark_read', {'up_to': upTo});
 
   @override
+  Future<void> markDirectRead(String otherId, int upTo) =>
+      _call('mark_direct_read', {'other': otherId, 'up_to': upTo});
+
+  @override
   Future<void> loadOlderMessages() {
     _chatLines += _chatPage;
     return _reload('messages', _loadMessages);
+  }
+
+  @override
+  Future<void> loadOlderDirect() {
+    _directLines += _chatPage;
+    return _reload('direct', _loadDirect);
   }
 
   @override
@@ -760,6 +842,7 @@ class SupabaseFamilyRepository implements FamilyRepository {
     await _places.close();
     await _events.close();
     await _chat.close();
+    await _direct.close();
     await _reactions.close();
     await _calls.close();
     await _family.close();

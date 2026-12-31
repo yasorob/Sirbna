@@ -814,3 +814,142 @@ test('the widgets of a closed phone see the family, and ask', async () => {
   assert.equal((await as('mom', "select * from messages where kind = 'ask'")).length, 1);
   assert.equal(await ask('nope'), null);
 });
+
+// Private chat ---------------------------------------------------------------
+
+/** Mom is the admin. Dad is in the family too, and must see nothing. */
+async function three() {
+  const id = await family();
+  const [{ invite_code }] = await as('mom', 'select invite_code from families');
+  await as('stranger', "select join_family($1, 'أبوي')", [invite_code]);
+  return id;
+}
+const direct = async (from, to, body) =>
+  Number((await as(from, 'select send_direct($1, $2) as id', [people[to], body]))[0].id);
+
+test('only the two of them see a private message, not even an admin', async () => {
+  await three();
+  const id = await direct('sara', 'stranger', 'سر');
+  for (const who of ['sara', 'stranger']) {
+    assert.deepEqual((await as(who, 'select id, body from direct')).map((r) => [Number(r.id), r.body]), [[id, 'سر']]);
+  }
+  assert.deepEqual(await as('mom', 'select * from direct'), []);
+  assert.deepEqual(await as('newPhone', 'select * from direct'), []);
+  await assert.rejects(as('anon', 'select * from direct'), /permission/);
+  assert.ok(!(await as('mom', 'select body from messages')).some((r) => r.body === 'سر'));
+  await assert.rejects(as('mom', 'select delete_message($1)', [id]), /not_yours/);
+  await assert.rejects(as('stranger', 'select delete_message($1)', [id]), /not_yours/);
+  await as('mom', "select react($1, '👍')", [id]);
+  assert.deepEqual(await as('stranger', 'select sender_emoji, receiver_emoji from direct'), [{ sender_emoji: null, receiver_emoji: null }]);
+});
+
+test('private messages stay inside the family, and are only written by the function', async () => {
+  const id = await family();
+  await as('stranger', "select create_family('ثانية', 'غريب')");
+  await assert.rejects(direct('stranger', 'mom', 'x'), /not_in_family/);
+  await assert.rejects(direct('mom', 'stranger', 'x'), /not_in_family/);
+  await assert.rejects(direct('mom', 'mom', 'x'), /not_in_family/);
+  await assert.rejects(direct('mom', 'sara', '  '), /empty/);
+  await assert.rejects(as('mom', "insert into direct (family_id, sender, receiver, kind, body) values ($1, $2, $3, 'text', 'x')", [id, people.sara, people.mom]), /permission/);
+  await direct('mom', 'sara', 'x');
+  await assert.rejects(as('sara', "update direct set body = 'y'"), /permission/);
+  await assert.rejects(as('mom', 'select private.device_sync(null, null, null, null, null)'), /permission/);
+  await assert.rejects(as('mom', 'select * from private.direct_media'), /permission/);
+});
+
+test('private photos, answers, reactions, reading and deleting', async () => {
+  await three();
+  const [{ id }] = await as('sara', "select send_direct($1, media => 'photo', data => 'AAAA') as id", [people.stranger]);
+  const get = async (who) => (await as(who, 'select get_media($1) as d', [id]))[0].d;
+  assert.equal(await get('stranger'), 'AAAA');
+  assert.equal(await get('sara'), 'AAAA');
+  assert.equal(await get('mom'), null);
+  await assert.rejects(as('sara', "select send_direct($1, media => 'photo')", [people.stranger]), /empty/);
+  await as('stranger', "select react($1, '❤️')", [id]);
+  await as('sara', 'select mark_direct_read($1, 999999)', [people.stranger]);
+  assert.equal((await as('sara', 'select read_at from direct'))[0].read_at, null);
+  await as('stranger', 'select mark_direct_read($1, $2)', [people.sara, id]);
+  const [row] = await as('sara', 'select * from direct');
+  assert.equal(row.receiver_emoji, '❤️');
+  assert.ok(row.read_at);
+  // An answer can't point into someone else's conversation.
+  const other = await direct('mom', 'sara', 'من أمي');
+  await as('sara', 'select send_direct($1, $2, $3)', [people.stranger, 'رد', id]);
+  await as('sara', 'select send_direct($1, $2, $3)', [people.stranger, 'رد', other]);
+  assert.deepEqual((await as('stranger', "select reply_to from direct where body = 'رد' order by id")).map((r) => r.reply_to && Number(r.reply_to)), [Number(id), null]);
+  await as('sara', 'select delete_message($1)', [id]);
+  assert.equal(await get('stranger'), null);
+  assert.equal((await as('stranger', 'select body from direct where id = $1', [id]))[0].body, null);
+  // The family's own chat still works through the same functions.
+  const [{ m }] = await as('mom', "select send_message('للكل') as m");
+  await as('sara', "select react($1, '👍')", [m]);
+  assert.equal((await as('mom', 'select * from reactions')).length, 1);
+  await as('mom', 'select delete_message($1)', [m]);
+});
+
+test('a private message only wakes the one it is for', async () => {
+  const { sync, woken } = await withDevices();
+  await direct('sara', 'mom', 'بيننا');
+  assert.deepEqual(await woken(), ['mom']);
+  const news = await sync('mom');
+  assert.deepEqual(news.messages, []);
+  assert.deepEqual(news.direct.map((m) => [m.kind, m.name, m.body]), [['text', 'سارة', 'بيننا']]);
+  assert.deepEqual((await sync('mom')).direct, []);
+  assert.deepEqual((await sync('sara')).direct, []);
+});
+
+test('the alert of an iPhone goes to one person too', async () => {
+  await three();
+  await db.exec(`create schema net; create table net.sent (body jsonb);
+    create function net.http_post(url text, body jsonb, params jsonb, headers jsonb, timeout_milliseconds integer)
+    returns bigint language sql as $$ insert into net.sent values (body) returning 1::bigint $$;`);
+  for (const who of ['mom', 'stranger']) {
+    await as(who, "select save_push($1, 'k', 'a', false, true, true)", [`https://web.push.apple.com/${who}`]);
+  }
+  await direct('sara', 'stranger', 'سر');
+  const { rows } = await db.query('select body from net.sent');
+  assert.equal(rows.length, 1);
+  assert.deepEqual(rows[0].body.subs.map((s) => s.endpoint), ['https://web.push.apple.com/stranger']);
+  assert.deepEqual(rows[0].body.note, { kind: 'text', name: 'سارة', body: 'سر', private: true });
+});
+
+test('a code made by someone else does not open old private messages', async () => {
+  await three();
+  await direct('sara', 'stranger', 'قديمة');
+  const [{ id: photo }] = await as('sara', "select send_direct($1, media => 'photo', data => 'AAAA') as id", [people.stranger]);
+  const [{ code }] = await as('mom', 'select make_return_code($1) as code', [people.sara]);
+  await as('newPhone', 'select rejoin_family($1)', [code]);
+  assert.deepEqual(await as('newPhone', 'select * from direct'), []);
+  assert.equal((await as('newPhone', 'select get_media($1) as d', [photo]))[0].d, null);
+  assert.equal((await as('stranger', 'select * from direct')).length, 2);
+  await as('stranger', 'select send_direct($1, $2)', [people.newPhone, 'جديدة']);
+  assert.deepEqual((await as('newPhone', 'select body from direct')).map((r) => r.body), ['جديدة']);
+  // Nor does the person's own code, once the other one was used to get to it.
+  const [{ mine }] = await as('newPhone', 'select my_return_code() as mine');
+  await as('sara', 'select rejoin_family($1)', [mine]);
+  assert.equal((await as('sara', 'select * from direct')).length, 1);
+});
+
+test('a person’s own code brings the private chat back, and leaving erases it', async () => {
+  await three();
+  await direct('sara', 'stranger', 'باقية');
+  const [{ code }] = await as('sara', 'select my_return_code() as code');
+  await as('newPhone', 'select rejoin_family($1)', [code]);
+  assert.equal((await as('newPhone', 'select body from direct'))[0].body, 'باقية');
+  await as('newPhone', 'select leave_family()');
+  assert.deepEqual((await db.query('select * from direct')).rows, []);
+});
+
+test('old private messages go', async () => {
+  await three();
+  await direct('sara', 'stranger', 'قديمة');
+  await as('sara', 'select send_direct($1, at_lat => 1, at_lng => 1)', [people.stranger]);
+  await as('sara', "select send_direct($1, media => 'voice', data => 'AAAA', seconds => 4)", [people.stranger]);
+  await db.exec("update direct set created_at = now() - interval '31 days'; update private.direct_media set created_at = now() - interval '31 days'");
+  assert.deepEqual((await as('stranger', 'select body from direct order by id')).map((r) => r.body), ['قديمة', '🎤']);
+  await db.exec('select private.tidy_plans()');
+  assert.equal((await db.query('select * from private.direct_media')).rows.length, 0);
+  assert.equal((await db.query('select * from direct')).rows.length, 2);
+  await db.exec("update direct set created_at = now() - interval '181 days'; select private.tidy_plans()");
+  assert.equal((await db.query('select * from direct')).rows.length, 0);
+});
