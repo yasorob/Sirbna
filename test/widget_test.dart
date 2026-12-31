@@ -1152,6 +1152,13 @@ void main() {
     // Its icon follows the name, and another is easy to find.
     expect(find.text(s.iconGroup(IconGroup.homes)), findsOneWidget);
     expect(find.byIcon(Icons.villa_rounded), findsWidgets);
+    await tester.scrollUntilVisible(
+      find.byIcon(Icons.apartment_rounded),
+      80,
+      scrollable: find.byType(Scrollable).last,
+    );
+    await tester.ensureVisible(find.byIcon(Icons.apartment_rounded));
+    await tester.pump();
     await tester.tap(find.byIcon(Icons.apartment_rounded));
     await tester.pump();
     await tester.tap(find.text(s.savePlace));

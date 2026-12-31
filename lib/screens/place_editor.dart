@@ -221,9 +221,10 @@ class _PlaceEditorState extends State<PlaceEditor> {
                     ),
                     child: Text(note, style: text.titleSmall),
                   ),
-                Text(s.moveMap, style: text.bodySmall),
+                if (widget.note == null) Text(s.moveMap, style: text.bodySmall),
                 const SizedBox(height: 12),
-                if (_isNew)
+                // Not for a place that came with its name.
+                if (_isNew && widget.place.name.isEmpty)
                   Padding(
                     padding: const EdgeInsets.only(bottom: 10),
                     child: Wrap(
