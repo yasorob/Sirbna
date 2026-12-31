@@ -54,6 +54,14 @@ jobs:
           path: test/screens
       - run: flutter build web --release --no-tree-shake-icons --base-href "/${{ github.event.repository.name }}/"
       - run: flutter build apk --release
+      # A build with another key would not install over the app that people have,
+      # so it never gets out. The key itself is kept by keep-key.yml.
+      - name: Check that it installs over the last one
+        if: github.ref == 'refs/heads/app-foundation'
+        run: |
+          signer=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | tail -1)
+          "$signer" verify --print-certs build/app/outputs/flutter-apk/app-release.apk | tee /tmp/certs
+          grep -q 97a594015056eb9e190c37a4626312761c11dd649c031317848ce82d00500c7f /tmp/certs
       - name: Collect the results
         run: |
           mkdir out
