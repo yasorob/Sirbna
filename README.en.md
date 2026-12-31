@@ -36,6 +36,7 @@ Sirbna answers before you ask. Our promise is three words: **care, not control.*
 | **If someone doesn’t arrive** | “If Sara isn’t at school by 7:30, tell us” |
 | **Day route** | The way, the stops and the top speed, only for those who turn it on for themselves, erased after 7 days |
 | **Chat** | Family only: photos, voice notes, replies, reactions, and who has seen it |
+| **Private chat** | Between two people in the family. In the app nobody else sees it, not even an admin. Not end-to-end encrypted |
 | **Calls** | Voice, phone to phone, inside the app |
 | **Search** | Food, pharmacies, mosques and fuel nearby, sent to the family in one tap |
 | **SOS** | Hold for three seconds to send your location in a red alert, and cancel if you are fine |
