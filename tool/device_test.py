@@ -509,7 +509,8 @@ def check_widgets_closed(mom):
     shot("widget-way")
     shell("input keyevent KEYCODE_HOME")
     time.sleep(2)
-    turn_to("SOS")
+    # Not the page with the messages: those can have the same words.
+    turn_to("Let them know")
     shot("before-sos")
     print("note  in front:", in_front())
     tap("SOS", tries=4)
@@ -531,7 +532,7 @@ def check_widgets_closed(mom):
         wait("tapping the messages opens the chat", shows("For family only."), 25)
         shell("input keyevent KEYCODE_HOME")
         time.sleep(2)
-        if turn_to("All good"):
+        if turn_to("Let them know"):
             before = len(mom.read("calls"))
             shot("before-call")
             print("note  in front:", in_front())
