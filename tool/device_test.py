@@ -443,15 +443,33 @@ def check_widgets(mom):
     tap_down("Home screen widgets")
     time.sleep(2)
     shot("widgets-page")
-    for i in range(4):
-        found = [n for n in re.findall(r"<node [^>]*>", screen()) if re.search(r'content-desc="Add"|text="Add"', n)]
-        if i >= len(found):
-            print("note  only", len(found), "Add buttons in view")
-            break
-        x1, y1, x2, y2 = map(int, re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', found[i]).groups())
-        shell(f"input tap {(x1 + x2) // 2} {(y1 + y2) // 2}")
+    size = re.search(r"(\d+)x(\d+)", shell("wm size"))
+    w, h = int(size[1]), int(size[2])
+    names = ["Family", "Let them know", "Call them", "Last messages", "Where are you?", "SOS", "Sirbna buttons"]
+    asked = False
+    for name in names:
+        for _ in range(4):
+            nodes = [
+                tuple(map(int, re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', n).groups()))
+                for n in re.findall(r"<node [^>]*>", screen())
+                if re.search(r'content-desc="Add"|text="Add"', n)
+            ]
+            now = screen()
+            title = next((n for n in re.findall(r"<node [^>]*>", now) if f'desc="{name}' in n or f'text="{name}' in n), None)
+            top = title and int(re.search(r'bounds="\[\d+,(\d+)\]', title)[1])
+            below = [n for n in nodes if top and n[3] > top] if title else []
+            if below:
+                x1, y1, x2, y2 = below[0]
+                shell(f"input tap {(x1 + x2) // 2} {(y1 + y2) // 2}")
+                break
+            shell(f"input swipe {w // 2} {h * 7 // 10} {w // 2} {h * 4 // 10} 300")
+            time.sleep(1)
+        else:
+            print("note  no button to add", name)
+            continue
         time.sleep(3)
-        if i == 0:
+        if not asked:
+            asked = True
             shot("widget-ask-to-add")
         now = screen().lower()
         for label in ("Add to home screen", "Add automatically"):
@@ -472,15 +490,7 @@ def check_widgets_closed(mom):
     before = asked()
     shell("input keyevent KEYCODE_HOME")
     time.sleep(2)
-    # The home screen may have opened on another of its pages.
-    size = re.search(r"(\d+)x(\d+)", shell("wm size"))
-    w, h = int(size[1]), int(size[2])
-    for _ in range(3):
-        if "Where are you?" in screen():
-            break
-        shell(f"input swipe {w * 9 // 10} {h * 11 // 20} {w // 10} {h * 11 // 20} 200")
-        time.sleep(2)
-    if "Where are you?" not in screen():
+    if not turn_to("Where are you?"):
         print("note  no widget here to try")
         return
     shot("widgets-closed")
@@ -501,6 +511,43 @@ def check_widgets_closed(mom):
     tap("SOS", tries=4)
     wait("SOS opens over it", shows("Hold for three seconds"), 25)
     back()
+    shell("input keyevent KEYCODE_HOME")
+    time.sleep(2)
+    if turn_to("All good"):
+        shot("widget-fine")
+        tap("All good", tries=4)
+        wait("one tap says that all is well", lambda: any(m["body"] == "#fine" for m in mom.read("messages")), 20)
+        time.sleep(6)
+        shot("widgets-new")
+        turn_to("Last messages")
+        wait("the widget shows it", shows("All good"), 60)
+        tap("Last messages", tries=4)
+        wait("tapping the messages opens the chat", shows("For family only."), 25)
+        shell("input keyevent KEYCODE_HOME")
+        time.sleep(2)
+        if turn_to("All good"):
+            before = len(mom.read("calls"))
+            tap("Mom", tries=4)
+            wait("tapping a face calls", lambda: len(mom.read("calls")) > before, 40)
+            shot("widget-calls")
+            for c in mom.read("calls"):
+                if c["status"] == "ringing":
+                    mom.run("end_call", call=c["id"])
+    else:
+        print("note  no new widget here to try")
+
+
+def turn_to(text):
+    """The home screen may have opened on another of its pages."""
+    size = re.search(r"(\d+)x(\d+)", shell("wm size"))
+    w, h = int(size[1]), int(size[2])
+    for way in (1, 1, 1, 1, -1, -1, -1, -1, -1):
+        if text in screen():
+            return True
+        a, b = (w * 9 // 10, w // 10) if way > 0 else (w // 10, w * 9 // 10)
+        shell(f"input swipe {a} {h * 13 // 20} {b} {h * 13 // 20} 200")
+        time.sleep(2)
+    return text in screen()
 
 
 def tap_down(text):
