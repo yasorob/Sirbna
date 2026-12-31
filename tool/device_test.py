@@ -503,11 +503,13 @@ def check_widgets_closed(mom):
     back()
     shell("input keyevent KEYCODE_HOME")
     time.sleep(3)
+    turn_to("On my way")
     tap("On my way", tries=4)
     wait("the row opens where to go, with the app behind", shows("Where to?"), 25)
     shot("widget-way")
     shell("input keyevent KEYCODE_HOME")
     time.sleep(2)
+    turn_to("SOS")
     tap("SOS", tries=4)
     wait("SOS opens over it", shows("Hold for three seconds"), 25)
     back()
@@ -527,7 +529,7 @@ def check_widgets_closed(mom):
         time.sleep(2)
         if turn_to("All good"):
             before = len(mom.read("calls"))
-            tap("Mom", tries=4)
+            tap("Mom", tries=4, last=True)
             wait("tapping a face calls", lambda: len(mom.read("calls")) > before, 40)
             shot("widget-calls")
             for c in mom.read("calls"):
