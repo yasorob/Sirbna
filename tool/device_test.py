@@ -183,7 +183,8 @@ def check_private(mom):
     wait("the private chat opens", shows("Only between you and Mom"), 15)
     wait("and mom sees that it was read", lambda: all(d["read_at"] for d in mom.read("direct")), 20)
     write(0, "just us")
-    tap("Send")
+    # The button to attach something also starts with this word.
+    tap("Send", last=True)
     wait("the answer is private", lambda: any(d["body"] == "just us" for d in mom.read("direct")), 20)
     if any(m["body"] == "just us" for m in mom.read("messages")):
         print("FAIL  it is in the family chat too")
@@ -192,7 +193,7 @@ def check_private(mom):
     shot("private")
     if "Only between you and Mom" not in screen():
         tap("Mom")
-    tap("Photo")
+    tap("Photo", last=True)
     time.sleep(3)
     shot("photo")
     tap("Close")
@@ -496,6 +497,8 @@ def main(apk):
         failed.append(str(e))
         shot("error")
         print("FAIL ", e)
+        print(shell(f"dumpsys activity exit-info {APP}")[:3000])
+        print(shell("logcat -b crash -d -t 60")[-3000:])
         print(shell("logcat -d -t 600 | grep -i 'flutter\\|sirbna\\|ForegroundService\\|AndroidRuntime'")[-6000:])
     finally:
         for member in mom.read("members"):

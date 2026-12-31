@@ -1,7 +1,9 @@
 @Tags(['screens'])
 library;
 
+import 'dart:async';
 import 'dart:io';
+import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -32,6 +34,15 @@ import 'package:sirbna/screens/return_code_screen.dart';
 import 'package:sirbna/screens/shell_screen.dart';
 import 'package:sirbna/screens/sos_screen.dart';
 import 'package:sirbna/widgets/base_map.dart';
+import 'package:sirbna/widgets/photo_picker.dart';
+import 'package:sirbna/widgets/run_or_explain.dart';
+import 'package:sirbna/widgets/member_pin.dart';
+import 'package:sirbna/screens/account_screen.dart';
+import 'package:sirbna/screens/ask_sheet.dart';
+import 'package:sirbna/screens/reply_sheet.dart';
+import 'package:sirbna/data/call_engine.dart';
+import 'package:sirbna/data/family_repository.dart';
+import 'package:sirbna/data/voice.dart';
 import 'package:sirbna/widgets/side_bar.dart';
 
 import 'fakes.dart';
@@ -86,8 +97,9 @@ void main() {
         location: FakeLocation(),
         seenAlerts: MemorySeenAlerts(),
       );
+      final engine = FakeEngine();
       final calls =
-          CallController(repository: repository, newEngine: FakeEngine.new);
+          CallController(repository: repository, newEngine: () => engine);
       final now = DateTime.now();
       final photos = [
         drawnPhoto(),
@@ -101,9 +113,13 @@ void main() {
         }
       }
 
+      final semantics = tester.ensureSemantics();
       Future<void> shoot(String name) async {
         await settle();
         shot++;
+        // Told, not enforced: a photo behind words confuses it.
+        final read = await textContrastGuideline.evaluate(tester);
+        if (!read.passed) debugPrint('CONTRAST $look $name: ${read.reason}');
         await expectLater(
           find.byType(MaterialApp),
           matchesGoldenFile(
@@ -459,6 +475,190 @@ void main() {
         ...store.events,
       ]);
       await shoot('arrival');
+      await tester.tap(find.text(s.ok));
+      await settle();
+
+      // What only shows for a moment, or in a state of its own.
+      final top = Navigator.of(shell, rootNavigator: true);
+      Future<void> over(String name, Future<Object?> page) async {
+        page.ignore();
+        await shoot(name);
+        top.pop();
+        await settle();
+      }
+
+      Future<void> go(String tab) async {
+        await tester.tap(
+          find.descendant(
+            of: find.byType(
+              size.width > size.height ? SideBar : NavigationBar,
+            ),
+            matching: find.text(tab),
+          ),
+        );
+        await settle();
+      }
+
+      final lines = store.chat;
+      await store.ask();
+      repository.chat.add([
+        line(12, 'dad', names.$2, MessageKind.reply, '#road'),
+        ...lines,
+      ]);
+      await over('ask', showAskSheet(shell));
+      await over('reply', showReplySheet(shell, names.$2));
+      await over('people', showPeopleSheet(shell, store.members));
+      await over('me', showMemberSheet(shell, 'me'));
+      await over('meet-where', planMeetup(shell));
+      final image = (await tester.runAsync(() async {
+        final codec = await ui.instantiateImageCodec(photos[1]);
+        return (await codec.getNextFrame()).image;
+      }))!;
+      await over(
+        'frame-photo',
+        top.push(
+          MaterialPageRoute<void>(builder: (_) => PhotoFrameScreen(image: image)),
+        ),
+      );
+      await over(
+        'sure',
+        askFirst(
+          shell,
+          title: s.removeQuestion(names.$3),
+          note: s.removeNote,
+          yes: s.removeFromFamily,
+        ),
+      );
+      runOrExplain(
+        shell,
+        () async => throw const FamilyException(FamilyError.adminOnly),
+      ).ignore();
+      await shoot('error');
+      ScaffoldMessenger.of(shell).clearSnackBars();
+
+      planMeetup(shell).ignore();
+      await settle();
+      await tester.tap(find.text(s.placeIdeas[0].$2).last);
+      await shoot('meet-when');
+      top.pop();
+      await settle();
+
+      top.push(MaterialPageRoute<void>(builder: (_) => const ChecksScreen())).ignore();
+      await settle();
+      await tester.tap(find.text(s.addCheck));
+      await shoot('late-new');
+      top.pop();
+      await settle();
+      top.pop();
+      await settle();
+
+      await go(s.chat);
+      await tester.tap(find.byTooltip(s.attach));
+      await shoot('attach');
+      top.pop();
+      await settle();
+      await tester.longPress(find.byType(PhotoContent).first);
+      await shoot('message-actions');
+      await tester.tap(find.text(s.answer));
+      await shoot('answering');
+      VoiceRecorder.create = FakeRecorder.new;
+      await tester.tap(find.byTooltip(s.recordVoice));
+      await shoot('recording');
+      await tester.tap(find.byTooltip(s.cancel).last);
+      await settle();
+      repository.error = FamilyError.offline;
+      store.sendMessage(english ? 'On my way!' : 'جاي بالطريق!').ignore();
+      await shoot('not-sent');
+      repository.error = null;
+      store.discard(store.outgoing.single);
+      tester.state<ShellScreenState>(find.byType(ShellScreen)).openChat('sara');
+      await shoot('private-empty');
+
+      await go(s.account);
+      await tester.drag(
+        find
+            .descendant(
+              of: find.byType(AccountScreen),
+              matching: find.byType(Scrollable),
+            )
+            .first,
+        const Offset(0, -4000),
+      );
+      await shoot('account-end');
+
+      FamilyMessage sos(String who, String name) => FamilyMessage(
+            id: 50,
+            kind: MessageKind.sos,
+            memberId: who,
+            memberName: name,
+            at: now,
+            isMine: who == 'me',
+            position: const LatLng(24.7812, 46.6502),
+          );
+      repository.sosCalls.add([sos('dad', names.$2)]);
+      await shoot('sos-alert');
+      repository.sosCalls.add([]);
+      await shoot('sos-over');
+      top.pop();
+      await settle();
+      repository.sosCalls.add([sos('me', names.$1)]);
+      await go(s.map);
+      await shoot('my-sos-map');
+      await over(
+        'my-sos',
+        top.push(MaterialPageRoute<void>(builder: (_) => const SosScreen())),
+      );
+      repository.sosCalls.add([]);
+
+      repository.calls.add([
+        CallInfo(
+          id: 'c',
+          callerId: 'dad',
+          calleeId: 'me',
+          status: CallStatus.ringing,
+          at: DateTime.now(),
+          isIncoming: true,
+          offer: 'offer',
+        ),
+      ]);
+      await shoot('incoming');
+      calls.accept().ignore();
+      await settle();
+      engine.emit(EngineState.connected);
+      await shoot('talking');
+      calls.hangUp().ignore();
+      await shoot('call-over');
+      await tester.tap(find.text(s.ok));
+      await settle();
+
+      final all = store.members;
+      repository.members.add([
+        all[0].withPause(now.add(const Duration(hours: 1))),
+        all[1],
+        all[2],
+      ]);
+      await shoot('paused');
+      await go(s.account);
+      await shoot('paused-account');
+      repository
+        ..members.add([all[0]])
+        ..chat.add([])
+        ..events.add([])
+        ..places.add([])
+        ..plans.add(const Plans());
+      for (final (tab, name) in [
+        (s.map, 'alone'),
+        (s.chat, 'alone-chat'),
+        (s.places, 'alone-places'),
+        (s.history, 'alone-history'),
+      ]) {
+        await go(tab);
+        await shoot(name);
+      }
+      repository.error = FamilyError.offline;
+      unawaited(store.load());
+      await shoot('offline');
+      semantics.dispose();
 
       await tester.pumpWidget(const SizedBox());
       store.dispose();

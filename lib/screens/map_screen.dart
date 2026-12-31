@@ -481,8 +481,8 @@ class MapScreenState extends State<MapScreen> {
                     // Little room: what is going on matters more than that
                     // all is well.
                     : _isTight(context) &&
-                            !PlanChips.isEmpty(store) &&
-                            _isFine(store)
+                            (spot != null ||
+                                !PlanChips.isEmpty(store) && _isFine(store))
                         ? const SizedBox.shrink()
                         : ListenableBuilder(
                             listenable: AppScope.watchOf(context),

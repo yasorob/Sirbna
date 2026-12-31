@@ -67,6 +67,7 @@ Future<bool?> showArrivalSheet(
                 FilledButton(
                   style: FilledButton.styleFrom(
                     backgroundColor: SirbnaColors.navy,
+                    foregroundColor: Colors.white,
                   ),
                   onPressed: () => Navigator.pop(context),
                   child: Text(S.of(context).ok),
