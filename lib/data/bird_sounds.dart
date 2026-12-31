@@ -16,7 +16,7 @@ enum SoundKind {
   final String classic;
 }
 
-const birds = ['bulbul', 'canary', 'sparrow', 'dove', 'nightingale'];
+const birds = ['sparrow', 'dove', 'wren', 'robin', 'blackbird'];
 
 /// Another bird each time.
 const mixedBirds = 'mix';

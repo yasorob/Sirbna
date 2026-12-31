@@ -1187,15 +1187,15 @@ void main() {
     await tester.tap(find.text(s.soundName('dove')));
     await tester.tap(find.text(s.soundFor(SoundKind.ring)));
     await settle(tester);
-    await tester.tap(find.text(s.soundName('canary')));
+    await tester.tap(find.text(s.soundName('robin')));
     await settle(tester);
     expect(alerts.previews, [
       (SoundKind.chat, 'dove'),
-      (SoundKind.ring, 'canary'),
+      (SoundKind.ring, 'robin'),
     ]);
     final settings = AppScope.read(shell);
     expect(settings.soundOf(SoundKind.chat), 'dove');
-    expect(settings.soundOf(SoundKind.ring), 'canary');
+    expect(settings.soundOf(SoundKind.ring), 'robin');
     expect(settings.soundOf(SoundKind.place), mixedBirds);
     await close(tester);
   });

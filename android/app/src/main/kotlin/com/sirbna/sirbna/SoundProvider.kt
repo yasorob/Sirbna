@@ -67,7 +67,7 @@ class SoundProvider : ContentProvider() {
     ) = 0
 
     companion object {
-        private val BIRDS = listOf("bulbul", "canary", "sparrow", "dove", "nightingale")
+        private val BIRDS = listOf("sparrow", "dove", "wren", "robin", "blackbird")
         private val last = mutableMapOf<String, String>()
     }
 }

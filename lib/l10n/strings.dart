@@ -856,25 +856,25 @@ class S {
   String get alertsSounds => _('الأصوات', 'Sounds');
   String get birdSounds => _('أصوات العصافير', 'Bird sounds');
   String get birdSoundsNote =>
-      _('لكل تنبيه طائره. اضغط واسمع.', 'A bird for each alert. Tap to listen.');
+      _('تسجيلات عصافير حقيقية. اضغط واسمع.', 'Recordings of real birds. Tap to listen.');
   String soundFor(SoundKind kind) => switch (kind) {
         SoundKind.chat => _('الرسائل', 'Messages'),
         SoundKind.place => _('الوصول', 'Arrivals'),
         SoundKind.ring => _('المكالمات', 'Calls'),
       };
   String soundName(String choice) => switch (choice) {
-        'bulbul' => _('بلبل', 'Bulbul'),
-        'canary' => _('كناري', 'Canary'),
         'sparrow' => _('عصفور', 'Sparrow'),
         'dove' => _('حمامة', 'Dove'),
-        'nightingale' => _('عندليب', 'Nightingale'),
+        'wren' => _('نمنمة', 'Wren'),
+        'robin' => _('أبو الحناء', 'Robin'),
+        'blackbird' => _('شحرور', 'Blackbird'),
         classicSound => _('النغمة القديمة', 'The old tone'),
         _ => _('السرب كله', 'The whole flock'),
       };
   String get mixedNote => _('كل مرة طائر غير.', 'Another bird each time.');
   String get sosSoundNote => _(
-        'كل طائر له أكثر من تغريدة، وتتغير كل مرة. صوت النجدة ثابت، عشان ما يختلط بغيره.',
-        'Each bird has several tunes, and they change each time. The SOS sound stays the same, so that it is never mistaken.',
+        'كل طائر له أكثر من نداء قصير، ويتغير كل مرة. صوت النجدة ثابت، عشان ما يختلط بغيره.',
+        'Each bird has several short calls, and they change each time. The SOS sound stays the same, so that it is never mistaken.',
       );
   String get alertsAlways => _(
         'النجدة والمكالمات تنبّهك دايم.',

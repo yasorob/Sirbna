@@ -78,8 +78,12 @@ class AppSettings extends ChangeNotifier {
   set sounds(bool value) => _write('sounds', value);
 
   /// One of [soundChoices]. SoundProvider.kt reads the same keys.
-  String soundOf(SoundKind kind) =>
-      _read<String>('sound_${kind.file}') ?? mixedBirds;
+  /// A bird that is no longer there counts as all of them.
+  String soundOf(SoundKind kind) {
+    final choice = _read<String>('sound_${kind.file}');
+    return soundChoices.contains(choice) ? choice! : mixedBirds;
+  }
+
   void setSound(SoundKind kind, String choice) =>
       _write('sound_${kind.file}', choice);
 
