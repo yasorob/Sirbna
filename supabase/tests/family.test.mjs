@@ -824,7 +824,8 @@ test('everyone hears about a place that is added, changed or deleted', async () 
   await as('sara', "update places set name = 'مدرستي' where name = 'المدرسة'");
   await as('sara', "update places set radius = 300 where name = 'مدرستي'");
   await as('mom', "delete from places where name = 'مدرستي'");
-  assert.deepEqual(await lines(), [
+  // The first one is made with the family.
+  assert.deepEqual((await lines()).slice(1), [
     'أمي place_new المدرسة', 'سارة place_changed مدرستي', 'أمي place_gone مدرستي',
   ]);
   // A family that closes takes its places along without a word.
