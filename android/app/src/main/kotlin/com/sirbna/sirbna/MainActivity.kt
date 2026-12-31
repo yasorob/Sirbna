@@ -38,6 +38,47 @@ class MainActivity : FlutterActivity() {
                     result.notImplemented()
                 }
             }
+        val calls = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "sirbna/call")
+        CallService.channel = calls
+        calls.setMethodCallHandler { call, result ->
+            when (call.method) {
+                "show" -> try {
+                    CallService.show(
+                        this,
+                        CallService.Call(
+                            call.argument<String>("name") ?: "",
+                            call.argument<String>("line") ?: "",
+                            call.argument<String>("end") ?: "",
+                            call.argument<String>("channel") ?: "",
+                            call.argument<Number>("since")?.toLong() ?: 0L,
+                        ),
+                    )
+                    result.success(null)
+                } catch (e: RuntimeException) {
+                    result.error("not_now", e.message, null)
+                }
+                "hide" -> {
+                    CallService.hide(this)
+                    result.success(null)
+                }
+                else -> result.notImplemented()
+            }
+        }
+    }
+
+    /** Leaving the app during a call must not close it. */
+    override fun popSystemNavigator(): Boolean {
+        if (CallService.isOn) {
+            moveTaskToBack(true)
+            return true
+        }
+        return super.popSystemNavigator()
+    }
+
+    override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
+        CallService.channel = null
+        CallService.hide(this)
+        super.cleanUpFlutterEngine(flutterEngine)
     }
 
     private fun note(intent: Intent) {

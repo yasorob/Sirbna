@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/w_root"
+    android:layout_width="match_parent" android:layout_height="match_parent" android:background="@drawable/w_card"
+    android:orientation="vertical" android:padding="6dp">
+    <TextView android:id="@+id/w_title" android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center"
+        android:text="@string/w_fine" android:textColor="@color/w_accent" android:textSize="13sp" android:textStyle="bold"
+        android:maxLines="1" android:includeFontPadding="false" android:paddingTop="2dp"/>
+    <LinearLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1"
+        android:orientation="horizontal" android:baselineAligned="false">
+        <LinearLayout android:id="@+id/w_say1" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1"
+            android:layout_margin="3dp" android:background="@drawable/w_tile" android:gravity="center" android:orientation="vertical">
+            <ImageView android:layout_width="22dp" android:layout_height="22dp" android:src="@drawable/w_ic_fine" android:tint="@color/w_accent" android:contentDescription="@null"/>
+            <TextView android:id="@+id/w_say1_text" android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center"
+                android:layout_marginTop="3dp" android:text="@string/w_say_fine" android:textColor="@color/w_ink"
+                android:textSize="12sp" android:maxLines="1" android:ellipsize="end" android:includeFontPadding="false"/>
+        </LinearLayout>
+        <LinearLayout android:id="@+id/w_say2" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1"
+            android:layout_margin="3dp" android:background="@drawable/w_tile" android:gravity="center" android:orientation="vertical">
+            <ImageView android:layout_width="22dp" android:layout_height="22dp" android:src="@drawable/w_ic_home" android:tint="@color/w_accent" android:contentDescription="@null"/>
+            <TextView android:id="@+id/w_say2_text" android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center"
+                android:layout_marginTop="3dp" android:text="@string/w_say_home" android:textColor="@color/w_ink"
+                android:textSize="12sp" android:maxLines="1" android:ellipsize="end" android:includeFontPadding="false"/>
+        </LinearLayout>
+        <LinearLayout android:id="@+id/w_say3" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1"
+            android:layout_margin="3dp" android:background="@drawable/w_tile" android:gravity="center" android:orientation="vertical">
+            <ImageView android:layout_width="22dp" android:layout_height="22dp" android:src="@drawable/w_ic_arrived" android:tint="@color/w_accent" android:contentDescription="@null"/>
+            <TextView android:id="@+id/w_say3_text" android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center"
+                android:layout_marginTop="3dp" android:text="@string/w_say_arrived" android:textColor="@color/w_ink"
+                android:textSize="12sp" android:maxLines="1" android:ellipsize="end" android:includeFontPadding="false"/>
+        </LinearLayout>
+    </LinearLayout>
+</LinearLayout>

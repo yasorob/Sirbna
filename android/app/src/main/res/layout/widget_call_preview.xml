@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/w_root"
+    android:layout_width="match_parent" android:layout_height="match_parent" android:background="@drawable/w_card" android:padding="6dp">
+    <LinearLayout android:id="@+id/w_rows" android:layout_width="match_parent" android:layout_height="match_parent"
+        android:orientation="horizontal" android:baselineAligned="false">
+<LinearLayout android:layout_width="0dp" android:layout_height="match_parent"
+    android:layout_weight="1" android:gravity="center" android:orientation="vertical">
+    <TextView android:layout_width="44dp" android:layout_height="44dp" android:gravity="center" android:background="@drawable/w_face1" android:text="@string/w_p1_letters" android:textColor="#FFFFFF" android:textSize="15sp" android:textStyle="bold"/>
+    <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center"
+        android:layout_marginTop="4dp" android:text="@string/w_p1" android:textColor="@color/w_ink" android:textSize="12sp"
+        android:maxLines="1" android:ellipsize="end" android:includeFontPadding="false"/>
+</LinearLayout>
+<LinearLayout android:layout_width="0dp" android:layout_height="match_parent"
+    android:layout_weight="1" android:gravity="center" android:orientation="vertical">
+    <TextView android:layout_width="44dp" android:layout_height="44dp" android:gravity="center" android:background="@drawable/w_face2" android:text="@string/w_p2_letters" android:textColor="#FFFFFF" android:textSize="15sp" android:textStyle="bold"/>
+    <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center"
+        android:layout_marginTop="4dp" android:text="@string/w_p2" android:textColor="@color/w_ink" android:textSize="12sp"
+        android:maxLines="1" android:ellipsize="end" android:includeFontPadding="false"/>
+</LinearLayout>
+<LinearLayout android:layout_width="0dp" android:layout_height="match_parent"
+    android:layout_weight="1" android:gravity="center" android:orientation="vertical">
+    <TextView android:layout_width="44dp" android:layout_height="44dp" android:gravity="center" android:background="@drawable/w_face3" android:text="@string/w_p3_letters" android:textColor="#FFFFFF" android:textSize="15sp" android:textStyle="bold"/>
+    <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center"
+        android:layout_marginTop="4dp" android:text="@string/w_p3" android:textColor="@color/w_ink" android:textSize="12sp"
+        android:maxLines="1" android:ellipsize="end" android:includeFontPadding="false"/>
+</LinearLayout>
+</LinearLayout>
+    <TextView android:id="@+id/w_empty" android:layout_width="match_parent" android:layout_height="match_parent"
+        android:gravity="center" android:text="@string/w_open" android:textColor="@color/w_ink" android:textSize="15sp" android:visibility="gone"/>
+</FrameLayout>

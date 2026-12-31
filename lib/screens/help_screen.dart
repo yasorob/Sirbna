@@ -11,7 +11,7 @@ class HelpScreen extends StatelessWidget {
 
   static IconData _icon(IconKey key) => switch (key) {
         IconKey.ask => Icons.question_answer_rounded,
-        IconKey.sos => Icons.sos_rounded,
+        IconKey.sos => Icons.campaign_rounded,
         IconKey.comeBack => Icons.replay_rounded,
         IconKey.places => Icons.add_location_alt_rounded,
         IconKey.private => Icons.lock_person_rounded,

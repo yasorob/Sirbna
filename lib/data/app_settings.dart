@@ -68,6 +68,11 @@ class AppSettings extends ChangeNotifier {
   set toldMissed(DateTime? value) =>
       _write('told_missed', value?.toIso8601String() ?? '');
 
+  /// When the list of calls was last looked at.
+  DateTime? get callsSeen => DateTime.tryParse(_read<String>('calls_seen') ?? '');
+  set callsSeen(DateTime? value) =>
+      _write('calls_seen', value?.toIso8601String() ?? '');
+
   bool get placeAlerts => _read<bool>('place_alerts') ?? true;
   set placeAlerts(bool value) => _write('place_alerts', value);
 

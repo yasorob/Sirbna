@@ -229,7 +229,7 @@ class S {
   String get locationOff =>
       _('شغّل خدمة الموقع في الجوال', "Turn on your phone's location");
   String get sosRunning =>
-      _('نداؤك شغّال. اضغط لإلغائه', 'Your SOS is on. Tap to cancel');
+      _('فزعتك شغّالة. اضغط لإلغائها', 'Your SOS is on. Tap to cancel');
   String get showEveryone => _('اعرض العائلة كلها', 'Show the whole family');
   String get showMe => _('مكاني', 'My location');
   String get expandMap => _('كبّر الخريطة', 'Full-screen map');
@@ -488,7 +488,7 @@ class S {
         '#fine' => _('كل شي تمام', 'All good'),
         '#safe' => _('الحمد لله على السلامة', 'Glad you made it'),
         '#ok' => _(
-            'أنا بخير، لغيت نداء النجدة',
+            'أنا بخير، لغيت الفزعة',
             "I'm fine, I cancelled the SOS",
           ),
         '#arrived' => _('وصلت', 'I arrived'),
@@ -712,8 +712,8 @@ class S {
   }
 
   String get askedLine => _('وينكم؟', 'Where are you?');
-  String get sosLine => _('نداء نجدة', 'SOS');
-  String get sosLineOver => _('نداء نجدة، وانتهى', 'SOS, now over');
+  String get sosLine => _('فزعة!', 'SOS');
+  String get sosLineOver => _('فزعة، وانتهت', 'SOS, now over');
 
   // People --------------------------------------------------------------------
 
@@ -872,11 +872,11 @@ class S {
       };
   String get mixedNote => _('كل مرة نغمة غير.', 'Another tone each time.');
   String get sosSoundNote => _(
-        'كل صوت له أكثر من نغمة، وتتغير كل مرة. صوت النجدة ثابت، عشان ما يختلط بغيره.',
+        'كل صوت له أكثر من نغمة، وتتغير كل مرة. صوت الفزعة ثابت، عشان ما يختلط بغيره.',
         'Each sound has several tones, and they change each time. The SOS sound stays the same, so that it is never mistaken.',
       );
   String get alertsAlways => _(
-        'النجدة والمكالمات تنبّهك دايم.',
+        'الفزعة والمكالمات تنبّهك دايم.',
         'SOS and calls always alert you.',
       );
   String get howItWorks => _('كيف يشتغل سربنا؟', 'How does Sirbna work?');
@@ -945,7 +945,7 @@ class S {
   String get updateNow => _('حدّث', 'Update');
   String get alwaysOn => _('سربنا وهو مقفول', 'When Sirbna is closed');
   String get alwaysOnNote => _(
-        'عشان توصلك النجدة والمكالمات والرسائل، وتشوف عائلتك مكانك، حتى لو قفلت التطبيق أو أعدت تشغيل الجوال، اسمح بهذي:',
+        'عشان توصلك الفزعة والمكالمات والرسائل، وتشوف عائلتك مكانك، حتى لو قفلت التطبيق أو أعدت تشغيل الجوال، اسمح بهذي:',
         'To get SOS, calls and messages, and for your family to see you, also when you close the app or restart your phone, allow these:',
       );
   String get alwaysOnDone => _(
@@ -957,7 +957,7 @@ class S {
         'On Samsung, Xiaomi, Huawei and Oppo, open the app settings and check that battery is “Unrestricted” and auto-start is allowed. Force-stopping the app in the settings stops everything until you open it.',
       );
   String get alwaysOnWebNote => _(
-        'عشان توصلك النجدة والمكالمات والرسائل والوصول وسربنا مقفول، اسمح بالإشعارات:',
+        'عشان توصلك الفزعة والمكالمات والرسائل والوصول وسربنا مقفول، اسمح بالإشعارات:',
         'To get SOS, calls, messages and arrivals while Sirbna is closed, allow notifications:',
       );
   String get alwaysOnWeb => _(
@@ -1019,6 +1019,9 @@ class S {
         HomeWidgetKind.ask => whereAreYou,
         HomeWidgetKind.sos => channelSos,
         HomeWidgetKind.bar => _('أزرار سربنا', 'Sirbna buttons'),
+        HomeWidgetKind.fine => _('طمّنهم', "Let them know"),
+        HomeWidgetKind.call => _('كلّمهم', 'Call them'),
+        HomeWidgetKind.chat => _('آخر الرسائل', 'Last messages'),
       };
   String widgetNote(HomeWidgetKind kind) => switch (kind) {
         HomeWidgetKind.family => _(
@@ -1030,36 +1033,51 @@ class S {
             'Asks the whole family with one tap, without opening the app.',
           ),
         HomeWidgetKind.sos => _(
-            'يفتح زر النجدة على طول، وتضغطه ثلاث ثواني. كذا ما ينرسل بالغلط.',
+            'يفتح زر الفزعة على طول، وتضغطه ثلاث ثواني. كذا ما ينرسل بالغلط.',
             'Opens the SOS button right away, to hold for three seconds. That way it is never sent by accident.',
           ),
         HomeWidgetKind.bar => _(
-            'وينكم، وبالطريق، ونتقابل، والنجدة، في صف واحد.',
+            'وينكم، وبالطريق، ونتقابل، والفزعة، في صف واحد.',
             'Where are you, on my way, meet up and SOS, in one row.',
           ),
+        HomeWidgetKind.fine => _(
+            'كل شي تمام، بالبيت، أو وصلت. ضغطة وحدة وتوصل للعائلة.',
+            'All good, at home, or I arrived. One tap tells the family.',
+          ),
+        HomeWidgetKind.call => _(
+            'وجوه العائلة قدامك. اضغط على أي واحد تكلّمه على طول.',
+            'The faces of your family. Tap one to call right away.',
+          ),
+        HomeWidgetKind.chat => _(
+            'آخر كلام العائلة بدون ما تفتح التطبيق.',
+            'The latest from the family chat, without opening the app.',
+          ),
       };
+  String get widgetSaid => _('وصلتهم', 'They know');
+  String get widgetSaying => _('نرسلها...', 'Sending...');
+  String get widgetNoLines => _('ما فيه رسائل جديدة', 'No new messages');
   String get addWidget => _('أضفه', 'Add');
   String get widgetByHand => _(
         'اضغط مطوّل على مكان فاضي في الشاشة الرئيسية، ثم «ودجت»، واختر سربنا.',
         'Press and hold an empty spot on your home screen, then “Widgets”, and pick Sirbna.',
       );
   String get widgetPrivacy => _(
-        'اللي يشوف شاشتك الرئيسية يشوف ودجت العائلة بعد.',
-        'Whoever sees your home screen also sees the family widget.',
+        'اللي يشوف شاشتك الرئيسية يشوف ودجت العائلة والرسائل بعد. الرسائل الخاصة ما تطلع فيه.',
+        'Whoever sees your home screen also sees the family and messages widgets. Private messages are never shown there.',
       );
   String lastSeen(String time) => _('آخر ظهور $time', 'Last seen $time');
   String get widgetAskShort => _('وينكم؟', 'Ask');
-  String get widgetSosWord => _('النجدة', 'Emergency');
+  String get widgetSosWord => _('فزعة', 'SOS');
   String get widgetAsked => _('سألناهم', 'Asked');
   String get widgetFailed => _('ما فيه نت', 'No internet');
   String get widgetOpen => _('افتح سربنا', 'Open Sirbna');
 
   // SOS -----------------------------------------------------------------------
 
-  String get sosButton => _('زر النجدة', 'SOS');
+  String get sosButton => _('فزعة', 'SOS');
   String get sosHold => _('اضغط ثلاث ثواني', 'Hold for three seconds');
   String get sosSending => _('نرسل الحين...', 'Sending...');
-  String get sosSent => _('أرسلنا نداءك للعائلة', 'Your SOS was sent');
+  String get sosSent => _('وصّلنا فزعتك للعائلة', 'Your SOS was sent');
   String get sosFailed => _(
         'ما قدرنا نرسل. اتصل بأحد الحين.',
         "Couldn't send it. Call someone now.",
@@ -1068,7 +1086,7 @@ class S {
         'أرسلناه لعائلتك ومعه مكانك. اتصل بأحد منهم بعد، ممكن جواله بدون نت.',
         "We sent it to your family, with where you are. Call one of them too: their phone may be offline.",
       );
-  String get sosCancel => _('أنا بخير، ألغِ النداء', "I'm fine, cancel the SOS");
+  String get sosCancel => _('أنا بخير، ألغِ الفزعة', "I'm fine, cancel the SOS");
   String get sosCancelNote => _(
         'الإلغاء يوقفه عند الكل، ويوصلهم إنك بخير.',
         'Cancelling stops it for everyone and tells them you are fine.',
@@ -1081,11 +1099,11 @@ class S {
         'ما يتصل بالإسعاف ولا الشرطة. في الخطر، اتصل بالطوارئ أول.',
         "It doesn't call an ambulance or the police. In danger, call emergency services first.",
       );
-  String get sosSend => _('أرسل نداء نجدة للعائلة', 'Send an SOS to the family');
-  String sosFrom(String name) => _('نداء نجدة من $name', 'SOS from $name');
-  String sosOver(String name) => _('انتهى نداء $name', "$name's SOS is over");
+  String get sosSend => _('اطلب فزعة العائلة', 'Send an SOS to the family');
+  String sosFrom(String name) => _('فزعة! $name بحاجتكم', 'SOS from $name');
+  String sosOver(String name) => _('انتهت فزعة $name', "$name's SOS is over");
   String get sosOverNote => _(
-        'النداء ما عاد شغّال. تطمّن عليهم باتصال.',
+        'الفزعة انتهت. تطمّن عليهم باتصال.',
         'It is no longer active. Give them a call to be sure.',
       );
   String get placeUnknown => _('المكان مو معروف.', 'Location unknown.');
@@ -1127,9 +1145,27 @@ class S {
         'Keep the app open during the call.',
       );
 
+  String get callGoesOn => _(
+        'تقدر تطلع من التطبيق، والمكالمة تكمل.',
+        'You can leave the app. The call goes on.',
+      );
+  String get shrinkCall => _('صغّر المكالمة', 'Minimize the call');
+  String inCallWith(String name) => _('مكالمة مع $name', 'On a call with $name');
+  String get callOn => _('مكالمة شغّالة', 'Call in progress');
+  String get channelCallOn => _('المكالمة الشغّالة', 'Call in progress');
+  String get callLog => _('المكالمات', 'Calls');
+  String get callsMissed => _('الفائتة', 'Missed');
+  String get callMissed => _('فائتة', 'Missed');
+  String get callNoAnswerShort => _('بدون رد', 'No answer');
+  String get callDeclinedShort => _('مرفوضة', 'Declined');
+  String get callsEmpty => _(
+        'ما فيه مكالمات للحين.',
+        'No calls yet.',
+      );
+
   // Notifications -------------------------------------------------------------
 
-  String get channelSos => _('النجدة', 'SOS');
+  String get channelSos => _('الفزعة', 'SOS');
   String get channelCalls => _('المكالمات', 'Calls');
   String get channelChat => _('المحادثة', 'Chat');
   String get channelPlaces => _('الوصول والخروج', 'Arrivals and departures');
@@ -1153,7 +1189,7 @@ class S {
         ),
         (
           IconKey.sos,
-          _('زر النجدة', 'The SOS button'),
+          _('زر الفزعة', 'The SOS button'),
           _(
             'تضغطه ثلاث ثواني، فيوصل العائلة تنبيه أحمر ومعه مكانك. إذا صرت بخير، ارجع للزر واضغط «أنا بخير»، فيختفي عند الكل. واللي يسكّر التنبيه على جواله ما يرجع يطلع له.',
             "Hold it for three seconds and your family gets a red alert with where you are. When you're fine, open it again and tap “I'm fine”: it disappears for everyone. Closing the alert on your phone closes it for good.",

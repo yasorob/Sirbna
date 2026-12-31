@@ -267,6 +267,7 @@ class WatchTask extends TaskHandler {
       family['name'] as String,
       widgetPeople(_s, family),
     );
+    await HomeWidgets.showLines(widgetLines(_s, family));
   }
 
   Future<void> _tell(WatchNews news) async {

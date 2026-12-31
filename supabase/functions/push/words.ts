@@ -17,7 +17,7 @@ const quick: Record<string, [string, string]> = {
   '#road': ['بالطريق', 'On my way'],
   '#fine': ['كل شي تمام', 'All good'],
   '#safe': ['الحمد لله على السلامة', 'Glad you made it'],
-  '#ok': ['أنا بخير، لغيت نداء النجدة', "I'm fine, I cancelled the SOS"],
+  '#ok': ['أنا بخير، لغيت الفزعة', "I'm fine, I cancelled the SOS"],
   '#arrived': ['وصلت', 'I arrived'],
   '#call': ['اتصل عليّ', 'Call me'],
   '📷': ['📷 صورة', '📷 Photo'],
@@ -69,7 +69,7 @@ export function words(n: Note, english: boolean) {
     ({ title, body, tag, urgent });
   switch (n.kind) {
     case 'sos': return say(
-      pick([`نداء نجدة من ${n.name}`, `SOS from ${n.name}`]),
+      pick([`فزعة! ${n.name} بحاجتكم`, `SOS from ${n.name}`]),
       pick(['اتصلوا الحين. لو فيه خطر، اتصلوا بالطوارئ.', 'Call now. If there is danger, call emergency services.']),
       'sos', true,
     );

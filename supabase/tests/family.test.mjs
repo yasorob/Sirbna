@@ -815,6 +815,24 @@ test('the widgets of a closed phone see the family, and ask', async () => {
   assert.equal(await ask('nope'), null);
 });
 
+test('a home screen can say that all is well, and shows the last lines', async () => {
+  await three();
+  const [{ d }] = await as('mom', 'select register_device() as d');
+  const key = d.key;
+  const say = async (k, word) => (await as('anon', 'select device_say($1, $2) as a', [k, word]))[0].a;
+  assert.equal(await say(key, '#fine'), 'said');
+  assert.equal(await say(key, '#fine'), 'said');
+  assert.equal(await say('nope', '#fine'), null);
+  await assert.rejects(say(key, 'anything'), /unknown_word/);
+  const said = await as('sara', "select member_name, body from messages where kind = 'reply'");
+  assert.deepEqual(said.map((m) => m.body), ['#fine']);
+  await direct('sara', 'stranger', 'xyzzy');
+  const [{ f }] = await as('anon', 'select device_family($1) as f', [key]);
+  assert.equal(f.lines.at(-1).body, '#fine');
+  assert.equal(f.lines.at(-1).mine, true);
+  assert.ok(!JSON.stringify(f).includes('xyzzy'));
+});
+
 // Private chat ---------------------------------------------------------------
 
 /** Mom is the admin. Dad is in the family too, and must see nothing. */

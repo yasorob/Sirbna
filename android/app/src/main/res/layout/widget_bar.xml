@@ -25,7 +25,7 @@
     </LinearLayout>
     <LinearLayout android:id="@+id/w_sos" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1"
         android:layout_margin="3dp" android:background="@drawable/w_tile_red" android:gravity="center" android:orientation="vertical">
-        <TextView android:layout_width="wrap_content" android:layout_height="24dp" android:gravity="center" android:text="SOS" android:textColor="#FFFFFF" android:textSize="16sp" android:textStyle="bold"/>
+        <ImageView android:layout_width="24dp" android:layout_height="24dp" android:src="@drawable/w_ic_help" android:contentDescription="@null"/>
         <TextView android:id="@+id/w_sos_text" android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center"
             android:layout_marginTop="4dp" android:paddingStart="2dp" android:paddingEnd="2dp" android:text="@string/w_sos_word" android:textColor="#FFFFFF"
             android:textSize="12sp" android:maxLines="1" android:ellipsize="end" android:includeFontPadding="false"/>

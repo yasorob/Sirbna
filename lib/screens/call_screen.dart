@@ -7,6 +7,7 @@ import '../app.dart';
 import '../brand/flock_pattern.dart';
 import '../brand/looks.dart';
 import '../data/call_controller.dart';
+import '../data/call_keeper.dart';
 import '../data/family_repository.dart';
 import '../l10n/strings.dart';
 import '../theme.dart';
@@ -59,12 +60,6 @@ class _CallScreenState extends State<CallScreen> {
     });
   }
 
-  static String _duration(DateTime since) {
-    final time = DateTime.now().difference(since);
-    final minutes = time.inMinutes.toString().padLeft(2, '0');
-    return '$minutes:${(time.inSeconds % 60).toString().padLeft(2, '0')}';
-  }
-
   @override
   Widget build(BuildContext context) {
     final calls = CallScope.of(context);
@@ -80,7 +75,7 @@ class _CallScreenState extends State<CallScreen> {
       CallPhase.incoming => s.callHere,
       CallPhase.outgoing => s.calling,
       CallPhase.connecting => s.connecting,
-      CallPhase.talking when since != null => _duration(since),
+      CallPhase.talking when since != null => callTime(DateTime.now().difference(since)),
       CallPhase.over => switch (calls.result) {
           CallResult.declined => s.callDeclined,
           CallResult.noAnswer => s.callNoAnswer,
@@ -135,7 +130,7 @@ class _CallScreenState extends State<CallScreen> {
                       Padding(
                         padding: const EdgeInsets.only(bottom: 22),
                         child: Text(
-                          s.callStay,
+                          CallKeeper.isSupported ? s.callGoesOn : s.callStay,
                           textAlign: TextAlign.center,
                           style:
                               text.bodyMedium?.copyWith(color: Colors.white70),
@@ -207,11 +202,12 @@ class _CallScreenState extends State<CallScreen> {
       ),
     );
     return PopScope(
-      canPop: !calls.isBusy,
+      // An answered call goes on behind the app. A ringing one needs an answer.
+      canPop: calls.phase != CallPhase.incoming,
       onPopInvokedWithResult: (didPop, _) {
         if (!didPop) return;
         _closing = true;
-        calls.close();
+        if (!calls.isBusy) calls.close();
       },
       child: Scaffold(
         backgroundColor: SirbnaColors.navy,
@@ -219,7 +215,9 @@ class _CallScreenState extends State<CallScreen> {
           color: const Color(0xFF1B4360),
           scale: 0.8,
           child: SafeArea(
-            child: Padding(
+            child: Stack(
+              children: [
+                Positioned.fill(child: Padding(
               padding: EdgeInsets.all(small ? 14 : 24),
               child: isWide(context)
                   ? Row(
@@ -237,7 +235,102 @@ class _CallScreenState extends State<CallScreen> {
                         controls,
                       ],
                     ),
+                )),
+                if (calls.isBusy && calls.phase != CallPhase.incoming)
+                  PositionedDirectional(
+                    top: 6,
+                    start: 6,
+                    child: IconButton(
+                      tooltip: s.shrinkCall,
+                      color: Colors.white,
+                      iconSize: 34,
+                      icon: const Icon(Icons.keyboard_arrow_down_rounded),
+                      onPressed: () => Navigator.of(context).maybePop(),
+                    ),
+                  ),
+              ],
             ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+String callTime(Duration time) {
+  final seconds = (time.inSeconds % 60).toString().padLeft(2, '0');
+  return '${time.inMinutes.toString().padLeft(2, '0')}:$seconds';
+}
+
+/// A call that goes on while the person does something else in the app.
+class CallBar extends StatefulWidget {
+  const CallBar({super.key, required this.onOpen});
+
+  final VoidCallback onOpen;
+
+  @override
+  State<CallBar> createState() => _CallBarState();
+}
+
+class _CallBarState extends State<CallBar> {
+  late final Timer _clock = Timer.periodic(
+    const Duration(seconds: 1),
+    (_) => setState(() {}),
+  );
+
+  @override
+  void initState() {
+    super.initState();
+    _clock;
+  }
+
+  @override
+  void dispose() {
+    _clock.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final calls = CallScope.of(context);
+    final s = S.of(context);
+    final name = StoreScope.of(context).memberById(calls.otherId)?.name ?? '';
+    final since = calls.connectedAt;
+    final style = Theme.of(context)
+        .textTheme
+        .titleMedium
+        ?.copyWith(color: Colors.white);
+    return Material(
+      color: SirbnaColors.teal,
+      child: InkWell(
+        onTap: widget.onOpen,
+        child: Padding(
+          padding: const EdgeInsetsDirectional.fromSTEB(16, 4, 8, 4),
+          child: Row(
+            children: [
+              const Icon(Icons.call_rounded, color: Colors.white),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Text(
+                  s.inCallWith(name),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: style,
+                ),
+              ),
+              Text(
+                since == null
+                    ? s.calling
+                    : callTime(DateTime.now().difference(since)),
+                style: style,
+              ),
+              IconButton(
+                tooltip: s.hangUp,
+                color: Colors.white,
+                icon: const Icon(Icons.call_end_rounded),
+                onPressed: calls.hangUp,
+              ),
+            ],
           ),
         ),
       ),

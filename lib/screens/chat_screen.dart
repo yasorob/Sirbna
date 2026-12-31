@@ -16,6 +16,7 @@ import '../theme.dart';
 import '../widgets/brand_header.dart';
 import '../widgets/member_pin.dart';
 import '../widgets/run_or_explain.dart';
+import 'calls_screen.dart';
 import 'chat_media.dart';
 import 'member_sheet.dart';
 
@@ -266,7 +267,7 @@ class _ChatScreenState extends State<ChatScreen> {
           title: other?.name ?? store.family?.name ?? s.chat,
           subtitle: other == null ? s.chatNote : s.privateNote(other.name),
           trailing: other == null
-              ? null
+              ? const _CallsButton()
               : IconButton(
                   tooltip: s.callHere,
                   color: Colors.white,
@@ -824,7 +825,7 @@ class _Bubble extends StatelessWidget {
         ),
       MessageKind.ask => (Icons.question_answer_rounded, s.askedLine),
       MessageKind.sos => (
-          Icons.sos_rounded,
+          Icons.campaign_rounded,
           message.isOver ? s.sosLineOver : s.sosLine,
         ),
       _ => (null, s.quick(message.text ?? '')),
@@ -905,6 +906,29 @@ class _Outgoing extends StatelessWidget {
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// Opens the list of calls, and counts the missed ones that weren't seen.
+class _CallsButton extends StatelessWidget {
+  const _CallsButton();
+
+  @override
+  Widget build(BuildContext context) {
+    final missed =
+        CallScope.of(context).missedSince(AppScope.of(context).callsSeen);
+    return IconButton(
+      tooltip: S.of(context).callLog,
+      color: Colors.white,
+      icon: Badge.count(
+        count: missed,
+        isLabelVisible: missed > 0,
+        child: const Icon(Icons.phone_callback_rounded),
+      ),
+      onPressed: () => Navigator.of(context).push(
+        MaterialPageRoute<void>(builder: (_) => const CallsScreen()),
       ),
     );
   }

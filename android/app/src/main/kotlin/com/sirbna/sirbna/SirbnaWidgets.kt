@@ -113,32 +113,32 @@ class FamilyWidget : AppWidgetProvider() {
         )
         return row
     }
+}
 
-    /** The photo in a circle, or the letters on the person's color. */
-    private fun face(path: String?, letters: String, color: Int): Bitmap {
-        val side = 114
-        val out = Bitmap.createBitmap(side, side, Bitmap.Config.ARGB_8888)
-        val canvas = Canvas(out)
-        val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
-        val half = side / 2f
-        val photo = path?.let { BitmapFactory.decodeFile(it) }
-        if (photo != null) {
-            val scale = side.toFloat() / minOf(photo.width, photo.height)
-            paint.shader = BitmapShader(photo, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP).apply {
-                setLocalMatrix(Matrix().apply { setScale(scale, scale) })
-            }
-            canvas.drawCircle(half, half, half, paint)
-        } else {
-            paint.color = color
-            canvas.drawCircle(half, half, half, paint)
-            paint.color = 0xFFFFFFFF.toInt()
-            paint.textSize = 42f
-            paint.typeface = Typeface.DEFAULT_BOLD
-            paint.textAlign = Paint.Align.CENTER
-            canvas.drawText(letters, half, half - (paint.ascent() + paint.descent()) / 2, paint)
+/** The photo in a circle, or the letters on the person's color. */
+private fun face(path: String?, letters: String, color: Int): Bitmap {
+    val side = 114
+    val out = Bitmap.createBitmap(side, side, Bitmap.Config.ARGB_8888)
+    val canvas = Canvas(out)
+    val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+    val half = side / 2f
+    val photo = path?.let { BitmapFactory.decodeFile(it) }
+    if (photo != null) {
+        val scale = side.toFloat() / minOf(photo.width, photo.height)
+        paint.shader = BitmapShader(photo, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP).apply {
+            setLocalMatrix(Matrix().apply { setScale(scale, scale) })
         }
-        return out
+        canvas.drawCircle(half, half, half, paint)
+    } else {
+        paint.color = color
+        canvas.drawCircle(half, half, half, paint)
+        paint.color = 0xFFFFFFFF.toInt()
+        paint.textSize = 42f
+        paint.typeface = Typeface.DEFAULT_BOLD
+        paint.textAlign = Paint.Align.CENTER
+        canvas.drawText(letters, half, half - (paint.ascent() + paint.descent()) / 2, paint)
     }
+    return out
 }
 
 class AskWidget : AppWidgetProvider() {
@@ -191,6 +191,7 @@ class BarWidget : AppWidgetProvider() {
 class SosWidget : AppWidgetProvider() {
     override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) {
         val button = RemoteViews(context.packageName, R.layout.widget_sos)
+        button.say(data(context), R.id.w_sos_text, "w_sos_word")
         button.setOnClickPendingIntent(R.id.w_root, open(context, "sos"))
         manager.updateAppWidget(ids, button)
     }
@@ -200,10 +201,7 @@ class SosWidget : AppWidgetProvider() {
 class AskReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val prefs = data(context)
-        val key = prefs.getString("w_key", null)
-        val url = prefs.getString("w_url", null)
-        val api = prefs.getString("w_api", null)
-        if (key == null || url == null || api == null) {
+        if (!prefs.contains("w_key")) {
             // Not in a family yet, or the alerts while closed are off.
             open(context, "map").send()
             return
@@ -212,7 +210,7 @@ class AskReceiver : BroadcastReceiver() {
         AskWidget.show(context, "w_asking")
         Thread {
             try {
-                AskWidget.show(context, if (post(url, api, key)) "w_asked" else "w_failed")
+                AskWidget.show(context, if (post(prefs, "device_ask")) "w_asked" else "w_failed")
                 Thread.sleep(3500)
             } finally {
                 AskWidget.show(context, "w_ask")
@@ -220,23 +218,167 @@ class AskReceiver : BroadcastReceiver() {
             }
         }.start()
     }
+}
 
-    private fun post(url: String, api: String, key: String): Boolean = try {
-        val line = URL("$url/rest/v1/rpc/device_ask").openConnection() as HttpURLConnection
+/** Runs one of the server's functions with this phone's own key. */
+private fun post(prefs: SharedPreferences, name: String, extra: JSONObject = JSONObject()): Boolean {
+    val key = prefs.getString("w_key", null) ?: return false
+    val url = prefs.getString("w_url", null) ?: return false
+    val api = prefs.getString("w_api", null) ?: return false
+    return try {
+        val line = URL("$url/rest/v1/rpc/$name").openConnection() as HttpURLConnection
         line.requestMethod = "POST"
         line.connectTimeout = 4000
         line.readTimeout = 4000
         line.doOutput = true
         line.setRequestProperty("apikey", api)
         line.setRequestProperty("Content-Type", "application/json")
-        line.outputStream.use {
-            it.write(JSONObject().put("device_key", key).toString().toByteArray())
-        }
+        line.outputStream.use { it.write(extra.put("device_key", key).toString().toByteArray()) }
+        // The answer is null for a key that is no longer good.
         val ok = line.responseCode == 200 &&
-            line.inputStream.bufferedReader().readText().contains("asked")
+            line.inputStream.bufferedReader().readText().contains("\"")
         line.disconnect()
         ok
     } catch (e: java.io.IOException) {
         false
     }
+}
+
+/** A ready answer with one tap: all good, at home, or I arrived. */
+class FineWidget : AppWidgetProvider() {
+    override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) =
+        show(context, "w_fine")
+
+    companion object {
+        fun show(context: Context, title: String) {
+            val prefs = data(context)
+            val views = RemoteViews(context.packageName, R.layout.widget_fine)
+            views.turn(prefs)
+            views.say(prefs, R.id.w_title, title)
+            for ((tile, text, word) in listOf(
+                Triple(R.id.w_say1, R.id.w_say1_text, "fine"),
+                Triple(R.id.w_say2, R.id.w_say2_text, "home"),
+                Triple(R.id.w_say3, R.id.w_say3_text, "arrived"),
+            )) {
+                views.say(prefs, text, "w_say_$word")
+                views.setOnClickPendingIntent(
+                    tile,
+                    PendingIntent.getBroadcast(
+                        context, 0,
+                        Intent(context, SayReceiver::class.java).setData(Uri.parse("sirbna://say/$word")),
+                        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+                    ),
+                )
+            }
+            AppWidgetManager.getInstance(context)
+                .updateAppWidget(ComponentName(context, FineWidget::class.java), views)
+        }
+    }
+}
+
+class SayReceiver : BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent) {
+        val word = intent.data?.lastPathSegment ?: return
+        val prefs = data(context)
+        if (!prefs.contains("w_key")) {
+            open(context, "map").send()
+            return
+        }
+        val pending = goAsync()
+        FineWidget.show(context, "w_saying")
+        Thread {
+            try {
+                val said = post(prefs, "device_say", JSONObject().put("word", "#$word"))
+                FineWidget.show(context, if (said) "w_said" else "w_failed")
+                Thread.sleep(3500)
+            } finally {
+                FineWidget.show(context, "w_fine")
+                pending.finish()
+            }
+        }.start()
+    }
+}
+
+/** The faces of the family. Tapping one calls them. */
+class CallWidget : AppWidgetProvider() {
+    override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) {
+        for (id in ids) draw(context, manager, id)
+    }
+
+    override fun onAppWidgetOptionsChanged(
+        context: Context, manager: AppWidgetManager, id: Int, options: Bundle,
+    ) = draw(context, manager, id)
+
+    private fun draw(context: Context, manager: AppWidgetManager, id: Int) {
+        val prefs = data(context)
+        val views = RemoteViews(context.packageName, R.layout.widget_call)
+        views.turn(prefs)
+        views.say(prefs, R.id.w_empty, "w_open")
+        views.setOnClickPendingIntent(R.id.w_root, open(context, "map"))
+        views.removeAllViews(R.id.w_rows)
+        val people = list(prefs, "w_people").filter { !it.optBoolean("me") }
+        val wide = manager.getAppWidgetOptions(id)
+            .getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 250)
+        for (person in people.take(((wide - 12) / 62).coerceIn(1, 6))) {
+            val one = RemoteViews(context.packageName, R.layout.widget_person)
+            one.setTextViewText(R.id.w_name, person.optString("name"))
+            one.setImageViewBitmap(
+                R.id.w_face,
+                face(
+                    prefs.getString("w_photo_" + person.optString("id"), null),
+                    person.optString("letters"),
+                    person.optLong("color", 0xFF0A8F86L).toInt(),
+                ),
+            )
+            one.setOnClickPendingIntent(
+                R.id.w_row, open(context, "call?id=" + Uri.encode(person.optString("id"))),
+            )
+            views.addView(R.id.w_rows, one)
+        }
+        views.setViewVisibility(R.id.w_empty, if (people.isEmpty()) View.VISIBLE else View.GONE)
+        manager.updateAppWidget(id, views)
+    }
+}
+
+/** The last lines of the family chat. */
+class ChatWidget : AppWidgetProvider() {
+    override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) {
+        for (id in ids) draw(context, manager, id)
+    }
+
+    override fun onAppWidgetOptionsChanged(
+        context: Context, manager: AppWidgetManager, id: Int, options: Bundle,
+    ) = draw(context, manager, id)
+
+    private fun draw(context: Context, manager: AppWidgetManager, id: Int) {
+        val prefs = data(context)
+        val views = RemoteViews(context.packageName, R.layout.widget_family)
+        views.turn(prefs)
+        views.setOnClickPendingIntent(R.id.w_root, open(context, "chat"))
+        views.setTextViewText(
+            R.id.w_title, prefs.getString("w_chat", null) ?: context.getString(R.string.w_chat),
+        )
+        views.setTextViewText(R.id.w_more, "")
+        val lines = list(prefs, "w_lines")
+        val high = manager.getAppWidgetOptions(id)
+            .getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 160)
+        views.removeAllViews(R.id.w_rows)
+        for (line in lines.takeLast(((high - 44) / 42).coerceIn(1, 4))) {
+            val row = RemoteViews(context.packageName, R.layout.widget_line)
+            row.setTextViewText(R.id.w_name, line.optString("name"))
+            row.setTextViewText(R.id.w_line, line.optString("text"))
+            row.setTextViewText(R.id.w_battery, line.optString("time"))
+            views.addView(R.id.w_rows, row)
+        }
+        views.setViewVisibility(R.id.w_empty, if (lines.isEmpty()) View.VISIBLE else View.GONE)
+        views.say(prefs, R.id.w_empty, if (prefs.contains("w_key")) "w_no_lines" else "w_open")
+        manager.updateAppWidget(id, views)
+    }
+}
+
+private fun list(prefs: SharedPreferences, key: String): List<JSONObject> = try {
+    val all = JSONArray(prefs.getString(key, "[]"))
+    (0 until all.length()).map { all.getJSONObject(it) }
+} catch (e: org.json.JSONException) {
+    emptyList()
 }

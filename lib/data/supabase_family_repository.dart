@@ -485,13 +485,14 @@ class SupabaseFamilyRepository implements FamilyRepository {
   }
 
   Future<void> _loadCalls() async {
-    final since = DateTime.now().subtract(const Duration(days: 1));
+    // The server keeps them this long.
+    final since = DateTime.now().subtract(const Duration(days: 30));
     final rows = await _client
         .from('calls')
         .select()
         .gte('created_at', since.toUtc().toIso8601String())
         .order('created_at', ascending: false)
-        .limit(20);
+        .limit(100);
     if (_calls.isClosed) return;
     _calls.add([
       for (final row in rows)
@@ -504,6 +505,8 @@ class SupabaseFamilyRepository implements FamilyRepository {
           isIncoming: row['callee'] == _myId,
           offer: row['offer'] as String?,
           answer: row['answer'] as String?,
+          answeredAt: _time(row['answered_at']),
+          endedAt: _time(row['ended_at']),
         ),
     ]);
   }

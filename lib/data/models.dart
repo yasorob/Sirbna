@@ -284,6 +284,8 @@ class Reaction {
 enum CallStatus { ringing, active, ended, declined, missed }
 
 /// A voice call as the server knows it.
+enum CallOutcome { talked, missed, noAnswer, declined }
+
 class CallInfo {
   const CallInfo({
     required this.id,
@@ -294,6 +296,8 @@ class CallInfo {
     required this.isIncoming,
     this.offer,
     this.answer,
+    this.answeredAt,
+    this.endedAt,
   });
 
   final String id;
@@ -307,5 +311,22 @@ class CallInfo {
   final String? offer;
   final String? answer;
 
+  final DateTime? answeredAt;
+  final DateTime? endedAt;
+
   String get otherId => isIncoming ? callerId : calleeId;
+
+  /// How it went, once it is over.
+  CallOutcome get outcome => switch (status) {
+        CallStatus.declined => CallOutcome.declined,
+        CallStatus.ended || CallStatus.active when answeredAt != null =>
+          CallOutcome.talked,
+        _ => isIncoming ? CallOutcome.missed : CallOutcome.noAnswer,
+      };
+
+  /// How long they talked.
+  Duration? get length => switch ((answeredAt, endedAt)) {
+        (final from?, final to?) => to.difference(from),
+        _ => null,
+      };
 }

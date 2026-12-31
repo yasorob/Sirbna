@@ -59,7 +59,11 @@ class WidgetsScreen extends StatelessWidget {
                                 HomeWidgetKind.family => Icons.groups_rounded,
                                 HomeWidgetKind.ask =>
                                   Icons.question_answer_rounded,
-                                HomeWidgetKind.sos => Icons.sos_rounded,
+                                HomeWidgetKind.sos => Icons.campaign_rounded,
+                                HomeWidgetKind.fine =>
+                                  Icons.check_circle_rounded,
+                                HomeWidgetKind.call => Icons.call_rounded,
+                                HomeWidgetKind.chat => Icons.forum_rounded,
                                 HomeWidgetKind.bar => Icons.apps_rounded,
                               },
                             ),

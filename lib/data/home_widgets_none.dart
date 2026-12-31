@@ -23,5 +23,7 @@ class HomeWidgets {
     Map<String, Uint8List?>? photos,
   }) async {}
 
+  static Future<void> showLines(List<WidgetLine> lines) async {}
+
   static Future<void> clear() async {}
 }

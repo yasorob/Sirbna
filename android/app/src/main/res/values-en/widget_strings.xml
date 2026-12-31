@@ -21,5 +21,16 @@
     <string name="w_p2_letters">Sa</string>
     <string name="w_p3_letters">Da</string>
     <string name="w_ask_short">Ask</string>
-    <string name="w_sos_word">Emergency</string>
+    <string name="w_sos_word">SOS</string>
+    <string name="w_fine">Let them know</string>
+    <string name="w_fine_note">All good, at home, or I arrived, with one tap</string>
+    <string name="w_say_fine">All good</string>
+    <string name="w_say_home">At home</string>
+    <string name="w_say_arrived">I arrived</string>
+    <string name="w_call">Call them</string>
+    <string name="w_call_note">Tap a face to call</string>
+    <string name="w_chat">Last messages</string>
+    <string name="w_chat_note">The latest from the family chat</string>
+    <string name="w_m1">Dinner is ready</string>
+    <string name="w_m2">On my way</string>
 </resources>

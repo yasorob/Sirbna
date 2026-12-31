@@ -371,9 +371,9 @@ void main() {
   testWidgets('the emergency button needs a three second hold', (tester) async {
     await open(tester);
     await addFamily(tester);
-    await tester.tap(find.byIcon(Icons.sos));
+    await tester.tap(find.byIcon(Icons.campaign_rounded));
     await settle(tester);
-    final button = tester.getCenter(find.byIcon(Icons.sos));
+    final button = tester.getCenter(find.byIcon(Icons.campaign_rounded));
     final short = await tester.startGesture(button);
     await tester.pump(const Duration(milliseconds: 200));
     await tester.pump(const Duration(seconds: 1));
@@ -391,6 +391,102 @@ void main() {
     repository.sosCalls.add([message(MessageKind.sos, isMine: true)]);
     await settle(tester);
     expect(find.text(s.sosCancel), findsOneWidget);
+    await close(tester);
+  });
+
+  testWidgets('a hand that shakes still calls for help', (tester) async {
+    await open(tester);
+    await addFamily(tester);
+    await tester.tap(find.byIcon(Icons.campaign_rounded));
+    await settle(tester);
+    final finger = await tester
+        .startGesture(tester.getCenter(find.byIcon(Icons.campaign_rounded)));
+    for (var i = 0; i < 32; i++) {
+      await finger.moveBy(Offset(i.isEven ? 30 : -30, i.isEven ? 45 : -40));
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(repository.sos, hasLength(1));
+    await finger.up();
+    await settle(tester);
+    await close(tester);
+  });
+
+  CallInfo call(
+    String id,
+    CallStatus status, {
+    bool isIncoming = true,
+    int minutesAgo = 5,
+    int? seconds,
+  }) {
+    final at = DateTime.now().subtract(Duration(minutes: minutesAgo));
+    return CallInfo(
+      id: id,
+      callerId: isIncoming ? 'سارة' : 'نورة',
+      calleeId: isIncoming ? 'نورة' : 'سارة',
+      status: status,
+      at: at,
+      isIncoming: isIncoming,
+      offer: 'offer',
+      answeredAt: seconds == null ? null : at,
+      endedAt: seconds == null ? null : at.add(Duration(seconds: seconds)),
+    );
+  }
+
+  testWidgets('a call goes on while the app is used', (tester) async {
+    await open(tester);
+    await addFamily(tester);
+    repository.calls.add([call('c', CallStatus.ringing, minutesAgo: 0)]);
+    await settle(tester);
+    // A ringing one can't be put aside.
+    expect(find.byTooltip(s.shrinkCall), findsNothing);
+    await tester.tap(find.byIcon(Icons.call_rounded));
+    await settle(tester);
+    engine.emit(EngineState.connected);
+    await settle(tester);
+    await tester.tap(find.byTooltip(s.shrinkCall));
+    await settle(tester);
+    expect(find.byType(CallScreen), findsNothing);
+    expect(calls.phase, CallPhase.talking);
+    expect(engine.disposed, isFalse);
+    await tester.tap(find.text(s.inCallWith('سارة')));
+    await settle(tester);
+    expect(find.byType(CallScreen), findsOneWidget);
+    await tester.tap(find.byTooltip(s.shrinkCall));
+    await settle(tester);
+    await tester.tap(find.byTooltip(s.hangUp));
+    await settle(tester);
+    expect(find.text(s.inCallWith('سارة')), findsNothing);
+    expect(find.text(s.callEnded), findsOneWidget);
+    expect(calls.phase, CallPhase.none);
+    expect(engine.disposed, isTrue);
+    await close(tester);
+  });
+
+  testWidgets('the calls are listed, and the missed ones counted', (tester) async {
+    await open(tester);
+    await addFamily(tester);
+    repository.calls.add([
+      call('a', CallStatus.missed),
+      call('b', CallStatus.ended, seconds: 75, minutesAgo: 60),
+      call('c', CallStatus.missed, isIncoming: false, minutesAgo: 90),
+      call('d', CallStatus.declined, isIncoming: false, minutesAgo: 95),
+    ]);
+    await settle(tester);
+    final settings = AppScope.read(tester.element(find.byType(ShellScreen)));
+    expect(calls.missedSince(settings.callsSeen), 1);
+    await tester.tap(find.text(s.chat).last);
+    await settle(tester);
+    await tester.tap(find.byTooltip(s.callLog));
+    await settle(tester);
+    expect(find.textContaining(s.callMissed), findsOneWidget);
+    expect(find.textContaining('01:15'), findsOneWidget);
+    expect(find.textContaining(s.callNoAnswerShort), findsOneWidget);
+    expect(find.textContaining(s.callDeclinedShort), findsOneWidget);
+    expect(calls.missedSince(settings.callsSeen), 0);
+    await tester.tap(find.text(s.callsMissed));
+    await settle(tester);
+    expect(find.textContaining('01:15'), findsNothing);
     await close(tester);
   });
 
@@ -768,7 +864,7 @@ void main() {
     await settle(tester);
     expect(find.byType(NavigationBar), findsNothing);
     expect(find.text(s.whereAreYou), findsNothing);
-    expect(find.byIcon(Icons.sos), findsOneWidget);
+    expect(find.byIcon(Icons.campaign_rounded), findsOneWidget);
     await tester.tap(find.text(s.nearby(Nearby.food)));
     await settle(tester);
     expect(find.text(s.noneNearby), findsOneWidget);

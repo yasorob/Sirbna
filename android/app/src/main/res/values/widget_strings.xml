@@ -4,10 +4,10 @@
     <string name="w_family_note">كل واحد وين هو، وبطاريته</string>
     <string name="w_ask">وينكم؟</string>
     <string name="w_ask_note">اسأل العائلة كلها بضغطة</string>
-    <string name="w_sos_name">النجدة</string>
-    <string name="w_sos_note">يفتح زر النجدة على طول</string>
+    <string name="w_sos_name">الفزعة</string>
+    <string name="w_sos_note">يفتح زر الفزعة على طول</string>
     <string name="w_bar">أزرار سربنا</string>
-    <string name="w_bar_note">وينكم، بالطريق، نتقابل، النجدة</string>
+    <string name="w_bar_note">وينكم، بالطريق، نتقابل، الفزعة</string>
     <string name="w_open">افتح سربنا</string>
     <string name="w_way">بالطريق</string>
     <string name="w_meet">نتقابل</string>
@@ -21,5 +21,16 @@
     <string name="w_p2_letters">سا</string>
     <string name="w_p3_letters">أب</string>
     <string name="w_ask_short">وينكم؟</string>
-    <string name="w_sos_word">النجدة</string>
+    <string name="w_sos_word">فزعة</string>
+    <string name="w_fine">طمّنهم</string>
+    <string name="w_fine_note">كل شي تمام، بالبيت، أو وصلت، بضغطة</string>
+    <string name="w_say_fine">كل شي تمام</string>
+    <string name="w_say_home">بالبيت</string>
+    <string name="w_say_arrived">وصلت</string>
+    <string name="w_call">كلّمهم</string>
+    <string name="w_call_note">اضغط على أي واحد وكلّمه</string>
+    <string name="w_chat">آخر الرسائل</string>
+    <string name="w_chat_note">آخر كلام العائلة</string>
+    <string name="w_m1">العشاء جاهز</string>
+    <string name="w_m2">بالطريق</string>
 </resources>

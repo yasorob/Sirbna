@@ -22,6 +22,7 @@ import 'package:sirbna/screens/widgets_screen.dart';
 import 'package:sirbna/screens/route_screen.dart';
 import 'package:sirbna/screens/plan_sheets.dart';
 import 'package:sirbna/screens/chat_media.dart';
+import 'package:sirbna/screens/calls_screen.dart';
 import 'package:sirbna/screens/checks_screen.dart';
 import 'package:sirbna/screens/always_on_screen.dart';
 import 'package:sirbna/screens/family_screen.dart';
@@ -635,10 +636,41 @@ void main() {
       await settle();
       engine.emit(EngineState.connected);
       await shoot('talking');
+      await tester.tap(find.byTooltip(s.shrinkCall));
+      await settle();
+      await shoot('call-behind');
+      await tester.tap(find.text(s.inCallWith(names.$2)));
+      await settle();
       calls.hangUp().ignore();
       await shoot('call-over');
       await tester.tap(find.text(s.ok));
       await settle();
+
+      CallInfo past(String id, String from, CallStatus status, int hours, [int? s]) {
+        final at = DateTime.now().subtract(Duration(hours: hours));
+        return CallInfo(
+          id: id,
+          callerId: from,
+          calleeId: from == 'me' ? 'dad' : 'me',
+          status: status,
+          at: at,
+          isIncoming: from != 'me',
+          answeredAt: s == null ? null : at,
+          endedAt: s == null ? null : at.add(Duration(seconds: s)),
+        );
+      }
+
+      repository.calls.add([
+        past('1', 'dad', CallStatus.missed, 1),
+        past('2', 'me', CallStatus.ended, 3, 194),
+        past('3', 'me', CallStatus.missed, 5),
+        past('4', 'dad', CallStatus.ended, 26, 42),
+        past('5', 'dad', CallStatus.declined, 30),
+      ]);
+      await over(
+        'calls',
+        top.push(MaterialPageRoute<Object>(builder: (_) => const CallsScreen())),
+      );
 
       final all = store.members;
       repository.members.add([

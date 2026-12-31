@@ -745,7 +745,7 @@ class _SosButton extends StatelessWidget {
         backgroundColor: SirbnaColors.danger,
         foregroundColor: Colors.white,
         onPressed: () => openSos(context),
-        child: const Icon(Icons.sos, size: 30),
+        child: const Icon(Icons.campaign_rounded, size: 30),
       ),
     );
   }
@@ -772,7 +772,7 @@ class _Status extends StatelessWidget {
         ? (
             s.sosRunning,
             SirbnaColors.danger,
-            Icons.sos,
+            Icons.campaign_rounded,
             () => openSos(context),
           )
         : problem != null

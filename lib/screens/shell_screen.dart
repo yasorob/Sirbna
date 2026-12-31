@@ -7,6 +7,7 @@ import '../data/alert_player.dart';
 import '../data/app_settings.dart';
 import '../data/background_watch.dart';
 import '../data/call_controller.dart';
+import '../data/call_keeper.dart';
 import '../data/family_store.dart';
 import '../data/home_widgets.dart';
 import '../data/map_link.dart';
@@ -69,6 +70,9 @@ class ShellScreenState extends State<ShellScreen>
   bool _sosOpen = false;
   bool _sheetOpen = false;
   bool _callOpen = false;
+
+  /// The call goes on, and a bar stands for its page.
+  bool _callSmall = false;
   final _updates = UpdateCheck();
   Timer? _widgetTimer;
   bool _hasWidgets = false;
@@ -90,6 +94,7 @@ class ShellScreenState extends State<ShellScreen>
       ..addListener(_leaveWhenOut)
       ..addListener(_showWidgets);
     _calls.addListener(_onCall);
+    CallKeeper.listen(() => unawaited(_calls.hangUp()));
     WidgetsBinding.instance.addObserver(this);
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       _calls.start();
@@ -116,6 +121,7 @@ class ShellScreenState extends State<ShellScreen>
       ..chatOpen = false;
     _calls.removeListener(_onCall);
     unawaited(_calls.stop());
+    unawaited(CallKeeper.hide());
     unawaited(_alerts.stopRinging());
     if (_store.status == StoreStatus.noFamily) unawaited(_watch.stop());
     _updates.dispose();
@@ -214,6 +220,7 @@ class ShellScreenState extends State<ShellScreen>
           photos: {for (final m in _store.members) m.id: m.photo},
         ),
       );
+      unawaited(HomeWidgets.showLines(widgetLinesOf(_s, _store)));
     });
   }
 
@@ -294,6 +301,15 @@ class ShellScreenState extends State<ShellScreen>
 
   Future<void> _onWidget(Uri uri) async {
     if (!await _isReady() || !mounted) return;
+    if (uri.host == 'call') {
+      final id = uri.queryParameters['id'];
+      if (_calls.isBusy) {
+        if (!_callOpen) _openCall();
+      } else if (id != null && _store.memberById(id) != null) {
+        await _calls.call(id);
+      }
+      return;
+    }
     Navigator.of(context).popUntil((route) => route.isFirst);
     switch (uri.host) {
       case 'sos':
@@ -301,6 +317,8 @@ class ShellScreenState extends State<ShellScreen>
       case 'member':
         final id = uri.queryParameters['id'];
         if (id != null) showMember(id);
+      case 'chat':
+        openChat(null);
       case 'way':
         await goThere(context);
       case 'meet':
@@ -340,7 +358,41 @@ class ShellScreenState extends State<ShellScreen>
 
   // Voice calls ---------------------------------------------------------------
 
+  /// Android keeps a call going behind other apps only while it has a
+  /// notification.
+  void _keepCall() {
+    if (!_calls.isBusy || !_calls.isOpen) {
+      unawaited(CallKeeper.hide());
+      _kept = null;
+      return;
+    }
+    final now = (_calls.otherId, _calls.phase);
+    if (now == _kept) return;
+    _kept = now;
+    unawaited(
+      CallKeeper.show(
+        name: _store.memberById(_calls.otherId)?.name ?? '',
+        line: switch (_calls.phase) {
+          CallPhase.outgoing => _s.calling,
+          CallPhase.connecting => _s.connecting,
+          _ => _s.callOn,
+        },
+        end: _s.hangUp,
+        channel: _s.channelCallOn,
+        since: _calls.connectedAt,
+      ),
+    );
+  }
+
+  (String?, CallPhase)? _kept;
+
+  void _openCall() {
+    setState(() => _callSmall = false);
+    unawaited(_onCall());
+  }
+
   Future<void> _onCall() async {
+    _keepCall();
     if (_calls.phase == CallPhase.incoming) {
       unawaited(_alerts.ring());
       if (!_alerts.inFront) {
@@ -351,7 +403,15 @@ class ShellScreenState extends State<ShellScreen>
       unawaited(_alerts.stopRinging());
       unawaited(_alerts.clear(AlertKind.call));
     }
-    if (_callOpen || !mounted || _calls.phase == CallPhase.none) return;
+    if (!mounted) return;
+    if (_callSmall) {
+      if (_calls.isBusy) return;
+      setState(() => _callSmall = false);
+      _calls.close();
+      _show(_s.callEnded);
+      return;
+    }
+    if (_callOpen || _calls.phase == CallPhase.none) return;
     _callOpen = true;
     // Nothing may cover the buttons to answer with.
     ScaffoldMessenger.of(context).clearSnackBars();
@@ -362,6 +422,12 @@ class ShellScreenState extends State<ShellScreen>
       ),
     );
     _callOpen = false;
+    if (!mounted || !_calls.isBusy) return;
+    if (_calls.phase == CallPhase.incoming) {
+      unawaited(_onCall());
+    } else {
+      setState(() => _callSmall = true);
+    }
   }
 
   Future<void> _onMissed(CallInfo call) async {
@@ -485,6 +551,8 @@ class ShellScreenState extends State<ShellScreen>
   Widget build(BuildContext context) {
     final s = S.of(context);
     final unread = StoreScope.of(context).allUnread;
+    final missed =
+        CallScope.of(context).missedSince(AppScope.of(context).callsSeen);
     final wide = isWide(context);
     final tabs = <TabInfo>[
       (
@@ -497,7 +565,7 @@ class ShellScreenState extends State<ShellScreen>
         icon: Icons.forum_outlined,
         selectedIcon: Icons.forum_rounded,
         label: s.chat,
-        badge: unread,
+        badge: unread + missed,
       ),
       (
         icon: Icons.home_work_outlined,
@@ -553,6 +621,7 @@ class ShellScreenState extends State<ShellScreen>
             child: Column(
               children: [
                 Expanded(child: pages),
+                if (_callSmall) CallBar(onOpen: _openCall),
                 UpdateBar(updates: _updates),
               ],
             ),

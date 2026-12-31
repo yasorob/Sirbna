@@ -24,6 +24,28 @@ class CallController extends ChangeNotifier {
   final Duration ringTime;
   final Duration connectTime;
 
+  /// A missed call is only told when it is this fresh. Older ones are in [log].
+  static const _news = Duration(days: 1);
+
+  /// The calls of the last 30 days, the newest first, without the present one.
+  List<CallInfo> get log => [
+        for (final c in _log)
+          if (c.id != _callId || !isBusy) c,
+      ];
+  List<CallInfo> _log = const [];
+
+  /// Whether the microphone is open. The phone then has to know that a call is
+  /// on, or it silences it behind another app. See call_keeper.dart.
+  bool isOpen = false;
+
+  int missedSince(DateTime? seen) => log
+      .where(
+        (c) =>
+            c.outcome == CallOutcome.missed &&
+            (seen == null || c.at.isAfter(seen)),
+      )
+      .length;
+
   StreamSubscription<List<CallInfo>>? _calls;
   StreamSubscription<EngineState>? _states;
   CallEngine? _engine;
@@ -73,6 +95,7 @@ class CallController extends ChangeNotifier {
   void _onCalls(List<CallInfo> calls) {
     final first = _first;
     _first = false;
+    _log = calls;
     for (final call in calls) {
       if (call.id == _callId) {
         _follow(call);
@@ -86,7 +109,9 @@ class CallController extends ChangeNotifier {
           _ringIn(call);
         case CallStatus.missed when call.isIncoming:
           _finished.add(call.id);
-          if (!_missed.isClosed) _missed.add(call);
+          if (DateTime.now().difference(call.at) < _news && !_missed.isClosed) {
+            _missed.add(call);
+          }
         case CallStatus.ringing || CallStatus.active when first:
           // Left over from before the app was closed. It keeps others from
           // calling, so it ends here.
@@ -96,6 +121,7 @@ class CallController extends ChangeNotifier {
           break;
       }
     }
+    if (!_disposed) notifyListeners();
   }
 
   void _follow(CallInfo call) {
@@ -157,6 +183,8 @@ class CallController extends ChangeNotifier {
     try {
       final offer = await engine.createOffer(await repository.iceServers());
       if (_engine != engine) return; // Hung up in the meantime.
+      isOpen = true;
+      notifyListeners();
       final id = await repository.startCall(memberId, offer);
       if (_engine != engine) {
         await _tell(() => repository.endCall(id));
@@ -190,6 +218,8 @@ class CallController extends ChangeNotifier {
       final answer =
           await engine.acceptOffer(offer, await repository.iceServers());
       if (_engine != engine) return;
+      isOpen = true;
+      notifyListeners();
       await repository.answerCall(id, answer);
     } on NoMicrophone {
       await _finish(CallResult.noMicrophone, tell: true);
@@ -250,6 +280,7 @@ class CallController extends ChangeNotifier {
     _callId = null;
     _offer = null;
     _engine = null;
+    isOpen = false;
     result = why;
     _set(CallPhase.over);
     await _states?.cancel();

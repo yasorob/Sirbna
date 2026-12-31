@@ -10,6 +10,7 @@ import 'data/alert_player.dart';
 import 'data/app_settings.dart';
 import 'data/background_watch.dart';
 import 'data/call_controller.dart';
+import 'data/call_keeper.dart';
 import 'data/call_engine.dart';
 import 'data/family_store.dart';
 import 'data/location_service.dart';
@@ -25,6 +26,7 @@ Future<void> main() async {
     yield LicenseEntryWithLineBreaks(const ['Alexandria'], text);
   });
   UpdateCheck.enabled = true;
+  CallKeeper.enabled = true;
   final settings = await AppSettings.load();
   await Supabase.initialize(
     url: SupabaseConfig.url,

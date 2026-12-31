@@ -1,4 +1,8 @@
+import 'dart:async';
+
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../app.dart';
 import '../l10n/strings.dart';
@@ -42,6 +46,7 @@ class _SosScreenState extends State<SosScreen>
     final store = StoreScope.read(context);
     setState(() => _state = _SosState.sending);
     try {
+      unawaited(HapticFeedback.heavyImpact());
       await store.sendSos();
       if (mounted) setState(() => _state = _SosState.sent);
     } on Exception {
@@ -130,12 +135,24 @@ class _SosScreenState extends State<SosScreen>
           button: true,
           label: s.sosSend,
           onTap: _state == _SosState.sending ? null : _send,
-          child: GestureDetector(
-            onTapDown: (_) {
-              if (_state != _SosState.sending) _hold.forward();
+          // Counts while the finger is down, wherever it slides. A shaking hand
+          // must not lose the call, and the page must not take it for a scroll.
+          child: RawGestureDetector(
+            gestures: {
+              EagerGestureRecognizer:
+                  GestureRecognizerFactoryWithHandlers<EagerGestureRecognizer>(
+                EagerGestureRecognizer.new,
+                (_) {},
+              ),
             },
-            onTapUp: (_) => _release(),
-            onTapCancel: _release,
+            child: Listener(
+            onPointerDown: (_) {
+              if (_state == _SosState.sending) return;
+              unawaited(HapticFeedback.mediumImpact());
+              _hold.forward();
+            },
+            onPointerUp: (_) => _release(),
+            onPointerCancel: (_) => _release(),
             child: SizedBox.square(
               dimension: 230,
               child: Stack(
@@ -159,14 +176,15 @@ class _SosScreenState extends State<SosScreen>
                         shape: BoxShape.circle,
                       ),
                       child: Icon(
-                        Icons.sos,
-                        size: 96,
+                        Icons.campaign_rounded,
+                        size: 104,
                         color: SirbnaColors.danger,
                       ),
                     ),
                   ),
                 ],
               ),
+            ),
             ),
           ),
         ),

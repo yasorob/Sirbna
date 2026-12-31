@@ -24,9 +24,13 @@ class HomeWidgets {
     HomeWidgetKind.ask: 'AskWidget',
     HomeWidgetKind.sos: 'SosWidget',
     HomeWidgetKind.bar: 'BarWidget',
+    HomeWidgetKind.fine: 'FineWidget',
+    HomeWidgetKind.call: 'CallWidget',
+    HomeWidgetKind.chat: 'ChatWidget',
   };
 
   static String? _shown;
+  static String? _lines;
   static final _photos = <String, int>{};
 
   static const _channel = MethodChannel('sirbna/widgets');
@@ -98,13 +102,21 @@ class HomeWidgets {
         ('w_meet', s.meetUp),
         ('w_sos_word', s.widgetSosWord),
         ('w_open', s.widgetOpen),
+        ('w_fine', s.widgetName(HomeWidgetKind.fine)),
+        ('w_say_fine', s.quick('#fine')),
+        ('w_say_home', s.quick('#home')),
+        ('w_say_arrived', s.quick('#arrived')),
+        ('w_saying', s.widgetSaying),
+        ('w_said', s.widgetSaid),
+        ('w_chat', s.widgetName(HomeWidgetKind.chat)),
+        ('w_no_lines', s.widgetNoLines),
       ]) {
         await HomeWidget.saveWidgetData<String>(name, value);
       }
       await HomeWidget.saveWidgetData<bool>('w_rtl', !s.en);
-      await _draw(HomeWidgetKind.ask);
-      await _draw(HomeWidgetKind.bar);
-      await _draw(HomeWidgetKind.family);
+      for (final kind in HomeWidgetKind.values) {
+        await _draw(kind);
+      }
     } on Object catch (e) {
       debugPrint('Widgets are not set up: $e');
     }
@@ -145,8 +157,30 @@ class HomeWidgets {
         jsonEncode([for (final p in people) p.toJson()]),
       );
       await _draw(HomeWidgetKind.family);
+      await _draw(HomeWidgetKind.call);
     } on Object catch (e) {
       debugPrint('The family widget stays as it was: $e');
+    }
+  }
+
+  /// The last lines of the family chat, the newest last.
+  static Future<void> showLines(List<WidgetLine> lines) async {
+    if (!isSupported) return;
+    try {
+      final now = jsonEncode([
+        for (final l in lines)
+          {
+            'name': l.name,
+            'text': l.text.replaceAll('\n', ' '),
+            'time': clock(l.at),
+          },
+      ]);
+      if (now == _lines) return;
+      _lines = now;
+      await HomeWidget.saveWidgetData<String>('w_lines', now);
+      await _draw(HomeWidgetKind.chat);
+    } on Object catch (e) {
+      debugPrint('The chat widget stays as it was: $e');
     }
   }
 
@@ -155,7 +189,9 @@ class HomeWidgets {
     if (!isSupported) return;
     try {
       _shown = null;
+      _lines = null;
       _photos.clear();
+      await HomeWidget.saveWidgetData<String>('w_lines', null);
       await HomeWidget.saveWidgetData<String>('w_people', null);
       await HomeWidget.saveWidgetData<String>('w_title', null);
       await HomeWidget.saveWidgetData<String>('w_key', null);
@@ -164,6 +200,8 @@ class HomeWidgets {
       );
       if (await folder.exists()) await folder.delete(recursive: true);
       await _draw(HomeWidgetKind.family);
+      await _draw(HomeWidgetKind.call);
+      await _draw(HomeWidgetKind.chat);
     } on Object catch (e) {
       debugPrint('Widgets are not cleared: $e');
     }

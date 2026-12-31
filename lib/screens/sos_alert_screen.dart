@@ -30,7 +30,7 @@ class SosAlertScreen extends StatelessWidget {
     final color = cancelled ? SirbnaColors.teal : SirbnaColors.danger;
     final words = [
               Icon(
-                cancelled ? Icons.check_circle_rounded : Icons.sos,
+                cancelled ? Icons.check_circle_rounded : Icons.campaign_rounded,
                 size: 64,
                 color: Colors.white,
               ),

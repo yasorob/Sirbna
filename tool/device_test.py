@@ -200,6 +200,78 @@ def check_private(mom):
     tap("Family")
 
 
+def check_call(mom):
+    """A real call that goes on behind another app, with sound all the time."""
+    tap("Mom")
+    tap("Call in Sirbna")
+    wait("the phone calls", lambda: any(c["offer"] and c["status"] == "ringing" for c in mom.read("calls")), 40)
+    call = next(c for c in mom.read("calls") if c["status"] == "ringing")
+    other = subprocess.Popen(
+        [sys.executable, "tool/answer_call.py"], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True
+    )
+    other.stdin.write(json.dumps(call["offer"]) + "\n")
+    other.stdin.flush()
+    mom.run("answer_call", call=call["id"], answer=json.loads(other.stdout.readline()))
+
+    def heard():
+        other.stdin.write("heard\n")
+        other.stdin.flush()
+        return json.loads(other.stdout.readline())
+
+    joined = wait("they hear each other", lambda: heard()["frames"] > 50, 40)
+    shot("call")
+    tap("Minimize the call")
+    wait("a bar stands for the call", shows("On a call with Mom"), 15)
+    shot("call-bar")
+    shell("input keyevent KEYCODE_HOME")
+    time.sleep(3)
+    services = shell(f"dumpsys activity services {APP}")
+    if "CallService" not in services:
+        failed.append("call service")
+        print("FAIL  no service keeps the call")
+    wait("the call shows in the notifications", lambda: "call_on_1" in notifications(), 15)
+    if "Microphone" in shell("dumpsys media.audio_flinger | grep -i silenced"):
+        print("note  audio:", shell("dumpsys media.audio_flinger | grep -i silenced")[:300])
+    before = heard()
+    shell("cmd statusbar expand-notifications")
+    time.sleep(2)
+    shot("call-notification")
+    time.sleep(30)
+    after = heard()
+    print("note  the other side got", before, "then", after)
+    if joined and after["frames"] - before["frames"] < 1000:
+        failed.append("call cut behind")
+        print("FAIL  the sound stopped behind the other app")
+    tap("Mom", tries=4)
+    wait("tapping it opens the call", shows("Speaker"), 20)
+    shell("input keyevent KEYCODE_HOME")
+    time.sleep(1)
+    shell("cmd statusbar expand-notifications")
+    time.sleep(2)
+    tap_any_case("Hang Up") or tap_any_case("End")
+    wait("the button on it ends the call", lambda: all(c["status"] == "ended" for c in mom.read("calls") if c["id"] == call["id"]), 20)
+    shell("cmd statusbar collapse")
+    wait("and it goes", lambda: "call_on_1" not in notifications(), 15)
+    other.kill()
+    shell(f"monkey -p {APP} -c android.intent.category.LAUNCHER 1")
+    time.sleep(3)
+    shot("call-ended")
+    if "Call ended" in screen() and "OK" in screen():
+        tap("OK", tries=2)
+    tap("Family", tries=4)
+    missed = mom.run("start_call", member=mom.other()["id"], offer="test")
+    time.sleep(4)
+    mom.run("end_call", call=missed)
+    time.sleep(4)
+    shot("missed")
+    if "OK" in screen():
+        tap("OK", tries=2)
+    tap("Calls", tries=6)
+    wait("the list has the missed call", shows("Missed ·"), 15)
+    shot("calls")
+    back()
+
+
 def check_shared(mom):
     """A place shared from a map app, while that app is on the screen."""
     shell("input keyevent HOME")
@@ -337,6 +409,7 @@ def check_plans(mom):
     time.sleep(1)
     shot("voice")
     check_private(mom)
+    check_call(mom)
     check_shared(mom)
     tap("Map", last=True)
 
@@ -346,7 +419,8 @@ def tap_any_case(label):
         if f'"{label.lower()}"' in node.lower():
             x1, y1, x2, y2 = map(int, re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', node).groups())
             shell(f"input tap {(x1 + x2) // 2} {(y1 + y2) // 2}")
-            return
+            return True
+    return False
 
 
 def check_widgets(mom):
