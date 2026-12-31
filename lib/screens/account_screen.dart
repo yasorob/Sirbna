@@ -198,7 +198,7 @@ class AccountScreen extends StatelessWidget {
               const SizedBox(height: 10),
               OptionRow(
                 icon: Icons.music_note_rounded,
-                title: s.birdSounds,
+                title: s.alertSounds,
                 onTap: () => _open(context, const SoundsScreen()),
               ),
               if (HomeWidgets.isSupported)

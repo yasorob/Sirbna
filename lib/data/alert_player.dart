@@ -7,7 +7,7 @@ import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import '../l10n/strings.dart';
 import 'app_settings.dart';
 import 'background_watch.dart';
-import 'bird_sounds.dart';
+import 'alert_sounds.dart';
 import 'notifications.dart';
 
 enum AlertKind { sos, call, chat, place }
@@ -44,7 +44,7 @@ class DeviceAlertPlayer extends AlertPlayer {
   final _notifications = FlutterLocalNotificationsPlugin();
   final _ringer = AudioPlayer();
   final _chime = AudioPlayer();
-  final _birds = BirdSounds();
+  final _sounds = AlertSounds();
   bool _ready = false;
 
   static bool get _isAndroid =>
@@ -111,10 +111,10 @@ class DeviceAlertPlayer extends AlertPlayer {
   @override
   Future<void> preview(SoundKind kind, String choice) => _try(() async {
         await _chime.stop();
-        await _chime.play(AssetSource(_birds.next(kind, choice)));
+        await _chime.play(AssetSource(_sounds.next(kind, choice)));
       });
 
-  String _tune(SoundKind kind) => _birds.next(kind, _settings.soundOf(kind));
+  String _tune(SoundKind kind) => _sounds.next(kind, _settings.soundOf(kind));
 
   /// A browser refuses sound until the person has touched the page. That is no
   /// reason to fail.

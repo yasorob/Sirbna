@@ -225,7 +225,7 @@ def check_shared(mom):
     shot("shared-saved")
 
 
-def check_bird(when):
+def check_tune(when):
     """The system asked the app for a tune, and could play it."""
     log = shell("logcat -d")
     tunes = re.findall(r"Sirbna\s*: sound (\w+)", log)
@@ -235,8 +235,8 @@ def check_bird(when):
         if "mDisableNotificationEffects=true" in shell("dumpsys notification"):
             print("note  the phone keeps all alerts quiet now")
         else:
-            failed.append(f"no bird {when}")
-            print(f"FAIL  no bird was heard, {when}")
+            failed.append(f"no sound {when}")
+            print(f"FAIL  no sound was heard, {when}")
     for line in log.splitlines():
         if "sirbna.sounds" in line and re.search("(?i)fail|error|exception|denied", line):
             failed.append("sound refused")
@@ -252,7 +252,7 @@ def check_alerts(mom, when):
         print("FAIL  it doesn't say that it is private")
         failed.append("private title")
     time.sleep(2)
-    check_bird(when)
+    check_tune(when)
     mom.run("send_sos", at_lat=24.7, at_lng=46.6)
     wait(f"a call for help arrives, {when}", says("SOS from Mom"))
     shell("cmd statusbar expand-notifications")

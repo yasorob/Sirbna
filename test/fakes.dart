@@ -8,7 +8,7 @@ import 'package:image/image.dart' as img;
 import 'package:latlong2/latlong.dart';
 import 'package:sirbna/data/alert_player.dart';
 import 'package:sirbna/data/background_watch.dart';
-import 'package:sirbna/data/bird_sounds.dart';
+import 'package:sirbna/data/alert_sounds.dart';
 import 'package:sirbna/data/call_engine.dart';
 import 'package:sirbna/data/family_repository.dart';
 import 'package:sirbna/data/location_service.dart';

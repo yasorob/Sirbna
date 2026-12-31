@@ -1,7 +1,7 @@
 import 'package:flutter/widgets.dart';
 
 import '../brand/looks.dart' show IconGroup;
-import '../data/bird_sounds.dart';
+import '../data/alert_sounds.dart';
 import '../data/family_repository.dart';
 import '../data/home_widgets.dart' show HomeWidgetKind;
 import '../data/models.dart';
@@ -854,27 +854,26 @@ class S {
   String get alertsPlaces => _('الوصول والخروج', 'Arrivals and departures');
   String get alertsChat => _('رسائل المحادثة', 'Chat messages');
   String get alertsSounds => _('الأصوات', 'Sounds');
-  String get birdSounds => _('أصوات العصافير', 'Bird sounds');
-  String get birdSoundsNote =>
-      _('تسجيلات عصافير حقيقية. اضغط واسمع.', 'Recordings of real birds. Tap to listen.');
+  String get alertSounds => _('أصوات التنبيهات', 'Alert sounds');
+  String get alertSoundsNote =>
+      _('نغمات قصيرة وهادية. اضغط واسمع.', 'Short, quiet tones. Tap to listen.');
   String soundFor(SoundKind kind) => switch (kind) {
         SoundKind.chat => _('الرسائل', 'Messages'),
         SoundKind.place => _('الوصول', 'Arrivals'),
         SoundKind.ring => _('المكالمات', 'Calls'),
       };
   String soundName(String choice) => switch (choice) {
-        'sparrow' => _('عصفور', 'Sparrow'),
-        'dove' => _('حمامة', 'Dove'),
-        'wren' => _('نمنمة', 'Wren'),
-        'robin' => _('أبو الحناء', 'Robin'),
-        'blackbird' => _('شحرور', 'Blackbird'),
+        'harp' => _('قيثارة', 'Harp'),
+        'marimba' => _('ماريمبا', 'Marimba'),
+        'piano' => _('بيانو', 'Piano'),
+        'bell' => _('جرس صغير', 'Little bell'),
         classicSound => _('النغمة القديمة', 'The old tone'),
-        _ => _('السرب كله', 'The whole flock'),
+        _ => _('منوّع', 'Mixed'),
       };
-  String get mixedNote => _('كل مرة طائر غير.', 'Another bird each time.');
+  String get mixedNote => _('كل مرة نغمة غير.', 'Another tone each time.');
   String get sosSoundNote => _(
-        'كل طائر له أكثر من نداء قصير، ويتغير كل مرة. صوت النجدة ثابت، عشان ما يختلط بغيره.',
-        'Each bird has several short calls, and they change each time. The SOS sound stays the same, so that it is never mistaken.',
+        'كل صوت له أكثر من نغمة، وتتغير كل مرة. صوت النجدة ثابت، عشان ما يختلط بغيره.',
+        'Each sound has several tones, and they change each time. The SOS sound stays the same, so that it is never mistaken.',
       );
   String get alertsAlways => _(
         'النجدة والمكالمات تنبّهك دايم.',

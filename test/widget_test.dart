@@ -10,7 +10,7 @@ import 'package:image/image.dart' as img;
 import 'package:latlong2/latlong.dart';
 import 'package:sirbna/app.dart';
 import 'package:sirbna/brand/looks.dart';
-import 'package:sirbna/data/bird_sounds.dart';
+import 'package:sirbna/data/alert_sounds.dart';
 import 'package:sirbna/data/map_link.dart';
 import 'package:sirbna/screens/place_editor.dart';
 import 'package:sirbna/screens/sounds_screen.dart';
@@ -1174,7 +1174,7 @@ void main() {
     await close(tester);
   });
 
-  testWidgets('each alert can have a bird of its own', (tester) async {
+  testWidgets('each alert can have a sound of its own', (tester) async {
     await open(tester);
     await addFamily(tester);
     final shell = tester.element(find.byType(ShellScreen));
@@ -1184,19 +1184,19 @@ void main() {
       ),
     );
     await settle(tester);
-    await tester.tap(find.text(s.soundName('dove')));
+    await tester.tap(find.text(s.soundName('harp')));
     await tester.tap(find.text(s.soundFor(SoundKind.ring)));
     await settle(tester);
-    await tester.tap(find.text(s.soundName('robin')));
+    await tester.tap(find.text(s.soundName('bell')));
     await settle(tester);
     expect(alerts.previews, [
-      (SoundKind.chat, 'dove'),
-      (SoundKind.ring, 'robin'),
+      (SoundKind.chat, 'harp'),
+      (SoundKind.ring, 'bell'),
     ]);
     final settings = AppScope.read(shell);
-    expect(settings.soundOf(SoundKind.chat), 'dove');
-    expect(settings.soundOf(SoundKind.ring), 'robin');
-    expect(settings.soundOf(SoundKind.place), mixedBirds);
+    expect(settings.soundOf(SoundKind.chat), 'harp');
+    expect(settings.soundOf(SoundKind.ring), 'bell');
+    expect(settings.soundOf(SoundKind.place), mixedSounds);
     await close(tester);
   });
 }

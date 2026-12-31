@@ -3,7 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import 'bird_sounds.dart';
+import 'alert_sounds.dart';
 
 /// Choices kept on this phone only.
 class AppSettings extends ChangeNotifier {
@@ -78,10 +78,10 @@ class AppSettings extends ChangeNotifier {
   set sounds(bool value) => _write('sounds', value);
 
   /// One of [soundChoices]. SoundProvider.kt reads the same keys.
-  /// A bird that is no longer there counts as all of them.
+  /// A sound that is no longer there counts as all of them.
   String soundOf(SoundKind kind) {
     final choice = _read<String>('sound_${kind.file}');
-    return soundChoices.contains(choice) ? choice! : mixedBirds;
+    return soundChoices.contains(choice) ? choice! : mixedSounds;
   }
 
   void setSound(SoundKind kind, String choice) =>

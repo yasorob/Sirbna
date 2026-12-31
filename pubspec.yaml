@@ -45,7 +45,7 @@ flutter:
     - assets/map_style.json
     - assets/map_style_dark.json
     - assets/sounds/
-    - assets/sounds/birds/
+    - assets/sounds/soft/
   fonts:
     - family: Alexandria
       fonts:

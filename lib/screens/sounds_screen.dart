@@ -3,8 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../app.dart';
-import '../brand/bird.dart';
-import '../data/bird_sounds.dart';
+import '../data/alert_sounds.dart';
 import '../l10n/strings.dart';
 import '../theme.dart';
 import '../widgets/brand_header.dart';
@@ -32,7 +31,7 @@ class _SoundsScreenState extends State<SoundsScreen> {
     return Scaffold(
       body: Column(
         children: [
-          BrandHeader(title: s.birdSounds, subtitle: s.birdSoundsNote, canGoBack: true),
+          BrandHeader(title: s.alertSounds, subtitle: s.alertSoundsNote, canGoBack: true),
           Expanded(
             child: Narrow(
               child: ListView(
@@ -68,19 +67,19 @@ class _SoundsScreenState extends State<SoundsScreen> {
                             leading: SizedBox(
                               width: 34,
                               child: Center(
-                                child: choice == classicSound
-                                    ? Icon(
-                                        Icons.music_note_rounded,
-                                        color: palette.accent,
-                                      )
-                                    : Bird(width: 30, color: palette.accent),
+                                child: Icon(
+                                  choice == mixedSounds
+                                      ? Icons.shuffle_rounded
+                                      : Icons.music_note_rounded,
+                                  color: palette.accent,
+                                ),
                               ),
                             ),
                             title: Text(
                               s.soundName(choice),
                               style: text.titleMedium,
                             ),
-                            subtitle: choice == mixedBirds
+                            subtitle: choice == mixedSounds
                                 ? Text(s.mixedNote, style: text.bodySmall)
                                 : null,
                             trailing: Icon(

@@ -10,12 +10,12 @@ import android.util.Log
 import java.io.FileNotFoundException
 
 /**
- * Gives a notification its sound: another tune each time, from the bird that
- * was picked in the app.
+ * Gives a notification its sound: another tune each time, from the instrument
+ * that was picked in the app.
  *
  * Android fixes a channel's sound when it is made, but it asks this for the
  * sound whenever one is played. It only gives out the app's own sound files.
- * The picking is as in lib/data/bird_sounds.dart.
+ * The picking is as in lib/data/alert_sounds.dart.
  */
 class SoundProvider : ContentProvider() {
     override fun onCreate() = true
@@ -35,8 +35,8 @@ class SoundProvider : ContentProvider() {
         }
         val choice = settings.getString("flutter.sound_$kind", "mix")
         if (choice != "classic") {
-            val from = if (choice in BIRDS) listOf(choice) else BIRDS
-            val names = from.flatMap { bird -> (1..tunes).map { "${bird}_${kind}_$it" } }
+            val from = if (choice in INSTRUMENTS) listOf(choice) else INSTRUMENTS
+            val names = from.flatMap { instrument -> (1..tunes).map { "${instrument}_${kind}_$it" } }
             val name = names.filter { it != last[kind] }.random()
             try {
                 val sound = asset(context, name)
@@ -51,7 +51,7 @@ class SoundProvider : ContentProvider() {
     }
 
     private fun asset(context: Context, name: String) =
-        context.assets.openFd("flutter_assets/assets/sounds/birds/$name.mp3")
+        context.assets.openFd("flutter_assets/assets/sounds/soft/$name.mp3")
 
     override fun getType(uri: Uri) = "audio/mpeg"
 
@@ -67,7 +67,7 @@ class SoundProvider : ContentProvider() {
     ) = 0
 
     companion object {
-        private val BIRDS = listOf("sparrow", "dove", "wren", "robin", "blackbird")
+        private val INSTRUMENTS = listOf("harp", "marimba", "piano", "bell")
         private val last = mutableMapOf<String, String>()
     }
 }

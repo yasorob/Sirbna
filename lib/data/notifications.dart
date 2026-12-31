@@ -4,7 +4,7 @@ import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 
 import '../l10n/strings.dart';
 import 'alert_player.dart';
-import 'bird_sounds.dart';
+import 'alert_sounds.dart';
 
 /// Android's notifications, the same from the app and from its service.
 
@@ -14,7 +14,7 @@ Future<void> startNotifications(FlutterLocalNotificationsPlugin plugin) async {
       android: AndroidInitializationSettings('@drawable/ic_notification'),
     ),
   );
-  // From before the birds. They would stay in the phone's settings for good.
+  // From older versions. They would stay in the phone's settings for good.
   final android = plugin.resolvePlatformSpecificImplementation<
       AndroidFlutterLocalNotificationsPlugin>();
   for (final old in ['calls_1', 'chat_1', 'places_1']) {
