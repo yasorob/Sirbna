@@ -37,10 +37,11 @@ Sirbna answers before you ask. Our promise is three words: **care, not control.*
 | **Day route** | The way, the stops and the top speed, only for those who turn it on for themselves, erased after 7 days |
 | **Chat** | Family only: photos, voice notes, replies, reactions, and who has seen it |
 | **Private chat** | Between two people in the family. In the app nobody else sees it, not even an admin. Not end-to-end encrypted |
-| **Calls** | Voice, phone to phone, inside the app |
+| **Calls** | Voice, phone to phone. They go on behind other apps, with a list of missed ones |
 | **Search** | Food, pharmacies, mosques and fuel nearby, sent to the family in one tap |
-| **SOS** | Hold for three seconds to send your location in a red alert, and cancel if you are fine |
-| **Widgets** | Family, Where are you? and SOS on the home screen (Android) |
+| **SOS** | Hold for three seconds to send your location and ask for help, and cancel if you are fine |
+| **Roles** | Admin, deputy, member and child, and an admin can change what each person may do |
+| **Widgets** | Family, Where are you?, SOS, a quick “All good”, call a face, and the last messages (Android) |
 | **History** | Who arrived, who left and when, for the last 30 days |
 | **Your look** | A photo or an icon and a colour for each person, day and night, Arabic and English |
 | **Return code** | New phone? Come back with the same name and history |
@@ -53,7 +54,8 @@ Sirbna answers before you ask. Our promise is three words: **care, not control.*
 
 ## Your privacy is yours
 
-- **Pause whenever you like:** for an hour, for four, or until you resume. Not even an admin can switch it back on for you.
+- **By choice:** don’t want to share? Turn off location on your phone.
+- **Everyone knows their rights:** an admin sets them, and the family hears when they change.
 - **No ads, and your data is never sold.**
 - **We forget quickly:** day routes are erased after 7 days, places, photos and voice notes after 30, messages after 180.
 - **Family only:** nobody joins without an invite code from you.

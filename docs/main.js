@@ -150,9 +150,9 @@ $$('[data-face]').forEach(b => b.addEventListener('click', () => {
 }));
 $$('[data-ink]').forEach(b => b.addEventListener('click', () => { press1(b.parentNode, b); me.style.setProperty('--c', b.dataset.ink); pop(); }));
 
-/* Pause sharing: the bird leaves the pin */
-const priv = $('#privacy'), sw = $('#share'), st = $('.state');
-sw.addEventListener('click', () => { const off = priv.classList.toggle('off'); sw.setAttribute('aria-checked', !off); st.textContent = off ? st.dataset.off : st.dataset.on; });
+/* What each role may do */
+const say = $('#privacy .state');
+$$('.roles button').forEach(b => b.addEventListener('click', () => { $$('.roles button').forEach(o => o.setAttribute('aria-pressed', o === b)); say.textContent = b.dataset.say; }));
 
 /* Everyone comes home, in flock formation */
 const home = $('.home'), stick = $('.stick'), hp = $$('.hp'), flood = $('.flood'), house = $('.house'), ht = $('h2', home);
