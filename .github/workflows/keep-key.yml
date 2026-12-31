@@ -1,0 +1,31 @@
+# GitHub deletes what is not used for a week, and the key that signs the app is
+# kept that way. This uses it twice a week, so that updates keep installing
+# over the app. Schedules only run on main, but the key belongs to
+# app-foundation, so the one starts the other.
+name: Keep the signing key
+
+on:
+  schedule:
+    - cron: '17 4 * * 1,4'
+  workflow_dispatch:
+
+permissions:
+  actions: write
+
+jobs:
+  ask:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - run: gh workflow run keep-key.yml --repo '${{ github.repository }}' --ref app-foundation
+        env:
+          GH_TOKEN: ${{ github.token }}
+  keep:
+    if: github.ref == 'refs/heads/app-foundation'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/cache/restore@v4
+        with:
+          path: ~/.android/debug.keystore
+          key: preview-signing-key
+          fail-on-cache-miss: true
