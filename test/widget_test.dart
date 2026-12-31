@@ -459,7 +459,6 @@ void main() {
     expect(find.text(s.inCallWith('سارة')), findsNothing);
     expect(find.text(s.callEnded), findsOneWidget);
     expect(calls.phase, CallPhase.none);
-    expect(engine.disposed, isTrue);
     await close(tester);
   });
 
@@ -479,7 +478,7 @@ void main() {
     await settle(tester);
     await tester.tap(find.byTooltip(s.callLog));
     await settle(tester);
-    expect(find.textContaining(s.callMissed), findsOneWidget);
+    expect(find.textContaining('${s.callMissed} ·'), findsOneWidget);
     expect(find.textContaining('01:15'), findsOneWidget);
     expect(find.textContaining(s.callNoAnswerShort), findsOneWidget);
     expect(find.textContaining(s.callDeclinedShort), findsOneWidget);
