@@ -200,6 +200,45 @@ def check_private(mom):
     tap("Family")
 
 
+def check_shared(mom):
+    """A place shared from a map app, while that app is on the screen."""
+    shell("input keyevent HOME")
+    time.sleep(2)
+    # The long form of a link, which says itself where it is.
+    link = "https://www.google.com/maps/place/x/@24.7113,46.6744,17z"
+    shell(
+        f"am start -a android.intent.action.SEND -t text/plain -n {APP}/.ShareActivity "
+        f"--es android.intent.extra.SUBJECT 'Uncle' --es android.intent.extra.TEXT '{link}'"
+    )
+    wait("the shared place opens", shows("Save place"), 30)
+    shot("shared-place")
+    tap("Save place")
+    wait("and is saved for the family", lambda: any(
+        p["name"] == "Uncle" and abs(p["lat"] - 24.7113) < 0.001 and p["icon"] == "villa" for p in mom.read("places")
+    ), 20)
+    tasks = shell("dumpsys activity activities").count(f"* Task{{")
+    activities = len(set(re.findall(rf"ActivityRecord{{(\w+) \S+ {APP}/\.MainActivity", shell("dumpsys activity activities"))))
+    print(f"note  {activities} Sirbna open, {tasks} tasks")
+    if activities != 1:
+        failed.append("more than one Sirbna")
+        print("FAIL  sharing opened another Sirbna")
+    shot("shared-saved")
+
+
+def check_bird(when):
+    """The system asked the app for a tune, and could play it."""
+    log = shell("logcat -d")
+    tunes = re.findall(r"Sirbna\s*: sound (\w+)", log)
+    print(f"note  tunes so far, {when}: {tunes[-6:]}")
+    if not tunes:
+        failed.append(f"no bird {when}")
+        print(f"FAIL  no bird was heard, {when}")
+    for line in log.splitlines():
+        if "sirbna.sounds" in line and re.search("(?i)fail|error|exception|denied", line):
+            failed.append("sound refused")
+            print("FAIL ", line[:200])
+
+
 def check_alerts(mom, when):
     mom.run("send_message", body=f"dinner {when}")
     wait(f"a message arrives, {when}", says(f"dinner {when}"))
@@ -208,6 +247,8 @@ def check_alerts(mom, when):
     if "Mom (private)" not in notifications():
         print("FAIL  it doesn't say that it is private")
         failed.append("private title")
+    time.sleep(2)
+    check_bird(when)
     mom.run("send_sos", at_lat=24.7, at_lng=46.6)
     wait(f"a call for help arrives, {when}", says("SOS from Mom"))
     shell("cmd statusbar expand-notifications")
@@ -292,6 +333,7 @@ def check_plans(mom):
     time.sleep(1)
     shot("voice")
     check_private(mom)
+    check_shared(mom)
     tap("Map", last=True)
 
 

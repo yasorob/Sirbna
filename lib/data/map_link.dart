@@ -178,11 +178,15 @@ class MapLinks {
     final query = _query(uri);
     final parts = uri.path.split('/');
     final at = parts.indexOf('place');
-    final raw = at >= 0 && at + 1 < parts.length
-        ? _decoded(parts[at + 1])
-        : uri.isScheme('geo')
-            ? RegExp(r'\(([^)]+)\)').firstMatch(query['q'] ?? '')?[1] ?? ''
-            : query['q'] ?? query['query'] ?? '';
+    final String raw;
+    if (at >= 0 && at + 1 < parts.length) {
+      raw = _decoded(parts[at + 1]);
+    } else if (uri.isScheme('geo')) {
+      final label = RegExp(r'\(([^)]+)\)').firstMatch(query['q'] ?? '');
+      raw = label?.group(1) ?? '';
+    } else {
+      raw = query['q'] ?? query['query'] ?? '';
+    }
     if (raw.startsWith('data=') || raw.startsWith('@')) return '';
     // The address follows the name.
     return _asName(raw.split(RegExp('[,،]')).first);
