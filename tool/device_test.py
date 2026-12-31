@@ -5,6 +5,7 @@ help, a message, a voice call and the location still come through. Then turns
 the phone off and on, and checks again. Leaves nothing behind on the server.
 """
 
+import base64
 import json
 import pathlib
 import re
@@ -171,9 +172,41 @@ def check_location(mom, when, near):
     wait(f"the location moves, {when}", arrives, 180)
 
 
+def check_private(mom):
+    """A message for one person, and a photo that takes the whole screen."""
+    with open("web/icons/Icon-512.png", "rb") as f:
+        photo = base64.b64encode(f.read()).decode()
+    mom.run("send_direct", other=mom.other()["id"], media="photo", data=photo)
+    time.sleep(3)
+    shot("private-unread")
+    tap("Mom")
+    wait("the private chat opens", shows("Only between you and Mom"), 15)
+    wait("and mom sees that it was read", lambda: all(d["read_at"] for d in mom.read("direct")), 20)
+    write(0, "just us")
+    tap("Send")
+    wait("the answer is private", lambda: any(d["body"] == "just us" for d in mom.read("direct")), 20)
+    if any(m["body"] == "just us" for m in mom.read("messages")):
+        print("FAIL  it is in the family chat too")
+        failed.append("private leaked")
+    back()
+    shot("private")
+    if "Only between you and Mom" not in screen():
+        tap("Mom")
+    tap("Photo")
+    time.sleep(3)
+    shot("photo")
+    tap("Close")
+    tap("Family")
+
+
 def check_alerts(mom, when):
     mom.run("send_message", body=f"dinner {when}")
     wait(f"a message arrives, {when}", says(f"dinner {when}"))
+    mom.run("send_direct", other=mom.other()["id"], body=f"secret {when}")
+    wait(f"a private message arrives, {when}", says(f"secret {when}"))
+    if "Mom (private)" not in notifications():
+        print("FAIL  it doesn't say that it is private")
+        failed.append("private title")
     mom.run("send_sos", at_lat=24.7, at_lng=46.6)
     wait(f"a call for help arrives, {when}", says("SOS from Mom"))
     shell("cmd statusbar expand-notifications")
@@ -257,6 +290,7 @@ def check_plans(mom):
     tap("Play")
     time.sleep(1)
     shot("voice")
+    check_private(mom)
     tap("Map", last=True)
 
 
