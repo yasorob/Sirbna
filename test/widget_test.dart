@@ -1045,15 +1045,15 @@ void main() {
     expect(repository.written, ['بيننا']);
     expect(repository.sentTo, ['سارة']);
 
-    repository.direct.add([direct(9, 'وصلت'), direct(8, 'بيننا', isMine: true)]);
+    repository.direct.add([direct(9, 'أبشر'), direct(8, 'بيننا', isMine: true)]);
     await settle(tester);
-    expect(find.text('وصلت'), findsOneWidget);
+    expect(find.text('أبشر'), findsOneWidget);
     expect(repository.directRead, [('سارة', 9)]);
     expect(repository.read, isEmpty);
 
     await tester.tap(find.text(s.familyChat));
     await settle(tester);
-    expect(find.text('وصلت'), findsNothing);
+    expect(find.text('أبشر'), findsNothing);
     expect(find.text('للكل'), findsOneWidget);
     await tester.pump();
     await tester.tap(find.byIcon(Icons.send_rounded));

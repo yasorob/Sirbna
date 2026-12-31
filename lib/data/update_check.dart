@@ -5,7 +5,7 @@ import 'package:http/http.dart' as http;
 
 /// This build. Has to match pubspec.yaml, which a test checks.
 const appVersion = '0.10.0';
-const appBuild = 16;
+const appBuild = 17;
 
 /// Notices when a newer version is out. It installs over this one, with
 /// everything kept, so nobody has to delete the app to update it.
