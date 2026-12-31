@@ -12,6 +12,7 @@ import '../widgets/brand_header.dart';
 import '../widgets/layout.dart';
 import '../widgets/member_pin.dart';
 import '../widgets/motion.dart';
+import '../widgets/option_row.dart';
 import 'call_screen.dart';
 
 /// The calls of the last 30 days, with the missed ones in red.
