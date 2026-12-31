@@ -233,6 +233,12 @@ def check_bird(when):
     if not tunes:
         failed.append(f"no bird {when}")
         print(f"FAIL  no bird was heard, {when}")
+        print(shell("logcat -g"))
+        words = "sirbna.sounds|NotificationPlayer|RingtonePlayer|NotificationService|MediaPlayer|UriGrants|SoundProvider"
+        print("\n".join(line[:260] for line in log.splitlines() if re.search(words, line))[-6000:])
+        print("lines", len(log.splitlines()), log.splitlines()[1][:60] if log else "")
+        print(shell("dumpsys audio | grep -A9 -i 'STREAM_NOTIFICATION\\|STREAM_RING\\|ringer mode'")[:2500])
+        print(shell("dumpsys notification | grep -i 'mSoundNotif\\|mDisableNotificationEffects\\|mCallState\\|mSystemReady\\|mZenMode\\|disabledEffects\\|mListenerHints'")[:1500])
     for line in log.splitlines():
         if "sirbna.sounds" in line and re.search("(?i)fail|error|exception|denied", line):
             failed.append("sound refused")
