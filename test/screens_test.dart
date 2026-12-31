@@ -112,13 +112,9 @@ void main() {
         }
       }
 
-      final semantics = tester.ensureSemantics();
       Future<void> shoot(String name) async {
         await settle();
         shot++;
-        // Told, not enforced: a photo behind words confuses it.
-        final read = await textContrastGuideline.evaluate(tester);
-        if (!read.passed) debugPrint('CONTRAST $look $name: ${read.reason}');
         await expectLater(
           find.byType(MaterialApp),
           matchesGoldenFile(
@@ -556,7 +552,8 @@ void main() {
       await shoot('attach');
       top.pop();
       await settle();
-      await tester.longPress(find.byType(PhotoContent).first);
+      // In the chat, before the ready answers below it.
+      await tester.longPress(find.text(s.quick('#road')).first);
       await shoot('message-actions');
       await tester.tap(find.text(s.answer));
       await shoot('answering');
@@ -657,7 +654,6 @@ void main() {
       repository.error = FamilyError.offline;
       unawaited(store.load());
       await shoot('offline');
-      semantics.dispose();
 
       await tester.pumpWidget(const SizedBox());
       store.dispose();
