@@ -19,12 +19,17 @@ class EmptyFlight extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final palette = context.palette;
-    return Center(
+    return LayoutBuilder(
+      builder: (context, box) {
+        // With little room, the words come first.
+        final small = box.maxHeight < 280;
+        return Center(
       child: SingleChildScrollView(
-        padding: const EdgeInsets.all(28),
+        padding: EdgeInsets.all(small ? 12 : 28),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
+            if (!small)
             SizedBox.fromSize(
               size: _size,
               child: Stack(
@@ -50,7 +55,7 @@ class EmptyFlight extends StatelessWidget {
                 ],
               ),
             ),
-            const SizedBox(height: 14),
+            if (!small) const SizedBox(height: 14),
             ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 420),
               child: Text(
@@ -65,6 +70,8 @@ class EmptyFlight extends StatelessWidget {
           ],
         ),
       ),
+    );
+      },
     );
   }
 }

@@ -78,7 +78,9 @@ class _Answer extends StatelessWidget {
           MemberAvatar(member: member, color: color),
           const SizedBox(width: 12),
           Expanded(child: Text(member.name, style: text.titleMedium)),
-          Flexible(
+          // At the end of the line, and as wide as its words.
+          ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 190),
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
               decoration: BoxDecoration(

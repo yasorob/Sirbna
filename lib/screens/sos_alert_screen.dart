@@ -101,7 +101,14 @@ class SosAlertScreen extends StatelessWidget {
                             const Positioned(
                               bottom: 0,
                               left: 0,
-                              child: MapCredit(),
+                              right: 0,
+                              child: Align(
+                                alignment: Alignment.bottomLeft,
+                                child: FittedBox(
+                                  fit: BoxFit.scaleDown,
+                                  child: MapCredit(),
+                                ),
+                              ),
                             ),
                           ],
                         ),

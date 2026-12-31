@@ -114,6 +114,9 @@ ThemeData buildTheme([Palette palette = Palette.day]) {
     onSurface: palette.ink,
     onSurfaceVariant: palette.muted,
     error: palette.danger,
+    // What is picked among several, such as a day.
+    secondaryContainer: palette.accent,
+    onSecondaryContainer: palette.onAccent,
   );
   const buttonShape = RoundedRectangleBorder(
     borderRadius: BorderRadius.all(Radius.circular(16)),
