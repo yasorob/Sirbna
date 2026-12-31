@@ -2,6 +2,7 @@ package com.sirbna.sirbna
 
 import android.content.Intent
 import android.os.Bundle
+import android.util.Log
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
@@ -83,7 +84,10 @@ class MainActivity : FlutterActivity() {
 
     private fun note(intent: Intent) {
         val uri = intent.data
-        if (uri?.scheme == "sirbna") tapped = uri.toString()
+        if (uri?.scheme == "sirbna") {
+            tapped = uri.toString()
+            Log.i("Sirbna", "tapped ${uri.host}")
+        }
     }
 
     companion object {

@@ -346,9 +346,11 @@ class _ChatScreenState extends State<ChatScreen> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         if (newDay) _Chip(text: s.day(message.at, store.now)),
-        if (message.kind == MessageKind.system)
-          _Chip(text: '${s.system(message)} · ${clock(message.at)}')
-        else
+        if (message.kind == MessageKind.system) ...[
+          // Nothing for news that this version doesn't know yet.
+          if (s.system(message) case final line when line.isNotEmpty)
+            _Chip(text: '$line · ${clock(message.at)}'),
+        ] else
           _Bubble(
             store: store,
             message: message,

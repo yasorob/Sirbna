@@ -510,7 +510,11 @@ def check_widgets_closed(mom):
     shell("input keyevent KEYCODE_HOME")
     time.sleep(2)
     turn_to("SOS")
+    shot("before-sos")
+    print("note  in front:", in_front())
     tap("SOS", tries=4)
+    print("note  taps:", re.findall(r"tapped (\w+)", shell("logcat -d"))[-4:], in_front())
+    shot("after-sos")
     wait("SOS opens over it", shows("Hold for three seconds"), 25)
     back()
     shell("input keyevent KEYCODE_HOME")
@@ -529,7 +533,10 @@ def check_widgets_closed(mom):
         time.sleep(2)
         if turn_to("All good"):
             before = len(mom.read("calls"))
+            shot("before-call")
+            print("note  in front:", in_front())
             tap("Mom", tries=4, last=True)
+            print("note  taps:", re.findall(r"tapped (\w+)", shell("logcat -d"))[-4:], in_front())
             wait("tapping a face calls", lambda: len(mom.read("calls")) > before, 40)
             shot("widget-calls")
             for c in mom.read("calls"):
@@ -537,6 +544,11 @@ def check_widgets_closed(mom):
                     mom.run("end_call", call=c["id"])
     else:
         print("note  no new widget here to try")
+
+
+def in_front():
+    found = re.search(r"topResumedActivity=.*?u0 (\S+)|mResumedActivity: .*?u0 (\S+)", shell("dumpsys activity activities"))
+    return found and (found[1] or found[2])
 
 
 def turn_to(text):
@@ -579,6 +591,7 @@ def check_late(mom):
         on_days=[1, 2, 3, 4, 5, 6, 7],
         time_zone="UTC",
     )
+    wait("a new place is told with the app closed", says("added the place"), 30)
     wait("a late alert arrives with the app closed", says("reached School"), 430)
 
 

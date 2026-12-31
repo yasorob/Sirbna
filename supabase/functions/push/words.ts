@@ -47,6 +47,9 @@ function system(n: Note): [string, string] | null {
     // The server doesn't know the reader's time zone, so the time is left out.
     case 'meet': return [`${who}: نتقابل في ${place}`, `${who}: let’s meet at ${place}`];
     case 'meet_off': return [`إلغاء اللقاء في ${about}`, `The meeting at ${about} is cancelled`];
+    case 'place_new': return [`${who}: مكان جديد «${about}»`, `${who} added the place “${about}”`];
+    case 'place_changed': return [`${who}: تعديل مكان «${about}»`, `${who} changed the place “${about}”`];
+    case 'place_gone': return [`${who}: حذف مكان «${about}»`, `${who} deleted the place “${about}”`];
     case 'late': return [
       `${who} ما وصل ${place}. كان المفروض قبل ${time}`,
       `${who} isn’t at ${place} yet. Expected by ${time}`,

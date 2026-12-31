@@ -601,7 +601,7 @@ test('a device key does one thing, and ends with its phone', async () => {
 // Trips, meeting points, checks, routes and media -----------------------------
 
 const notes = async (who = 'mom') => (await as(who,
-  "select body, extra, member_name from messages where kind = 'system' and body not in ('joined') order by id",
+  "select body, extra, member_name from messages where kind = 'system' and body not in ('joined', 'place_new') order by id",
 )).map((r) => [r.body, r.extra]);
 
 test('a trip is seen by the family, and ends on arrival', async () => {
@@ -813,6 +813,24 @@ test('the widgets of a closed phone see the family, and ask', async () => {
   assert.equal(await ask(device.mom.key), 'asked');
   assert.equal((await as('mom', "select * from messages where kind = 'ask'")).length, 1);
   assert.equal(await ask('nope'), null);
+});
+
+test('everyone hears about a place that is added, changed or deleted', async () => {
+  const id = await family();
+  const lines = async () =>
+    (await as('sara', "select member_name, body, extra from messages where body like 'place%' order by id"))
+      .map((m) => [m.member_name, m.body, m.extra].join(' '));
+  await as('mom', "insert into places (family_id, name, lat, lng) values ($1, 'المدرسة', 24.7, 46.6)", [id]);
+  await as('sara', "update places set name = 'مدرستي' where name = 'المدرسة'");
+  await as('sara', "update places set radius = 300 where name = 'مدرستي'");
+  await as('mom', "delete from places where name = 'مدرستي'");
+  assert.deepEqual(await lines(), [
+    'أمي place_new المدرسة', 'سارة place_changed مدرستي', 'أمي place_gone مدرستي',
+  ]);
+  // A family that closes takes its places along without a word.
+  await as('mom', "insert into places (family_id, name, lat, lng) values ($1, 'البقالة', 24.7, 46.6)", [id]);
+  await as('sara', 'select leave_family()');
+  await as('mom', 'select leave_family()');
 });
 
 test('a home screen can say that all is well, and shows the last lines', async () => {

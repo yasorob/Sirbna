@@ -676,6 +676,11 @@ class S {
       'got_there' => _('وصول $who إلى $about', '$who arrived at $about'),
       'meet' => _meet(who, about),
       'meet_off' => _('إلغاء اللقاء في $about', 'The meeting at $about is cancelled'),
+      'place_new' => _('$who: مكان جديد «$about»', '$who added the place “$about”'),
+      'place_changed' =>
+        _('$who: تعديل مكان «$about»', '$who changed the place “$about”'),
+      'place_gone' =>
+        _('$who: حذف مكان «$about»', '$who deleted the place “$about”'),
       'late' => _late(who, about, known: true),
       'late_unknown' => _late(who, about, known: false),
       'speed' => _('سرعة $who وصلت $about كم/س', '$who is driving at $about km/h'),
