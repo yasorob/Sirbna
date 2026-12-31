@@ -13,6 +13,8 @@ import io.flutter.plugin.common.MethodChannel
  * listening at the right moment.
  */
 class MainActivity : FlutterActivity() {
+    private var widgets: MethodChannel? = null
+
     override fun onCreate(savedInstanceState: Bundle?) {
         // Coming back from the recent apps is not a new tap.
         val old = intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0

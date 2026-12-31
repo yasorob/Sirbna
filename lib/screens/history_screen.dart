@@ -28,7 +28,6 @@ class _HistoryScreenState extends State<HistoryScreen> {
   Widget build(BuildContext context) {
     final store = StoreScope.of(context);
     final s = S.of(context);
-    final palette = context.palette;
     final text = Theme.of(context).textTheme;
     final only = store.memberById(_only)?.id;
     final events = [
