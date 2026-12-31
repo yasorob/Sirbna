@@ -36,7 +36,6 @@ import 'package:sirbna/screens/sos_screen.dart';
 import 'package:sirbna/widgets/base_map.dart';
 import 'package:sirbna/widgets/photo_picker.dart';
 import 'package:sirbna/widgets/run_or_explain.dart';
-import 'package:sirbna/widgets/member_pin.dart';
 import 'package:sirbna/screens/account_screen.dart';
 import 'package:sirbna/screens/ask_sheet.dart';
 import 'package:sirbna/screens/reply_sheet.dart';
@@ -517,7 +516,7 @@ void main() {
       await over(
         'frame-photo',
         top.push(
-          MaterialPageRoute<void>(builder: (_) => PhotoFrameScreen(image: image)),
+          MaterialPageRoute<Object>(builder: (_) => PhotoFrameScreen(image: image)),
         ),
       );
       await over(
@@ -606,7 +605,7 @@ void main() {
       await shoot('my-sos-map');
       await over(
         'my-sos',
-        top.push(MaterialPageRoute<void>(builder: (_) => const SosScreen())),
+        top.push(MaterialPageRoute<Object>(builder: (_) => const SosScreen())),
       );
       repository.sosCalls.add([]);
 
