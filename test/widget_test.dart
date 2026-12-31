@@ -433,6 +433,26 @@ void main() {
     );
   }
 
+  testWidgets('a widget opens the chat, also with unread lines', (tester) async {
+    await open(tester);
+    await addFamily(tester);
+    repository.chat.add([]);
+    await settle(tester);
+    repository.chat.add([message(MessageKind.text)]);
+    await settle(tester);
+    final shell = tester.state<ShellScreenState>(find.byType(ShellScreen));
+    unawaited(shell.openTap(Uri.parse('sirbna://way')));
+    await settle(tester);
+    unawaited(shell.openTap(Uri.parse('sirbna://chat')));
+    await settle(tester);
+    await settle(tester);
+    expect(find.text(s.chatNote), findsOneWidget);
+    unawaited(shell.openTap(Uri.parse('sirbna://sos')));
+    await settle(tester);
+    expect(find.text(s.sosHold), findsOneWidget);
+    await close(tester);
+  });
+
   testWidgets('a call goes on while the app is used', (tester) async {
     await open(tester);
     await addFamily(tester);

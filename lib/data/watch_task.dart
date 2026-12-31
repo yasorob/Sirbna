@@ -218,8 +218,9 @@ class WatchTask extends TaskHandler {
         }
         _syncedAt = DateTime.now();
         await _tell(WatchNews.of(answer as Map<String, dynamic>));
-        // The app does this itself while it is there.
-        if (!_appIsHere) await _showFamily(client, key as String);
+        // The app does this itself while it is looked at. Behind another app it
+        // reads nothing.
+        if (!_front || !_appIsHere) await _showFamily(client, key as String);
       } while (_syncAgain);
     } on Object catch (e) {
       // The next wake or the next round tries again. Nothing is lost: the

@@ -530,6 +530,7 @@ def check_widgets_closed(mom):
         wait("the widget shows it", shows("All good"), 60)
         tap("Last messages", tries=4)
         wait("tapping the messages opens the chat", shows("For family only."), 25)
+        print("note  app log:", shell("logcat -d | grep -E 'Tapped |Tab [0-9] after'")[-2500:].replace("\n", " // "))
         shell("input keyevent KEYCODE_HOME")
         time.sleep(2)
         if turn_to("Let them know"):

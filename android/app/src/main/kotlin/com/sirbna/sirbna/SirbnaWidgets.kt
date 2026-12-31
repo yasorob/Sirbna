@@ -289,6 +289,7 @@ class SayReceiver : BroadcastReceiver() {
         Thread {
             try {
                 val said = post(prefs, "device_say", JSONObject().put("word", "#$word"))
+                if (said) addLine(context, prefs, word)
                 FineWidget.show(context, if (said) "w_said" else "w_failed")
                 Thread.sleep(3500)
             } finally {
@@ -297,6 +298,25 @@ class SayReceiver : BroadcastReceiver() {
             }
         }.start()
     }
+}
+
+/** Shows what was just said on the chat widget, before the server tells. */
+private fun addLine(context: Context, prefs: SharedPreferences, word: String) {
+    val lines = JSONArray()
+    for (line in list(prefs, "w_lines").takeLast(3)) lines.put(line)
+    lines.put(
+        JSONObject()
+            .put("name", prefs.getString("w_me", ""))
+            .put("text", prefs.getString("w_say_$word", ""))
+            .put(
+                "time",
+                java.text.SimpleDateFormat("HH:mm", java.util.Locale.US).format(java.util.Date()),
+            ),
+    )
+    prefs.edit().putString("w_lines", lines.toString()).apply()
+    val manager = AppWidgetManager.getInstance(context)
+    val ids = manager.getAppWidgetIds(ComponentName(context, ChatWidget::class.java))
+    if (ids.isNotEmpty()) ChatWidget().onUpdate(context, manager, ids)
 }
 
 /** The faces of the family. Tapping one calls them. */

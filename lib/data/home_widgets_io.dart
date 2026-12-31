@@ -106,6 +106,7 @@ class HomeWidgets {
         ('w_say_fine', s.quick('#fine')),
         ('w_say_home', s.quick('#home')),
         ('w_say_arrived', s.quick('#arrived')),
+        ('w_me', s.me),
         ('w_saying', s.widgetSaying),
         ('w_said', s.widgetSaid),
         ('w_chat', s.widgetName(HomeWidgetKind.chat)),
