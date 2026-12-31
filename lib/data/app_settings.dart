@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'bird_sounds.dart';
+
 /// Choices kept on this phone only.
 class AppSettings extends ChangeNotifier {
   AppSettings([this._prefs]);
@@ -74,6 +76,12 @@ class AppSettings extends ChangeNotifier {
 
   bool get sounds => _read<bool>('sounds') ?? true;
   set sounds(bool value) => _write('sounds', value);
+
+  /// One of [soundChoices]. SoundProvider.kt reads the same keys.
+  String soundOf(SoundKind kind) =>
+      _read<String>('sound_${kind.file}') ?? mixedBirds;
+  void setSound(SoundKind kind, String choice) =>
+      _write('sound_${kind.file}', choice);
 
   /// The language in use, also where there is no screen to ask.
   bool get isEnglish => switch (language) {

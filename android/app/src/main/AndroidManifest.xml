@@ -1,4 +1,5 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
     <uses-permission android:name="android.permission.INTERNET"/>
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/>
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/>
@@ -74,6 +75,27 @@
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_bar"/>
         </receiver>
         <receiver android:name=".AskReceiver" android:exported="false"/>
+        <!-- A place shared from Google Maps or another map app. -->
+        <activity
+            android:name=".ShareActivity"
+            android:exported="true"
+            android:excludeFromRecents="true"
+            android:noHistory="true"
+            android:taskAffinity=""
+            android:theme="@android:style/Theme.NoDisplay">
+            <intent-filter>
+                <action android:name="android.intent.action.SEND"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <data android:mimeType="text/plain"/>
+            </intent-filter>
+        </activity>
+        <!-- The system reads a notification's sound here. -->
+        <provider
+            android:name=".SoundProvider"
+            android:authorities="com.sirbna.sirbna.sounds"
+            android:exported="true"
+            android:grantUriPermissions="true"
+            tools:ignore="ExportedContentProvider"/>
         <meta-data
             android:name="com.sirbna.icon"
             android:resource="@drawable/ic_notification"/>

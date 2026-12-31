@@ -43,6 +43,17 @@ class HomeWidgets {
     }
   }
 
+  /// What was shared to the app from a map app. Told once. See
+  /// ShareActivity.kt.
+  static Future<String?> takeShared() async {
+    if (!isSupported) return null;
+    try {
+      return await _channel.invokeMethod<String>('takeShared');
+    } on Object {
+      return null;
+    }
+  }
+
   static Future<bool> any() async {
     if (!isSupported) return false;
     try {

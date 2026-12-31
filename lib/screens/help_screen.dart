@@ -13,6 +13,7 @@ class HelpScreen extends StatelessWidget {
         IconKey.ask => Icons.question_answer_rounded,
         IconKey.sos => Icons.sos_rounded,
         IconKey.comeBack => Icons.replay_rounded,
+        IconKey.places => Icons.add_location_alt_rounded,
         IconKey.private => Icons.lock_person_rounded,
         IconKey.call => Icons.headset_mic_rounded,
         IconKey.map => Icons.search_rounded,

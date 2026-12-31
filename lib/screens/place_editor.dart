@@ -21,9 +21,12 @@ import 'search_screen.dart';
 ///
 /// The map moves under a fixed pin. The pin's tip marks the place.
 class PlaceEditor extends StatefulWidget {
-  const PlaceEditor({super.key, required this.place});
+  const PlaceEditor({super.key, required this.place, this.note});
 
   final Place place;
+
+  /// Something to know first, such as that the spot is only about right.
+  final String? note;
 
   @override
   State<PlaceEditor> createState() => _PlaceEditorState();
@@ -38,6 +41,7 @@ class _PlaceEditorState extends State<PlaceEditor> {
   late LatLng _center = widget.place.center;
   late double _radius = widget.place.radius;
   late String? _icon = widget.place.icon;
+  IconGroup? _group;
   late int _color = widget.place.color ?? 0;
   late bool _alerts = widget.place.alerts;
   late AlertOn _alertOn = widget.place.alertOn;
@@ -139,6 +143,7 @@ class _PlaceEditorState extends State<PlaceEditor> {
     final text = Theme.of(context).textTheme;
     final color = lookColors[_color % lookColors.length];
     final height = MediaQuery.sizeOf(context).height;
+    final shownGroup = _group ?? iconGroupOf(_shownIcon);
     final map = KeyedSubtree(
       key: _mapKey,
       child: Stack(
@@ -206,6 +211,16 @@ class _PlaceEditorState extends State<PlaceEditor> {
             child: ListView(
               padding: const EdgeInsets.fromLTRB(18, 14, 18, 18),
               children: [
+                if (widget.note case final note?)
+                  Container(
+                    margin: const EdgeInsets.only(bottom: 12),
+                    padding: const EdgeInsets.all(14),
+                    decoration: BoxDecoration(
+                      color: palette.soft,
+                      borderRadius: BorderRadius.circular(16),
+                    ),
+                    child: Text(note, style: text.titleSmall),
+                  ),
                 Text(s.moveMap, style: text.bodySmall),
                 const SizedBox(height: 12),
                 if (_isNew)
@@ -223,6 +238,7 @@ class _PlaceEditorState extends State<PlaceEditor> {
                             onPressed: () => setState(() {
                               _name.text = name;
                               _icon = icon;
+                              _group = null;
                               _error = null;
                             }),
                           ),
@@ -239,8 +255,22 @@ class _PlaceEditorState extends State<PlaceEditor> {
                   ),
                 ),
                 _Title(s.icon),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 4,
+                  children: [
+                    for (final group in IconGroup.values)
+                      ChoiceChip(
+                        label: Text(s.iconGroup(group)),
+                        selected: group == shownGroup,
+                        showCheckmark: false,
+                        onSelected: (_) => setState(() => _group = group),
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 12),
                 IconPicker(
-                  icons: placeIcons,
+                  icons: placeIconGroups[shownGroup]!,
                   picked: _shownIcon,
                   color: color,
                   onPick: (icon) => setState(() => _icon = icon),

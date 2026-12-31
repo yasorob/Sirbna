@@ -8,6 +8,7 @@ import 'package:image/image.dart' as img;
 import 'package:latlong2/latlong.dart';
 import 'package:sirbna/data/alert_player.dart';
 import 'package:sirbna/data/background_watch.dart';
+import 'package:sirbna/data/bird_sounds.dart';
 import 'package:sirbna/data/call_engine.dart';
 import 'package:sirbna/data/family_repository.dart';
 import 'package:sirbna/data/location_service.dart';
@@ -449,6 +450,12 @@ class FakeAlerts extends AlertPlayer {
 
   @override
   Future<void> stopRinging() async => ringing = false;
+
+  final previews = <(SoundKind, String)>[];
+
+  @override
+  Future<void> preview(SoundKind kind, String choice) async =>
+      previews.add((kind, choice));
 }
 
 class FakeWatch extends BackgroundWatch {

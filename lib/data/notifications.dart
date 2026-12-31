@@ -4,14 +4,27 @@ import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 
 import '../l10n/strings.dart';
 import 'alert_player.dart';
+import 'bird_sounds.dart';
 
 /// Android's notifications, the same from the app and from its service.
 
-Future<void> startNotifications(FlutterLocalNotificationsPlugin plugin) =>
-    plugin.initialize(
-      settings: const InitializationSettings(
-        android: AndroidInitializationSettings('@drawable/ic_notification'),
-      ),
+Future<void> startNotifications(FlutterLocalNotificationsPlugin plugin) async {
+  await plugin.initialize(
+    settings: const InitializationSettings(
+      android: AndroidInitializationSettings('@drawable/ic_notification'),
+    ),
+  );
+  // From before the birds. They would stay in the phone's settings for good.
+  final android = plugin.resolvePlatformSpecificImplementation<
+      AndroidFlutterLocalNotificationsPlugin>();
+  for (final old in ['calls_1', 'chat_1', 'places_1']) {
+    await android?.deleteNotificationChannel(channelId: old);
+  }
+}
+
+/// Another tune each time. See SoundProvider.kt.
+AndroidNotificationSound _bird(SoundKind kind) => UriAndroidNotificationSound(
+      'content://com.sirbna.sirbna.sounds/${kind.file}',
     );
 
 /// [insistent] repeats the sound until the person looks.
@@ -27,10 +40,14 @@ Future<void> postAlert(
   // Android fixes a channel's sound when it is first made. A new sound needs a
   // new id.
   final (channel, name, sound) = switch (kind) {
-    AlertKind.sos => ('sos_1', s.channelSos, 'sos'),
-    AlertKind.call => ('calls_1', s.channelCalls, 'ring'),
-    AlertKind.chat => ('chat_1', s.channelChat, 'chat'),
-    AlertKind.place => ('places_1', s.channelPlaces, 'arrival'),
+    AlertKind.sos => (
+        'sos_1',
+        s.channelSos,
+        const RawResourceAndroidNotificationSound('sos') as AndroidNotificationSound,
+      ),
+    AlertKind.call => ('calls_2', s.channelCalls, _bird(SoundKind.ring)),
+    AlertKind.chat => ('chat_2', s.channelChat, _bird(SoundKind.chat)),
+    AlertKind.place => ('places_2', s.channelPlaces, _bird(SoundKind.place)),
   };
   final urgent = kind == AlertKind.sos || kind == AlertKind.call;
   return plugin.show(
@@ -43,7 +60,7 @@ Future<void> postAlert(
         name,
         importance: urgent ? Importance.max : Importance.high,
         priority: urgent ? Priority.max : Priority.high,
-        sound: RawResourceAndroidNotificationSound(sound),
+        sound: sound,
         category: switch (kind) {
           AlertKind.sos => AndroidNotificationCategory.alarm,
           AlertKind.call => AndroidNotificationCategory.call,

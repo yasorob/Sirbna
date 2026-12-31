@@ -1,5 +1,7 @@
 import 'package:flutter/widgets.dart';
 
+import '../brand/looks.dart' show IconGroup;
+import '../data/bird_sounds.dart';
 import '../data/family_repository.dart';
 import '../data/home_widgets.dart' show HomeWidgetKind;
 import '../data/models.dart';
@@ -559,7 +561,54 @@ class S {
         ('work', _('الدوام', 'Work')),
         ('grandma', _('بيت الجدة', "Grandma's")),
         ('mosque', _('المسجد', 'Mosque')),
+        ('family', _('بيت العائلة', 'Family house')),
+        ('villa', _('بيت عمي', "Uncle's")),
+        ('apartment', _('العمارة', 'Our building')),
       ];
+
+  String iconGroup(IconGroup group) => switch (group) {
+        IconGroup.homes => _('بيوت', 'Homes'),
+        IconGroup.daily => _('كل يوم', 'Every day'),
+        IconGroup.outings => _('طلعات', 'Going out'),
+        IconGroup.marks => _('علامات', 'Marks'),
+      };
+
+  // From Google Maps ----------------------------------------------------------
+
+  String get fromGoogle => _('أضف من خرائط قوقل', 'Add from Google Maps');
+  String get fromGoogleHow => _(
+        '1. افتح المكان في خرائط قوقل.\n2. اضغط «مشاركة»، واختر سربنا.\n3. يفتح عندك باسمه ومكانه. اختر رمزه واحفظه.',
+        '1. Open the place in Google Maps.\n2. Tap “Share” and pick Sirbna.\n3. It opens here with its name and spot. Pick an icon and save it.',
+      );
+  String get openGoogle => _('افتح خرائط قوقل', 'Open Google Maps');
+  String get searchGoogle => _('ابحث في خرائط قوقل', 'Search in Google Maps');
+  String get thenShare => _(
+        'إذا لقيته، اضغط «مشاركة» واختر سربنا.',
+        'Once you find it, tap “Share” and pick Sirbna.',
+      );
+  String get openingLink => _('نفتح الموقع...', 'Opening the place...');
+  String get fromLink => _('المكان من الرابط', 'The place from the link');
+  String get aboutHere => _('مكان تقريبي', 'Only about here');
+  String get noMapLink => _(
+        'ما لقينا رابط خريطة في اللي شاركته.',
+        "There's no map link in what you shared.",
+      );
+  String get linkFailed => _(
+        'ما انفتح الرابط. تأكد من النت وشاركه مرة ثانية.',
+        "The link didn't open. Check your internet and share it again.",
+      );
+  String get shortLink => _(
+        'الرابط المختصر ما ينفتح من المتصفح. ابحث عن المكان باسمه، أو شاركه من تطبيق سربنا على أندرويد.',
+        "A short link can't be opened in a browser. Search by name, or share it to Sirbna on Android.",
+      );
+  String get spotUnknown => _(
+        'الرابط ما قال وين المكان بالضبط. حرّك الخريطة له، أو ابحث عنه من فوق.',
+        "The link didn't say where the place is. Move the map to it, or search for it above.",
+      );
+  String get spotAbout => _(
+        'هذا مكان تقريبي من الرابط. حرّك الخريطة لين يصير الدبوس على المكان الصح.',
+        'The link only told about where it is. Move the map until the pin is on the right spot.',
+      );
 
   // Chat ----------------------------------------------------------------------
 
@@ -805,6 +854,28 @@ class S {
   String get alertsPlaces => _('الوصول والخروج', 'Arrivals and departures');
   String get alertsChat => _('رسائل المحادثة', 'Chat messages');
   String get alertsSounds => _('الأصوات', 'Sounds');
+  String get birdSounds => _('أصوات العصافير', 'Bird sounds');
+  String get birdSoundsNote =>
+      _('لكل تنبيه طائره. اضغط واسمع.', 'A bird for each alert. Tap to listen.');
+  String soundFor(SoundKind kind) => switch (kind) {
+        SoundKind.chat => _('الرسائل', 'Messages'),
+        SoundKind.place => _('الوصول', 'Arrivals'),
+        SoundKind.ring => _('المكالمات', 'Calls'),
+      };
+  String soundName(String choice) => switch (choice) {
+        'bulbul' => _('بلبل', 'Bulbul'),
+        'canary' => _('كناري', 'Canary'),
+        'sparrow' => _('عصفور', 'Sparrow'),
+        'dove' => _('حمامة', 'Dove'),
+        'nightingale' => _('عندليب', 'Nightingale'),
+        classicSound => _('النغمة القديمة', 'The old tone'),
+        _ => _('السرب كله', 'The whole flock'),
+      };
+  String get mixedNote => _('كل مرة طائر غير.', 'Another bird each time.');
+  String get sosSoundNote => _(
+        'كل طائر له أكثر من تغريدة، وتتغير كل مرة. صوت النجدة ثابت، عشان ما يختلط بغيره.',
+        'Each bird has several tunes, and they change each time. The SOS sound stays the same, so that it is never mistaken.',
+      );
   String get alertsAlways => _(
         'النجدة والمكالمات تنبّهك دايم.',
         'SOS and calls always alert you.',
@@ -1124,6 +1195,14 @@ class S {
           ),
         ),
         (
+          IconKey.places,
+          _('الأماكن من خرائط قوقل', 'Places from Google Maps'),
+          _(
+            'على الأندرويد: افتح المكان في خرائط قوقل، واضغط «مشاركة»، واختر سربنا. يفتح باسمه ومكانه، وتحفظه بضغطة. جوالك يفتح الرابط من قوقل عشان يعرف وين المكان.',
+            'On Android: open the place in Google Maps, tap “Share” and pick Sirbna. It opens with its name and spot, ready to save. Your phone opens the link at Google to learn where it leads.',
+          ),
+        ),
+        (
           IconKey.way,
           _('بالطريق، ونتقابل، وطريق اليوم', 'On my way, meeting up, and the day route'),
           _(
@@ -1165,6 +1244,7 @@ class S {
 
 /// Which icon a help topic shows.
 enum IconKey {
+  places,
   private,
   ask,
   sos,

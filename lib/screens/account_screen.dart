@@ -21,6 +21,7 @@ import 'profile_screen.dart';
 import 'return_code_screen.dart';
 import 'route_screen.dart';
 import 'shell_screen.dart';
+import 'sounds_screen.dart';
 import 'widgets_screen.dart';
 
 /// Me: my look, my sharing, the family, and this phone's settings.
@@ -193,6 +194,12 @@ class AccountScreen extends StatelessWidget {
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 14),
                 child: Text(s.alertsAlways, style: text.bodySmall),
+              ),
+              const SizedBox(height: 10),
+              OptionRow(
+                icon: Icons.music_note_rounded,
+                title: s.birdSounds,
+                onTap: () => _open(context, const SoundsScreen()),
               ),
               if (HomeWidgets.isSupported)
                 OptionRow(

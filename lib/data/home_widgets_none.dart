@@ -7,6 +7,8 @@ import 'home_widgets.dart';
 class HomeWidgets {
   static bool get isSupported => false;
 
+  static Future<String?> takeShared() async => null;
+
   static Future<Uri?> takeTap() async => null;
 
   static Future<bool> any() async => false;

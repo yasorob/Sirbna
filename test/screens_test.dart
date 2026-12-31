@@ -33,6 +33,7 @@ import 'package:sirbna/screens/profile_screen.dart';
 import 'package:sirbna/screens/return_code_screen.dart';
 import 'package:sirbna/screens/shell_screen.dart';
 import 'package:sirbna/screens/sos_screen.dart';
+import 'package:sirbna/screens/sounds_screen.dart';
 import 'package:sirbna/widgets/base_map.dart';
 import 'package:sirbna/widgets/photo_picker.dart';
 import 'package:sirbna/widgets/run_or_explain.dart';
@@ -436,6 +437,18 @@ void main() {
         ('family', const FamilyScreen()),
         ('profile', const ProfileScreen()),
         ('place', PlaceEditor(place: store.places[1])),
+        (
+          'place-shared',
+          PlaceEditor(
+            place: Place(
+              id: '',
+              name: english ? "Uncle's" : 'بيت عمي',
+              center: const LatLng(24.7812, 46.6502),
+            ),
+            note: s.spotAbout,
+          ),
+        ),
+        ('sounds', const SoundsScreen()),
         ('always-on', const AlwaysOnScreen()),
         ('return-code', const ReturnCodeScreen()),
         ('invite', const InviteScreen()),

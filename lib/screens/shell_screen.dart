@@ -9,12 +9,14 @@ import '../data/background_watch.dart';
 import '../data/call_controller.dart';
 import '../data/family_store.dart';
 import '../data/home_widgets.dart';
+import '../data/map_link.dart';
 import '../data/models.dart';
 import '../data/place_search.dart';
 import '../data/update_check.dart';
 import '../data/watch_news.dart' show isWarning;
 import '../data/widget_people.dart';
 import '../l10n/strings.dart';
+import '../widgets/base_map.dart';
 import '../widgets/layout.dart';
 import '../widgets/run_or_explain.dart';
 import '../widgets/side_bar.dart';
@@ -25,6 +27,7 @@ import 'call_screen.dart';
 import 'chat_screen.dart';
 import 'history_screen.dart';
 import 'map_screen.dart';
+import 'place_editor.dart';
 import 'places_screen.dart';
 import 'plan_sheets.dart';
 import 'reply_sheet.dart';
@@ -81,6 +84,7 @@ class ShellScreenState extends State<ShellScreen>
       ..add(_store.incoming.listen(_onMessage))
       ..add(_calls.missed.listen(_onMissed));
     unawaited(_takeWidgetTap());
+    unawaited(_takeShared());
     _store
       ..addListener(_showSos)
       ..addListener(_leaveWhenOut)
@@ -141,6 +145,7 @@ class ShellScreenState extends State<ShellScreen>
     unawaited(_updates.check());
     unawaited(_findWidgets());
     unawaited(_takeWidgetTap());
+    unawaited(_takeShared());
   }
 
   void _open(int tab) {
@@ -217,12 +222,78 @@ class ShellScreenState extends State<ShellScreen>
     if (tapped != null) await _onWidget(tapped);
   }
 
-  Future<void> _onWidget(Uri uri) async {
-    // Tapping it may have just opened the app.
+  /// Whether the family is there. A tap may have just opened the app.
+  Future<bool> _isReady() async {
     for (var i = 0; i < 40 && mounted && _store.members.isEmpty; i++) {
       await Future<void>.delayed(const Duration(milliseconds: 250));
     }
-    if (!mounted || _store.members.isEmpty) return;
+    return mounted && _store.members.isNotEmpty;
+  }
+
+  Future<void> _takeShared() async {
+    final text = await HomeWidgets.takeShared();
+    if (text != null && await _isReady()) await saveShared(text);
+  }
+
+  /// Opens a place that was shared from a map app, ready to be saved.
+  Future<void> saveShared(String text) async {
+    final navigator = Navigator.of(context);
+    navigator.popUntil((route) => route.isFirst);
+    _open(2);
+    final waiting = DialogRoute<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (context) => AlertDialog(
+        content: Row(
+          children: [
+            const CircularProgressIndicator(),
+            const SizedBox(width: 20),
+            Expanded(child: Text(S.of(context).openingLink)),
+          ],
+        ),
+      ),
+    );
+    unawaited(navigator.push(waiting));
+    SharedSpot? spot;
+    var problem = _s.noMapLink;
+    try {
+      spot = await MapLinks.shared.open(text);
+    } on NoMapLink {
+      spot = null;
+    } on MapLinkFailed {
+      problem = _s.linkFailed;
+    }
+    if (!mounted) return;
+    // Only this: a call for help may have come up over it.
+    if (waiting.isActive) navigator.removeRoute(waiting);
+    if (spot == null) {
+      _show(problem);
+      return;
+    }
+    final position = spot.position;
+    await navigator.push(
+      MaterialPageRoute<void>(
+        builder: (_) => PlaceEditor(
+          place: Place(
+            id: '',
+            name: spot!.name,
+            center: position ??
+                _store.myPosition ??
+                _store.me?.position ??
+                defaultCenter,
+          ),
+          note: position == null
+              ? _s.spotUnknown
+              : spot.isExact
+                  ? null
+                  : _s.spotAbout,
+        ),
+      ),
+    );
+  }
+
+  Future<void> _onWidget(Uri uri) async {
+    if (!await _isReady() || !mounted) return;
     Navigator.of(context).popUntil((route) => route.isFirst);
     switch (uri.host) {
       case 'sos':

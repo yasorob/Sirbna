@@ -1,11 +1,19 @@
+import 'dart:async';
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:image/image.dart' as img;
 import 'package:latlong2/latlong.dart';
 import 'package:sirbna/app.dart';
+import 'package:sirbna/brand/looks.dart';
+import 'package:sirbna/data/bird_sounds.dart';
+import 'package:sirbna/data/map_link.dart';
+import 'package:sirbna/screens/place_editor.dart';
+import 'package:sirbna/screens/sounds_screen.dart';
 import 'package:sirbna/data/alert_player.dart';
 import 'package:sirbna/data/app_settings.dart';
 import 'package:sirbna/data/call_controller.dart';
@@ -1117,6 +1125,71 @@ void main() {
     expect(recorder.cancelled, isTrue);
     expect(find.byTooltip(s.recordVoice), findsOneWidget);
     expect(repository.mediaSent, isEmpty);
+    await close(tester);
+  });
+
+  testWidgets('a place shared from Google Maps is ready to save',
+      (tester) async {
+    MapLinks.shared = MapLinks(
+      inBrowser: false,
+      client: MockClient(
+        (_) async => http.Response(
+          '',
+          302,
+          headers: {
+            'location': 'https://www.google.com/maps/place/X/@24.7,46.6,17z',
+          },
+        ),
+      ),
+    );
+    await open(tester);
+    await addFamily(tester);
+    final shell = tester.state<ShellScreenState>(find.byType(ShellScreen));
+    unawaited(shell.saveShared('بيت عمي\nhttps://maps.app.goo.gl/abc'));
+    await settle(tester);
+    expect(find.text(s.openingLink), findsNothing);
+    expect(find.byType(PlaceEditor), findsOneWidget);
+    // Its icon follows the name, and another is easy to find.
+    expect(find.text(s.iconGroup(IconGroup.homes)), findsOneWidget);
+    expect(find.byIcon(Icons.villa_rounded), findsWidgets);
+    await tester.tap(find.byIcon(Icons.apartment_rounded));
+    await tester.pump();
+    await tester.tap(find.text(s.savePlace));
+    await settle(tester);
+    final saved = repository.saved.single;
+    expect((saved.name, saved.icon), ('بيت عمي', 'apartment'));
+    expect(saved.center, const LatLng(24.7, 46.6));
+
+    unawaited(shell.saveShared('no link'));
+    await settle(tester);
+    expect(find.text(s.noMapLink), findsOneWidget);
+    expect(find.byType(PlaceEditor), findsNothing);
+    await close(tester);
+  });
+
+  testWidgets('each alert can have a bird of its own', (tester) async {
+    await open(tester);
+    await addFamily(tester);
+    final shell = tester.element(find.byType(ShellScreen));
+    unawaited(
+      Navigator.of(shell).push(
+        MaterialPageRoute<void>(builder: (_) => const SoundsScreen()),
+      ),
+    );
+    await settle(tester);
+    await tester.tap(find.text(s.soundName('dove')));
+    await tester.tap(find.text(s.soundFor(SoundKind.ring)));
+    await settle(tester);
+    await tester.tap(find.text(s.soundName('canary')));
+    await settle(tester);
+    expect(alerts.previews, [
+      (SoundKind.chat, 'dove'),
+      (SoundKind.ring, 'canary'),
+    ]);
+    final settings = AppScope.read(shell);
+    expect(settings.soundOf(SoundKind.chat), 'dove');
+    expect(settings.soundOf(SoundKind.ring), 'canary');
+    expect(settings.soundOf(SoundKind.place), mixedBirds);
     await close(tester);
   });
 }

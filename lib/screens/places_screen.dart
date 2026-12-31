@@ -5,6 +5,7 @@ import '../app.dart';
 import '../brand/flight.dart';
 import '../brand/looks.dart';
 import '../data/family_store.dart';
+import '../data/map_link.dart';
 import '../data/models.dart';
 import '../l10n/strings.dart';
 import '../theme.dart';
@@ -12,6 +13,7 @@ import '../widgets/base_map.dart';
 import '../widgets/brand_header.dart';
 import '../widgets/layout.dart';
 import '../widgets/run_or_explain.dart';
+import '../widgets/open_link.dart';
 import '../widgets/option_row.dart';
 import 'checks_screen.dart';
 import 'place_editor.dart';
@@ -31,6 +33,27 @@ class PlacesScreen extends StatelessWidget {
       Place(id: '', name: name ?? '', center: center, icon: icon),
     );
   }
+
+  void _showGoogle(BuildContext context, S s) => showDialog<void>(
+        context: context,
+        builder: (dialog) => AlertDialog(
+          title: Text(s.fromGoogle),
+          content: Text(s.fromGoogleHow),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialog),
+              child: Text(s.close),
+            ),
+            TextButton(
+              onPressed: () {
+                Navigator.pop(dialog);
+                openLink(context, Uri.https('www.google.com', '/maps'));
+              },
+              child: Text(s.openGoogle),
+            ),
+          ],
+        ),
+      );
 
   String _line(S s, FamilyStore store, Place place) {
     final names = [
@@ -120,6 +143,12 @@ class PlacesScreen extends StatelessWidget {
                       ),
                     ),
                   ),
+                ),
+              if (MapLinks.canBeShared)
+                OptionRow(
+                  icon: Icons.travel_explore_rounded,
+                  title: s.fromGoogle,
+                  onTap: () => _showGoogle(context, s),
                 ),
               if (store.places.isNotEmpty && store.members.length > 1)
                 OptionRow(

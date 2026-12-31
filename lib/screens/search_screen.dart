@@ -7,11 +7,13 @@ import '../app.dart';
 import '../brand/looks.dart';
 import '../data/family_store.dart';
 import '../data/models.dart';
+import '../data/map_link.dart';
 import '../data/place_search.dart';
 import '../l10n/strings.dart';
 import '../theme.dart';
 import '../widgets/layout.dart';
 import '../widgets/member_pin.dart';
+import '../widgets/open_link.dart';
 
 /// Finds the family, their places, and anything else on the map.
 ///
@@ -38,6 +40,9 @@ class _SearchScreenState extends State<SearchScreen> {
   List<FoundPlace> _found = const [];
   bool _busy = false;
   bool _failed = false;
+
+  /// It failed because a browser can't open such a link.
+  bool _shortLink = false;
   int _round = 0;
 
   String get _words => _text.text.trim();
@@ -68,22 +73,43 @@ class _SearchScreenState extends State<SearchScreen> {
       _busy = true;
       _failed = false;
     });
+    final s = S.of(context);
     var found = const <FoundPlace>[];
     var failed = false;
+    var isShort = false;
     try {
-      found = await PlaceSearch.shared.find(
-        _words,
-        near: widget.near,
-        english: S.of(context).en,
-      );
+      if (MapLinks.find(_words) != null) {
+        // A link from a map app was pasted.
+        final spot = await MapLinks.shared.open(_words);
+        final position = spot.position;
+        if (position != null) {
+          found = [
+            FoundPlace(
+              name: spot.name.isEmpty ? s.fromLink : spot.name,
+              position: position,
+              address: spot.isExact ? '' : s.aboutHere,
+            ),
+          ];
+        }
+      } else {
+        found = await PlaceSearch.shared.find(
+          _words,
+          near: widget.near,
+          english: s.en,
+        );
+      }
     } on SearchFailed {
       failed = true;
+    } on MapLinkFailed catch (e) {
+      failed = true;
+      isShort = e.isShort;
     }
     // Something else was typed meanwhile.
     if (!mounted || round != _round) return;
     setState(() {
       _busy = false;
       _failed = failed;
+      _shortLink = isShort;
       _found = [
         for (final place in found)
           if (place.name.isNotEmpty) place,
@@ -228,14 +254,15 @@ class _SearchScreenState extends State<SearchScreen> {
                         child: Column(
                           children: [
                             Text(
-                              s.searchFailed,
+                              _shortLink ? s.shortLink : s.searchFailed,
                               textAlign: TextAlign.center,
                               style: text.bodyLarge,
                             ),
-                            TextButton(
-                              onPressed: _search,
-                              child: Text(s.tryAgain),
-                            ),
+                            if (!_shortLink)
+                              TextButton(
+                                onPressed: _search,
+                                child: Text(s.tryAgain),
+                              ),
                           ],
                         ),
                       ),
@@ -248,6 +275,21 @@ class _SearchScreenState extends State<SearchScreen> {
                           style: text.bodyLarge
                               ?.copyWith(color: palette.muted),
                         ),
+                      ),
+                    // It knows far more shops than the free map does.
+                    if (words.length >= 2 && !_busy && MapLinks.find(_words) == null)
+                      ListTile(
+                        leading: CircleAvatar(
+                          backgroundColor: palette.soft,
+                          foregroundColor: palette.accent,
+                          child: const Icon(Icons.travel_explore_rounded, size: 20),
+                        ),
+                        title: Text(s.searchGoogle, style: text.titleMedium),
+                        subtitle: MapLinks.canBeShared
+                            ? Text(s.thenShare)
+                            : null,
+                        onTap: () =>
+                            openLink(context, googleSearchLink(_words)),
                       ),
                   ],
                 ),
@@ -291,13 +333,7 @@ class _SearchScreenState extends State<SearchScreen> {
 double metersBetween(LatLng a, LatLng b) =>
     const Distance(roundResult: false).as(LengthUnit.Meter, a, b);
 
-/// Also the kinds that nobody saves as a family place.
-IconData foundIcon(String icon) => switch (icon) {
-      'pharmacy' => Icons.local_pharmacy_rounded,
-      'fuel' => Icons.local_gas_station_rounded,
-      'bank' => Icons.account_balance_rounded,
-      _ => placeIcons[icon] ?? Icons.place_rounded,
-    };
+IconData foundIcon(String icon) => placeIcons[icon] ?? Icons.place_rounded;
 
 class NearbyChip extends StatelessWidget {
   const NearbyChip({

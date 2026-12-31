@@ -33,6 +33,12 @@ Uri whatsAppLink(String number) {
 
 Uri whatsAppShare(String text) => Uri.https('wa.me', '/', {'text': text});
 
+Uri googleSearchLink(String words) => Uri.https(
+      'www.google.com',
+      '/maps/search/',
+      {'api': '1', 'query': words},
+    );
+
 Uri directionsLink(LatLng to) => Uri.https('www.google.com', '/maps/dir/', {
       'api': '1',
       'destination': '${to.latitude},${to.longitude}',

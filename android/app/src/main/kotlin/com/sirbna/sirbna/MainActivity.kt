@@ -31,6 +31,9 @@ class MainActivity : FlutterActivity() {
                 if (call.method == "takeTap") {
                     result.success(tapped)
                     tapped = null
+                } else if (call.method == "takeShared") {
+                    result.success(ShareActivity.shared)
+                    ShareActivity.shared = null
                 } else {
                     result.notImplemented()
                 }

@@ -50,28 +50,94 @@ const avatarIcons = <String, IconData>{
   'bolt': Icons.bolt_rounded,
 };
 
+/// The kinds of icons for places, so that nobody has to look through all.
+enum IconGroup { homes, daily, outings, marks }
+
 /// For places.
-const placeIcons = <String, IconData>{
-  'home': Icons.home_rounded,
-  'grandma': Icons.cottage_rounded,
-  'school': Icons.school_rounded,
-  'work': Icons.work_rounded,
-  'mosque': Icons.mosque_rounded,
-  'hospital': Icons.local_hospital_rounded,
-  'gym': Icons.fitness_center_rounded,
-  'club': Icons.sports_soccer_rounded,
-  'shop': Icons.shopping_bag_rounded,
-  'market': Icons.local_grocery_store_rounded,
-  'food': Icons.restaurant_rounded,
-  'coffee': Icons.coffee_rounded,
-  'park': Icons.park_rounded,
-  'beach': Icons.beach_access_rounded,
-  'farm': Icons.agriculture_rounded,
-  'airport': Icons.flight_rounded,
-  'parking': Icons.local_parking_rounded,
-  'star': Icons.star_rounded,
-  'pin': Icons.place_rounded,
+const placeIconGroups = <IconGroup, Map<String, IconData>>{
+  IconGroup.homes: {
+    'home': Icons.home_rounded,
+    'house': Icons.house_rounded,
+    'villa': Icons.villa_rounded,
+    'apartment': Icons.apartment_rounded,
+    'building': Icons.location_city_rounded,
+    'family': Icons.family_restroom_rounded,
+    'grandma': Icons.cottage_rounded,
+    'bungalow': Icons.bungalow_rounded,
+    'gite': Icons.gite_rounded,
+    'chalet': Icons.chalet_rounded,
+    'cabin': Icons.cabin_rounded,
+    'village': Icons.holiday_village_rounded,
+    'bed': Icons.bed_rounded,
+    'key': Icons.key_rounded,
+  },
+  IconGroup.daily: {
+    'school': Icons.school_rounded,
+    'nursery': Icons.child_care_rounded,
+    'library': Icons.local_library_rounded,
+    'work': Icons.work_rounded,
+    'factory': Icons.factory_rounded,
+    'mosque': Icons.mosque_rounded,
+    'hospital': Icons.local_hospital_rounded,
+    'clinic': Icons.medical_services_rounded,
+    'pharmacy': Icons.local_pharmacy_rounded,
+    'gym': Icons.fitness_center_rounded,
+    'club': Icons.sports_soccer_rounded,
+    'pool': Icons.pool_rounded,
+    'market': Icons.local_grocery_store_rounded,
+    'shop': Icons.shopping_bag_rounded,
+    'bakery': Icons.bakery_dining_rounded,
+    'barber': Icons.content_cut_rounded,
+    'laundry': Icons.local_laundry_service_rounded,
+    'bank': Icons.account_balance_rounded,
+    'fuel': Icons.local_gas_station_rounded,
+    'garage': Icons.car_repair_rounded,
+    'parking': Icons.local_parking_rounded,
+    'post': Icons.local_post_office_rounded,
+    'pets': Icons.pets_rounded,
+  },
+  IconGroup.outings: {
+    'food': Icons.restaurant_rounded,
+    'burger': Icons.lunch_dining_rounded,
+    'coffee': Icons.coffee_rounded,
+    'icecream': Icons.icecream_rounded,
+    'park': Icons.park_rounded,
+    'rides': Icons.attractions_rounded,
+    'beach': Icons.beach_access_rounded,
+    'boat': Icons.sailing_rounded,
+    'farm': Icons.agriculture_rounded,
+    'grill': Icons.outdoor_grill_rounded,
+    'mountain': Icons.landscape_rounded,
+    'cinema': Icons.movie_rounded,
+    'game': Icons.sports_esports_rounded,
+    'museum': Icons.museum_rounded,
+    'hotel': Icons.hotel_rounded,
+    'airport': Icons.flight_rounded,
+    'train': Icons.train_rounded,
+    'bus': Icons.directions_bus_rounded,
+  },
+  IconGroup.marks: {
+    'pin': Icons.place_rounded,
+    'star': Icons.star_rounded,
+    'heart': Icons.favorite_rounded,
+    'flag': Icons.flag_rounded,
+    'flower': Icons.local_florist_rounded,
+    'sun': Icons.wb_sunny_rounded,
+    'moon': Icons.nightlight_round,
+    'music': Icons.music_note_rounded,
+  },
 };
+
+final placeIcons = <String, IconData>{
+  for (final group in placeIconGroups.values) ...group,
+};
+
+IconGroup iconGroupOf(String icon) => placeIconGroups.entries
+    .firstWhere(
+      (group) => group.value.containsKey(icon),
+      orElse: () => placeIconGroups.entries.last,
+    )
+    .key;
 
 IconData placeIcon(Place place) =>
     placeIcons[place.icon] ?? placeIcons[guessPlaceIcon(place.name)]!;
@@ -80,6 +146,18 @@ IconData placeIcon(Place place) =>
 String guessPlaceIcon(String name) {
   final text = name.toLowerCase();
   const words = {
+    'family': ['بيت العائلة', 'بيت العيلة', 'بيت الأهل', 'family', 'parents'],
+    'apartment': ['عمارة', 'عماره', 'شقة', 'شقه', 'شقت', 'building', 'apartment', 'flat'],
+    'villa': ['عمي', 'عمتي', 'فيلا', 'uncle', 'aunt', 'villa'],
+    'house': ['خالي', 'خالتي', 'أخوي', 'اخوي', 'أختي', 'اختي', 'brother', 'sister', 'friend'],
+    'chalet': ['شاليه', 'chalet'],
+    'pharmacy': ['صيدلية', 'pharmacy'],
+    'barber': ['حلاق', 'صالون', 'barber', 'salon'],
+    'bank': ['بنك', 'مصرف', 'bank'],
+    'fuel': ['محطة بنزين', 'gas station', 'petrol'],
+    'nursery': ['حضانة', 'روضة', 'nursery', 'kindergarten'],
+    'hotel': ['فندق', 'hotel'],
+    'pool': ['مسبح', 'pool'],
     'grandma': ['جدتي', 'جدي', 'الجدة', 'grand'],
     'home': ['بيت', 'منزل', 'دار', 'home', 'house'],
     'school': ['مدرس', 'جامعة', 'روضة', 'كلية', 'school', 'college', 'uni'],

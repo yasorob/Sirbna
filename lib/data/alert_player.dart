@@ -7,6 +7,7 @@ import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import '../l10n/strings.dart';
 import 'app_settings.dart';
 import 'background_watch.dart';
+import 'bird_sounds.dart';
 import 'notifications.dart';
 
 enum AlertKind { sos, call, chat, place }
@@ -28,6 +29,9 @@ abstract class AlertPlayer {
 
   Future<void> stopRinging();
 
+  /// Plays one now, to choose by.
+  Future<void> preview(SoundKind kind, String choice);
+
   /// Whether the app is on the screen.
   bool inFront = true;
 }
@@ -40,6 +44,7 @@ class DeviceAlertPlayer extends AlertPlayer {
   final _notifications = FlutterLocalNotificationsPlugin();
   final _ringer = AudioPlayer();
   final _chime = AudioPlayer();
+  final _birds = BirdSounds();
   bool _ready = false;
 
   static bool get _isAndroid =>
@@ -85,8 +90,8 @@ class DeviceAlertPlayer extends AlertPlayer {
         AssetSource(
           switch (kind) {
             AlertKind.sos => 'sounds/sos.wav',
-            AlertKind.place => 'sounds/arrival.wav',
-            _ => 'sounds/chat.wav',
+            AlertKind.place => _tune(SoundKind.place),
+            _ => _tune(SoundKind.chat),
           },
         ),
       ),
@@ -97,11 +102,19 @@ class DeviceAlertPlayer extends AlertPlayer {
   Future<void> ring() => _try(() async {
         if (!inFront && _watch.isRunning) return;
         await _ringer.setReleaseMode(ReleaseMode.loop);
-        await _ringer.play(AssetSource('sounds/ring.wav'));
+        await _ringer.play(AssetSource(_tune(SoundKind.ring)));
       });
 
   @override
   Future<void> stopRinging() => _try(_ringer.stop);
+
+  @override
+  Future<void> preview(SoundKind kind, String choice) => _try(() async {
+        await _chime.stop();
+        await _chime.play(AssetSource(_birds.next(kind, choice)));
+      });
+
+  String _tune(SoundKind kind) => _birds.next(kind, _settings.soundOf(kind));
 
   /// A browser refuses sound until the person has touched the page. That is no
   /// reason to fail.
