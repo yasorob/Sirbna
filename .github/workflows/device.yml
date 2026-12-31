@@ -43,7 +43,7 @@ jobs:
           gh run download '${{ inputs.run }}' --repo '${{ github.repository }}' -n sirbna -D /tmp/trial
           cp /tmp/trial/sirbna.apk /tmp/sirbna.apk
       # The other side of a voice call. See tool/answer_call.py.
-      - run: pip install aiortc
+      - run: pip install aiortc numpy
       - uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: ${{ matrix.api }}

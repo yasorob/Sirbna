@@ -922,10 +922,13 @@ class _CallsButton extends StatelessWidget {
     return IconButton(
       tooltip: S.of(context).callLog,
       color: Colors.white,
-      icon: Badge.count(
-        count: missed,
-        isLabelVisible: missed > 0,
-        child: const Icon(Icons.phone_callback_rounded),
+      // A screen reader says what the button is, not the number on it.
+      icon: ExcludeSemantics(
+        child: Badge.count(
+          count: missed,
+          isLabelVisible: missed > 0,
+          child: const Icon(Icons.phone_callback_rounded),
+        ),
       ),
       onPressed: () => Navigator.of(context).push(
         MaterialPageRoute<void>(builder: (_) => const CallsScreen()),

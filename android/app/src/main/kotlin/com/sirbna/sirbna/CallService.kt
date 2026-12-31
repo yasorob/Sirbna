@@ -87,6 +87,10 @@ class CallService : Service() {
             .setCategory(Notification.CATEGORY_CALL)
             .setVisibility(Notification.VISIBILITY_PUBLIC)
             .setOngoing(true)
+            .setOnlyAlertOnce(true)
+            // Not folded together with the app's other notifications.
+            .setGroup("call")
+            .setColorized(true)
             .setContentIntent(open)
         if (call.since > 0) {
             builder.setWhen(call.since).setShowWhen(true).setUsesChronometer(true)

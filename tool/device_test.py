@@ -41,8 +41,13 @@ def shot(name):
 
 
 def screen():
-    shell("uiautomator dump /sdcard/ui.xml")
-    return shell("cat /sdcard/ui.xml")
+    # Fails while something moves, and then an old one must not be read.
+    for _ in range(5):
+        shell("rm -f /sdcard/ui.xml; uiautomator dump /sdcard/ui.xml")
+        now = shell("cat /sdcard/ui.xml 2>/dev/null")
+        if "<node" in now:
+            return now
+    return ""
 
 
 def tap(text, tries=12, last=False):
@@ -243,12 +248,16 @@ def check_call(mom):
         failed.append("call cut behind")
         print("FAIL  the sound stopped behind the other app")
     tap("Mom", tries=4)
+    time.sleep(2)
+    shot("call-reopened")
     wait("tapping it opens the call", shows("Speaker"), 20)
     shell("input keyevent KEYCODE_HOME")
     time.sleep(1)
     shell("cmd statusbar expand-notifications")
     time.sleep(2)
-    tap_any_case("Hang Up") or tap_any_case("End")
+    if not (tap_any_case("Hang Up") or tap_any_case("End")):
+        print("note  no button to end it in sight")
+        shot("no-end")
     wait("the button on it ends the call", lambda: all(c["status"] == "ended" for c in mom.read("calls") if c["id"] == call["id"]), 20)
     shell("cmd statusbar collapse")
     wait("and it goes", lambda: "call_on_1" not in notifications(), 15)
