@@ -272,7 +272,10 @@ class _ChatScreenState extends State<ChatScreen> {
                 ),
         ),
         if (box.maxHeight > 250 && store.members.length > 1)
-          _Chats(store: store),
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: _Chats(store: store),
+          ),
         Expanded(
           child: FlockPattern(
             color: context.palette.chatBird,

@@ -37,8 +37,10 @@ class ShellScreen extends StatefulWidget {
   const ShellScreen({super.key});
 
   /// The tabs around [context], for what can lead to the map.
-  static ShellScreenState? around(BuildContext context) =>
-      context.findAncestorStateOfType<ShellScreenState>();
+  static ShellScreenState? around(BuildContext context) => switch (context) {
+        StatefulElement(state: final ShellScreenState shell) => shell,
+        _ => context.findAncestorStateOfType<ShellScreenState>(),
+      };
 
   @override
   State<ShellScreen> createState() => ShellScreenState();
