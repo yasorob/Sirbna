@@ -146,6 +146,8 @@ class ShellScreenState extends State<ShellScreen>
   void _open(int tab) {
     // A message about the chat would cover the field to answer in.
     ScaffoldMessenger.of(context).clearSnackBars();
+    // The keyboard would lie over the tabs, and over the next page.
+    FocusManager.instance.primaryFocus?.unfocus();
     if (tab != 0) _mapKey.currentState?.expand(false);
     setState(() => _tab = tab);
     _store.chatOpen = tab == _chatTab;

@@ -192,8 +192,10 @@ class PhotoThumb extends StatelessWidget {
 }
 
 /// The whole photo, to zoom into.
-Future<void> showPhoto(BuildContext context, Uint8List bytes) =>
-    Navigator.of(context, rootNavigator: true).push(
+Future<void> showPhoto(BuildContext context, Uint8List bytes) {
+  // Else the keyboard comes back by itself once the photo is closed.
+  FocusManager.instance.primaryFocus?.unfocus();
+  return Navigator.of(context, rootNavigator: true).push(
       MaterialPageRoute<void>(
         fullscreenDialog: true,
         builder: (context) => Scaffold(
@@ -228,6 +230,7 @@ Future<void> showPhoto(BuildContext context, Uint8List bytes) =>
         ),
       ),
     );
+}
 
 String _length(int seconds) =>
     '${seconds ~/ 60}:${'${seconds % 60}'.padLeft(2, '0')}';

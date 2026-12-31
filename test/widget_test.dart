@@ -994,6 +994,10 @@ void main() {
     await settle(tester);
     expect(find.byType(PhotoThumb), findsOneWidget);
     expect(find.text(s.mediaGone), findsOneWidget);
+    // Writing, then looking at a photo: the keyboard doesn't come back after.
+    await tester.tap(find.byType(TextField));
+    await settle(tester);
+    expect(tester.testTextInput.isVisible, isTrue);
     await tester.tap(find.byType(PhotoThumb));
     await settle(tester);
     expect(find.byType(InteractiveViewer), findsOneWidget);
@@ -1006,6 +1010,14 @@ void main() {
     );
     expect(tester.getSize(shown), screen);
     await tester.tap(find.byTooltip(s.close));
+    await settle(tester);
+    expect(tester.testTextInput.isVisible, isFalse);
+    await tester.tap(find.byType(TextField));
+    await settle(tester);
+    await tester.tap(find.text('سارة').first);
+    await settle(tester);
+    expect(tester.testTextInput.isVisible, isFalse);
+    await tester.tap(find.text(s.familyChat));
     await settle(tester);
     repository.kept[9] = drawnPhoto();
     repository.chat.add([media(9, MediaKind.voice)]);

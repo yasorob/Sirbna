@@ -55,6 +55,7 @@ class _ChatScreenState extends State<ChatScreen> {
   /// doesn't come along.
   void _onStore() {
     if (_store.chatWith == _with) return;
+    _focus.unfocus();
     setState(() {
       _with = _store.chatWith;
       _replyTo = null;
@@ -97,6 +98,8 @@ class _ChatScreenState extends State<ChatScreen> {
   /// A photo, or where I am.
   Future<void> _attach(FamilyStore store) async {
     final s = S.of(context);
+    // Else the keyboard comes back by itself once this is closed.
+    _focus.unfocus();
     // Whoever it was for when it was begun.
     final toId = _with;
     final replyTo = _replyTo?.id;
@@ -173,6 +176,7 @@ class _ChatScreenState extends State<ChatScreen> {
     if (message.isDeleted) return;
     final s = S.of(context);
     unawaited(HapticFeedback.selectionClick());
+    _focus.unfocus();
     final mine = store.reactionsTo(message)[store.me?.id];
     final canDelete = message.isMine ||
         (message.withId == null && (store.me?.isAdmin ?? false));
