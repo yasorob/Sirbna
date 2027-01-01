@@ -1288,9 +1288,11 @@ class _Outgoing extends StatelessWidget {
               Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Text(
-                    message.failed ? s.notSent : s.sending,
-                    style: text.bodySmall?.copyWith(color: Colors.white),
+                  Flexible(
+                    child: Text(
+                      message.failed ? s.notSent : s.sending,
+                      style: text.bodySmall?.copyWith(color: Colors.white),
+                    ),
                   ),
                   if (message.failed)
                     IconButton(

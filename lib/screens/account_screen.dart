@@ -285,7 +285,7 @@ class _FirstSteps extends StatelessWidget {
     }
     return Container(
       margin: const EdgeInsets.only(bottom: 16),
-      padding: const EdgeInsets.fromLTRB(18, 10, 8, 10),
+      padding: const EdgeInsetsDirectional.fromSTEB(16, 8, 8, 8),
       decoration: BoxDecoration(
         color: palette.raised,
         borderRadius: BorderRadius.circular(24),

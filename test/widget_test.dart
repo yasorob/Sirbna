@@ -564,6 +564,8 @@ void main() {
     await addFamily(tester);
     await tester.tap(find.text(s.places));
     await settle(tester);
+    await tester.ensureVisible(find.widgetWithText(ActionChip, 'المدرسة'));
+    await settle(tester);
     await tester.tap(find.widgetWithText(ActionChip, 'المدرسة'));
     await settle(tester);
     await tester.tap(find.text(s.savePlace));
@@ -1130,6 +1132,37 @@ void main() {
     await tester.tap(find.text(s.shareRoute));
     await settle(tester);
     expect(repository.routeSharing, [true]);
+    await close(tester);
+  });
+
+  testWidgets('the family sheet follows the finger', (tester) async {
+    await openMap(tester);
+    final button = find.widgetWithText(FilledButton, s.whereAreYou);
+    final name = find.byIcon(Icons.keyboard_arrow_up_rounded);
+    double top() => tester.getTopLeft(name).dy;
+    final rest = top();
+    final finger = await tester.startGesture(tester.getCenter(name));
+    await finger.moveBy(const Offset(0, -30));
+    await tester.pump();
+    await finger.moveBy(const Offset(0, -30));
+    await tester.pump();
+    expect(top(), lessThan(rest - 10));
+    await finger.moveBy(const Offset(0, -300));
+    await tester.pump();
+    await finger.up();
+    await settle(tester);
+    expect(find.textContaining('%'), findsWidgets);
+    // And all the way down leaves only the map.
+    await tester.fling(name, const Offset(0, 300), 1500);
+    await settle(tester);
+    expect(find.textContaining('%'), findsNothing);
+    expect(top(), closeTo(rest, 1));
+    await tester.fling(name, const Offset(0, 300), 1500);
+    await settle(tester);
+    expect(button, findsNothing);
+    await tester.binding.handlePopRoute();
+    await settle(tester);
+    expect(button, findsOneWidget);
     await close(tester);
   });
 
