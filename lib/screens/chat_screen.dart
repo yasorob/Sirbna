@@ -79,6 +79,7 @@ class _ChatScreenState extends State<ChatScreen> {
       draft.dispose();
     }
     _focus.dispose();
+    _scroll.dispose();
     super.dispose();
   }
 

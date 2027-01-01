@@ -220,8 +220,9 @@ class ShellScreenState extends State<ShellScreen>
   /// it begins with these words, and with a way to say no.
   Future<void> _startRoute() async {
     final settings = AppScope.read(context);
+    if (settings.routeTold || !await _isReady()) return;
     final me = _store.me;
-    if (settings.routeTold || me == null || _sosOpen) return;
+    if (me == null || _sosOpen) return;
     if (!me.sharesRoute) {
       try {
         await _store.repository.setRouteSharing(true);
