@@ -1241,6 +1241,14 @@ class S {
 
   List<(IconKey, String, String)> get help => [
         (
+          IconKey.home,
+          _('الشاشة الرئيسية', 'The main screen'),
+          _(
+            'اسحب اللوحة لفوق تشوف تفاصيل كل واحد وبطاريته، ولتحت تبقى الخريطة بس. ضغطة على مكان فاضي في الخريطة تسوي نفس الشي. والباقي كله ورا زر الزائد: بالطريق، ونتقابل، وأضف مكان، والسجل.',
+            'Pull the panel up for more about each person and their battery, or down to leave only the map. A tap on an empty spot of the map does the same. Everything else is behind the plus: on my way, meet up, add a place and the history.',
+          ),
+        ),
+        (
           IconKey.ask,
           _('زر «وينكم؟»', 'The “Where are you?” button'),
           _(
@@ -1308,8 +1316,8 @@ class S {
           IconKey.way,
           _('بالطريق، ونتقابل، وطريق اليوم', 'On my way, meeting up, and the day route'),
           _(
-            '«أنا بالطريق» توري العائلة وين رايح وكم باقي لك، ويوصلهم خبر إذا وصلت. و«نتقابل» تحدد مكان ووقت، وكل واحد يقول جاي أو ما يقدر. $etaNote\n\n«طريق اليوم» مقفول لين يشغّله كل واحد لنفسه من صفحته، وينحذف بعد 7 أيام. وتنبيه التأخير تلقاه في «الأماكن».',
-            '“On my way” shows your family where you are going and about how long is left, and tells them when you arrive. “Meet up” sets a place and a time, and everyone says whether they are coming. $etaNote\n\n“Day route” is off until each person turns it on for themselves, on their own page, and is erased after 7 days. Late alerts are under “Places”.',
+            'تلقاها ورا زر الزائد على الخريطة. «أنا بالطريق» توري العائلة وين رايح وكم باقي لك، ويوصلهم خبر إذا وصلت. و«نتقابل» تحدد مكان ووقت، وكل واحد يقول جاي أو ما يقدر. $etaNote\n\n«طريق اليوم» مقفول لين يشغّله كل واحد لنفسه من صفحته، وينحذف بعد 7 أيام. وتنبيه التأخير تلقاه في «الأماكن».',
+            'They are behind the plus on the map. “On my way” shows your family where you are going and about how long is left, and tells them when you arrive. “Meet up” sets a place and a time, and everyone says whether they are coming. $etaNote\n\n“Day route” is off until each person turns it on for themselves, on their own page, and is erased after 7 days. Late alerts are under “Places”.',
           ),
         ),
         (
@@ -1323,14 +1331,14 @@ class S {
         (
           IconKey.battery,
           alwaysOn,
-          '$alwaysOnNote ${_('الإشعارات، والموقع طول الوقت، والبطارية بدون قيود. تلقاها كلها في «حسابي».', 'notifications, location all the time, and unrestricted battery. They are all under “Me”.')}\n\n$alwaysOnPhones',
+          '$alwaysOnNote ${_('الإشعارات، والموقع طول الوقت، والبطارية بدون قيود. تلقاها كلها في «حسابي»، ثم «التنبيهات والأصوات».', 'notifications, location all the time, and unrestricted battery. They are all under “Me”, then “Alerts and sounds”.')}\n\n$alwaysOnPhones',
         ),
         (
           IconKey.iphone,
           _('سربنا على الآيفون', 'Sirbna on an iPhone'),
           _(
-            'افتحه من سفاري، واضغط زر المشاركة، ثم «إضافة إلى الشاشة الرئيسية». افتحه من الشاشة الرئيسية، ومن «حسابي» افتح «سربنا وهو مقفول» واسمح بالإشعارات، فتوصلك التنبيهات وهو مقفول. يحتاج iOS 16.4 أو أحدث. مكانك أنت يتحدّث وسربنا مفتوح بس، لأن الآيفون ما يسمح بغير كذا.',
-            "Open it in Safari, tap Share, then “Add to Home Screen”. Open it from there, go to “Me”, then “When Sirbna is closed”, and allow notifications: alerts then reach you while it is closed. It needs iOS 16.4 or newer. Your own location updates only while Sirbna is open, because an iPhone allows no more.",
+            'افتحه من سفاري، واضغط زر المشاركة، ثم «إضافة إلى الشاشة الرئيسية». افتحه من الشاشة الرئيسية، ومن «حسابي» افتح «التنبيهات والأصوات»، ثم «سربنا وهو مقفول» واسمح بالإشعارات، فتوصلك التنبيهات وهو مقفول. يحتاج iOS 16.4 أو أحدث. مكانك أنت يتحدّث وسربنا مفتوح بس، لأن الآيفون ما يسمح بغير كذا.',
+            "Open it in Safari, tap Share, then “Add to Home Screen”. Open it from there, go to “Me”, “Alerts and sounds”, then “When Sirbna is closed”, and allow notifications: alerts then reach you while it is closed. It needs iOS 16.4 or newer. Your own location updates only while Sirbna is open, because an iPhone allows no more.",
           ),
         ),
         (
@@ -1346,6 +1354,7 @@ class S {
 
 /// Which icon a help topic shows.
 enum IconKey {
+  home,
   places,
   private,
   ask,

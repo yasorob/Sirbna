@@ -314,7 +314,7 @@ class MapScreenState extends State<MapScreen> {
           _isTight(context) ? 75 : 105,
           top,
           75,
-          math.min(_covered + (_isTight(context) ? 85 : 60), most),
+          math.min(_covered + (_isTight(context) ? 90 : 78), most),
         ).resolve(Directionality.of(context)),
         maxZoom: 17,
       ),
