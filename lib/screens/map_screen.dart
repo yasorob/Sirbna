@@ -1090,7 +1090,8 @@ class _FamilySheetState extends State<_FamilySheet>
     value: widget.detailed ? 1 : 0,
   );
 
-  /// How far it is pushed down, in pixels, on the way to only the map.
+  /// How far it is pushed down, in pixels, on the way to only the map. Below
+  /// zero it is pulled further up than there is to show, and gives a little.
   late final _down = AnimationController.unbounded(vsync: this);
   bool _isHeld = false;
 
@@ -1133,13 +1134,17 @@ class _FamilySheetState extends State<_FamilySheet>
     final list = _listKey.currentContext?.size?.height ??
         widget.store.members.length * 64.0;
     final faces = _facesKey.currentContext?.size?.height ?? 108;
-    return math.max(60, list - faces);
+    return math.max(12, list - faces);
   }
 
   void _pull(DragUpdateDetails drag) {
     final by = drag.primaryDelta ?? 0;
-    if (_down.value > 0 || by > 0 && _open.value == 0) {
+    if (_down.value < 0) {
+      _down.value = math.min(0, _down.value + by * 0.35);
+    } else if (_down.value > 0 || by > 0 && _open.value == 0) {
       _down.value = math.max(0, _down.value + by);
+    } else if (by < 0 && _open.value == 1) {
+      _down.value = by * 0.35;
     } else if (widget.store.members.length > 1) {
       _open.value -= by / _taller;
     }
@@ -1156,9 +1161,10 @@ class _FamilySheetState extends State<_FamilySheet>
       }
       return;
     }
+    if (_down.value < 0) _rest(_down, 0, 0);
     final up = speed.abs() > 250 ? speed < 0 : _open.value > 0.5;
     final on = up && widget.store.members.length > 1;
-    _rest(_open, on ? 1 : 0, -speed / _taller);
+    _rest(_open, on ? 1 : 0, (-speed / _taller).clamp(-8, 8));
     widget.onDetailed(on);
     _isHeld = false;
   }
@@ -1356,8 +1362,18 @@ class _FamilySheetState extends State<_FamilySheet>
       child: AnimatedBuilder(
         animation: _down,
         builder: (context, child) => Transform.translate(
-          offset: Offset(0, _down.value),
-          child: child,
+          offset: Offset(0, math.max(0, _down.value)),
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              color: _down.value < 0 ? palette.surface : Colors.transparent,
+              borderRadius:
+                  const BorderRadius.vertical(top: Radius.circular(28)),
+            ),
+            child: Padding(
+              padding: EdgeInsets.only(bottom: math.max(0, -_down.value)),
+              child: child,
+            ),
+          ),
         ),
         child: panel,
       ),
