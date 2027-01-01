@@ -1153,11 +1153,11 @@ void main() {
     await settle(tester);
     expect(find.text(s.mine('نورة')), findsOneWidget);
     // And all the way down leaves only the map.
-    await tester.fling(name, const Offset(0, 300), 1500);
+    await tester.fling(name, const Offset(0, 90), 1500);
     await settle(tester);
     expect(find.text(s.mine('نورة')), findsNothing);
     expect(top(), closeTo(rest, 1));
-    await tester.fling(name, const Offset(0, 300), 1500);
+    await tester.fling(name, const Offset(0, 90), 1500);
     await settle(tester);
     expect(button, findsNothing);
     await tester.binding.handlePopRoute();

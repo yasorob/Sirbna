@@ -1095,6 +1095,10 @@ class _FamilySheetState extends State<_FamilySheet>
   late final _down = AnimationController.unbounded(vsync: this);
   bool _isHeld = false;
 
+  /// Pulled from the lines. A short pull then ends at the faces, and only a
+  /// long one goes on to the map.
+  bool _wasOpen = false;
+
   @override
   void initState() {
     super.initState();
@@ -1154,10 +1158,11 @@ class _FamilySheetState extends State<_FamilySheet>
     final speed = drag.primaryVelocity ?? 0;
     if (_down.value > 0) {
       _isHeld = false;
-      if (speed > 300 || _down.value > 90 && speed > -300) {
+      if (speed > 300 && !_wasOpen || _down.value > 90 && speed > -300) {
         widget.onExpand();
       } else {
-        _rest(_down, 0, speed);
+        _rest(_down, 0, speed.clamp(-800, 800));
+        if (_wasOpen) widget.onDetailed(false);
       }
       return;
     }
@@ -1353,6 +1358,7 @@ class _FamilySheetState extends State<_FamilySheet>
     return GestureDetector(
       onVerticalDragStart: (_) {
         _isHeld = true;
+        _wasOpen = _open.value > 0.5;
         _open.stop();
         _down.stop();
       },
