@@ -91,10 +91,8 @@ class AccountScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final store = StoreScope.of(context);
-    final settings = AppScope.of(context);
     final s = S.of(context);
     final palette = context.palette;
-    final text = Theme.of(context).textTheme;
     final me = store.me;
     final index = me == null ? 0 : store.members.indexOf(me);
     return Column(

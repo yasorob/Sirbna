@@ -47,7 +47,6 @@ class FamilyScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final store = StoreScope.of(context);
     final s = S.of(context);
-    final palette = context.palette;
     final text = Theme.of(context).textTheme;
     final members = store.members;
     final iAmAdmin = store.me?.isAdmin ?? false;
