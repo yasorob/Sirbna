@@ -47,6 +47,10 @@ class AppSettings extends ChangeNotifier {
   bool get hideSteps => _read<bool>('hide_steps') ?? false;
   set hideSteps(bool value) => _write('hide_steps', value);
 
+  /// Whether this person heard that the day route is on, and how to stop it.
+  bool get routeTold => _read<bool>('route_told') ?? false;
+  set routeTold(bool value) => _write('route_told', value);
+
   /// The family this phone was the last to leave, while it can be taken back.
   ({String code, DateTime until, String name})? get keptFamily {
     final parts = (_read<String>('kept_family') ?? '').split('\n');

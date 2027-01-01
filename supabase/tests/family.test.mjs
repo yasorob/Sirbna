@@ -751,7 +751,7 @@ test('what no longer counts is tidied away', async () => {
   await as('sara', "select set_meetup('x', 1, 1)");
   await as('sara', "select send_media('photo', 'QUJD')");
   await db.exec(`
-    update private.route_points set at = at - interval '8 days';
+    update private.route_points set at = at - interval '31 days';
     update trips set started_at = now() - interval '13 hours';
     update meetups set expires_at = now() - interval '1 minute';
     update private.media set created_at = now() - interval '31 days';
@@ -834,6 +834,15 @@ test('a child changes nothing of the family, until an admin allows it', async ()
   // Another role starts afresh.
   await as('mom', "select set_role($1, 'member')", [child]);
   assert.equal((await as('mom', 'select rights from members where id = $1', [child]))[0].rights, null);
+  await as('sara', 'select leave_family()');
+});
+
+test('an admin can keep someone from leaving, and let them again', async () => {
+  await family();
+  const set = (rights) => as('mom', 'select set_rights($1, $2)', [people.sara, rights]);
+  await set(['places', 'meet']);
+  await assert.rejects(as('sara', 'select leave_family()'), /not_allowed/);
+  await set(null);
   await as('sara', 'select leave_family()');
 });
 

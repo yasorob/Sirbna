@@ -94,6 +94,7 @@ void main() {
       final s = S(english);
       final repository = FakeRepository();
       final settings = AppSettings()
+        ..routeTold = true
         ..language = english ? 'en' : 'ar'
         ..themeMode = theme;
       final store = FamilyStore(

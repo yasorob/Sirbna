@@ -42,6 +42,10 @@ class _ChatScreenState extends State<ChatScreen> {
   late final FamilyStore _store = StoreScope.read(context);
   String? _with;
   final _focus = FocusNode();
+  final _scroll = ScrollController();
+
+  /// Scrolled up, away from the newest message.
+  bool _isUp = false;
   FamilyMessage? _replyTo;
   bool _loadingOlder = false;
   bool _recording = false;
@@ -157,7 +161,16 @@ class _ChatScreenState extends State<ChatScreen> {
       _sendLocation(store, toId);
       return;
     }
-    final photo = await pickChatPhoto(context, picked);
+    await _sendPhoto(store, picked, replyTo: replyTo, toId: toId);
+  }
+
+  Future<void> _sendPhoto(
+    FamilyStore store,
+    ImageSource source, {
+    required int? replyTo,
+    required String? toId,
+  }) async {
+    final photo = await pickChatPhoto(context, source);
     if (photo == null || !mounted) return;
     unawaited(
       store.sendMedia(MediaKind.photo, photo, replyTo: replyTo, toId: toId),
@@ -286,7 +299,12 @@ class _ChatScreenState extends State<ChatScreen> {
       builder: (context, box) => Column(
       children: [
         if (box.maxHeight > 250)
-        BrandHeader(
+        GestureDetector(
+          excludeFromSemantics: true,
+          onTap: other == null
+              ? null
+              : () => showMemberSheet(context, other.id),
+          child: BrandHeader(
           title: other?.name ?? store.family?.name ?? s.chat,
           subtitle: other == null ? s.chatNote : s.privateNote(other.name),
           trailing: other == null
@@ -298,6 +316,7 @@ class _ChatScreenState extends State<ChatScreen> {
                   onPressed: () =>
                       unawaited(CallScope.read(context).call(other.id)),
                 ),
+        ),
         ),
         if (box.maxHeight > 250 && store.members.length > 1)
           Align(
@@ -314,8 +333,9 @@ class _ChatScreenState extends State<ChatScreen> {
                         ? s.chatEmpty
                         : s.privateEmpty(other.name),
                   )
-                : ListView.builder(
+                : _withWayDown(s, ListView.builder(
                     key: ValueKey(_with),
+                    controller: _scroll,
                     reverse: true,
                     padding: const EdgeInsets.fromLTRB(12, 12, 12, 8),
                     itemCount: count,
@@ -327,7 +347,7 @@ class _ChatScreenState extends State<ChatScreen> {
                       if (at == chat.length) return _top(store, s, text);
                       return _line(store, s, chat, at);
                     },
-                  ),
+                  )),
           ),
         ),
         _composer(store, s, showIdeas: box.maxHeight > 250),
@@ -335,6 +355,52 @@ class _ChatScreenState extends State<ChatScreen> {
       ),
     );
   }
+
+  /// A way back to the newest message, once they are far from it.
+  Widget _withWayDown(S s, Widget list) => NotificationListener<ScrollNotification>(
+        onNotification: (scroll) {
+          final up = scroll.metrics.pixels > 500;
+          if (scroll.metrics.axis == Axis.vertical && up != _isUp) {
+            setState(() => _isUp = up);
+          }
+          return false;
+        },
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            list,
+            PositionedDirectional(
+              end: 12,
+              bottom: 12,
+              child: AnimatedScale(
+                scale: _isUp ? 1 : 0,
+                duration: const Duration(milliseconds: 180),
+                child: IconButton(
+                  tooltip: s.toNewest,
+                  style: IconButton.styleFrom(
+                    backgroundColor: context.palette.raised,
+                    foregroundColor: context.palette.accent,
+                    elevation: 2,
+                    shadowColor: const Color(0x6612304A),
+                    fixedSize: const Size.square(44),
+                  ),
+                  icon: const Icon(Icons.keyboard_arrow_down_rounded),
+                  onPressed: () {
+                    if (!_scroll.hasClients) return;
+                    unawaited(
+                      _scroll.animateTo(
+                        0,
+                        duration: const Duration(milliseconds: 320),
+                        curve: Curves.easeOutCubic,
+                      ),
+                    );
+                  },
+                ),
+              ),
+            ),
+          ],
+        ),
+      );
 
   /// Above the oldest line.
   Widget _top(FamilyStore store, S s, TextTheme text) {
@@ -374,14 +440,22 @@ class _ChatScreenState extends State<ChatScreen> {
           if (s.system(message) case final line when line.isNotEmpty)
             _Chip(text: '$line · ${clock(message.at)}'),
         ] else
-          _arrive(store, message, i == 0, _Bubble(
+          _arrive(store, message, i == 0, _SwipeToAnswer(
+            id: message.id,
+            onAnswer: message.isDeleted
+                ? null
+                : () {
+                    setState(() => _replyTo = message);
+                    _focus.requestFocus();
+                  },
+            child: _Bubble(
             store: store,
             message: message,
-            showAuthor: !message.isMine && !sameAuthor,
+            isFirst: !sameAuthor,
             isNewest: i == 0,
             onLongPress: () => _actions(store, message),
             onShowOnMap: () => widget.onShowOnMap(message),
-          )),
+          ))),
       ],
     );
   }
@@ -421,7 +495,7 @@ class _ChatScreenState extends State<ChatScreen> {
     return Material(
       color: palette.surface,
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(10, 6, 10, 10),
+        padding: const EdgeInsets.fromLTRB(12, 8, 12, 10),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -472,56 +546,63 @@ class _ChatScreenState extends State<ChatScreen> {
                     _recorded(store, bytes, seconds, _with),
               )
             else
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: [
-                IconButton(
-                  tooltip: s.attach,
-                  color: palette.accent,
-                  icon: const Icon(Icons.add_circle_outline_rounded),
-                  onPressed: () => _attach(store),
-                ),
-                Expanded(
-                  child: TextField(
-                    controller: _text,
-                    focusNode: _focus,
-                    minLines: 1,
-                    maxLines: 5,
-                    textCapitalization: TextCapitalization.sentences,
-                    inputFormatters: [
-                      LengthLimitingTextInputFormatter(_maxLength),
-                    ],
-                    decoration: InputDecoration(
-                      hintText: switch (store.memberById(_with)) {
-                        final other? => s.privateTo(other.name),
-                        null => s.writeHere,
-                      },
-                      isDense: true,
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(24),
-                        borderSide: BorderSide.none,
-                      ),
-                      focusedBorder: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(24),
-                        borderSide: BorderSide.none,
-                      ),
-                      contentPadding: const EdgeInsets.symmetric(
-                        horizontal: 18,
-                        vertical: 14,
+            // As in the chat apps people know: the field with what can be
+            // added inside its end, and next to it the one round button.
+            ValueListenableBuilder(
+              valueListenable: _text,
+              builder: (context, value, _) {
+                final empty = value.text.trim().isEmpty;
+                return Row(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    Expanded(
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
+                          color: palette.card,
+                          borderRadius: BorderRadius.circular(26),
+                        ),
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.end,
+                          children: [
+                            Expanded(child: _field(store, s)),
+                            IconButton(
+                              tooltip: s.attach,
+                              constraints: const BoxConstraints.tightFor(
+                                width: 44,
+                                height: 52,
+                              ),
+                              color: palette.muted,
+                              icon: const Icon(Icons.attach_file_rounded),
+                              onPressed: () => _attach(store),
+                            ),
+                            // A phone's browser offers its camera by itself.
+                            if (empty && !kIsWeb)
+                              IconButton(
+                                tooltip: s.takePhoto,
+                                constraints: const BoxConstraints.tightFor(
+                                  width: 44,
+                                  height: 52,
+                                ),
+                                color: palette.muted,
+                                icon: const Icon(Icons.photo_camera_rounded),
+                                onPressed: () => _sendPhoto(
+                                  store,
+                                  ImageSource.camera,
+                                  replyTo: _replyTo?.id,
+                                  toId: _with,
+                                ),
+                              ),
+                            const SizedBox(width: 6),
+                          ],
+                        ),
                       ),
                     ),
-                  ),
-                ),
-                const SizedBox(width: 6),
-                // Nothing written yet: the button records instead.
-                ValueListenableBuilder(
-                  valueListenable: _text,
-                  builder: (context, value, _) {
-                    final empty = value.text.trim().isEmpty;
-                    return IconButton.filled(
+                    const SizedBox(width: 8),
+                    // Nothing written yet: the button records instead.
+                    IconButton.filled(
                       tooltip: empty ? s.recordVoice : s.send,
                       style: IconButton.styleFrom(
-                        minimumSize: const Size.square(48),
+                        fixedSize: const Size.square(52),
                       ),
                       icon: AnimatedSwitcher(
                         duration: const Duration(milliseconds: 180),
@@ -535,16 +616,37 @@ class _ChatScreenState extends State<ChatScreen> {
                       onPressed: () => empty
                           ? setState(() => _recording = true)
                           : _send(store, _text.text),
-                    );
-                  },
-                ),
-              ],
+                    ),
+                  ],
+                );
+              },
             ),
           ],
         ),
       ),
     );
   }
+
+  Widget _field(FamilyStore store, S s) => TextField(
+        controller: _text,
+        focusNode: _focus,
+        minLines: 1,
+        maxLines: 5,
+        textCapitalization: TextCapitalization.sentences,
+        inputFormatters: [LengthLimitingTextInputFormatter(_maxLength)],
+        decoration: InputDecoration(
+          hintText: switch (store.memberById(_with)) {
+            final other? => s.privateTo(other.name),
+            null => s.writeHere,
+          },
+          hintMaxLines: 1,
+          isDense: true,
+          filled: false,
+          border: InputBorder.none,
+          focusedBorder: InputBorder.none,
+          contentPadding: const EdgeInsetsDirectional.fromSTEB(18, 14, 4, 14),
+        ),
+      );
 }
 
 String _preview(S s, FamilyMessage m) {
@@ -704,11 +806,63 @@ class _Chip extends StatelessWidget {
   }
 }
 
+/// The direction of the first letter, whatever the app's language is.
+TextDirection? _directionOf(String words) {
+  final letter = RegExp(r'[A-Za-z\u00C0-\u024F\u0590-\u08FF\uFB1D-\uFEFC]')
+      .firstMatch(words)?[0];
+  if (letter == null) return null;
+  return letter.codeUnitAt(0) < 0x0590 ? TextDirection.ltr : TextDirection.rtl;
+}
+
+/// The corners of a bubble: the one it speaks from is sharper.
+BorderRadiusDirectional _corners({required bool mine, required bool isFirst}) =>
+    BorderRadiusDirectional.only(
+      topStart: Radius.circular(!mine && isFirst ? 5 : 18),
+      topEnd: Radius.circular(mine && isFirst ? 5 : 18),
+      bottomStart: const Radius.circular(18),
+      bottomEnd: const Radius.circular(18),
+    );
+
+/// Pulling a message to the side answers it.
+class _SwipeToAnswer extends StatelessWidget {
+  const _SwipeToAnswer({
+    required this.id,
+    required this.onAnswer,
+    required this.child,
+  });
+
+  final int id;
+  final VoidCallback? onAnswer;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => onAnswer == null
+      ? child
+      : Dismissible(
+          key: ValueKey('answer $id'),
+          direction: DismissDirection.startToEnd,
+          dismissThresholds: const {DismissDirection.startToEnd: 0.2},
+          confirmDismiss: (_) async {
+            unawaited(HapticFeedback.selectionClick());
+            onAnswer!();
+            return false;
+          },
+          background: Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 8),
+              child: Icon(Icons.reply_rounded, color: context.palette.accent),
+            ),
+          ),
+          child: child,
+        );
+}
+
 class _Bubble extends StatelessWidget {
   const _Bubble({
     required this.store,
     required this.message,
-    required this.showAuthor,
+    required this.isFirst,
     required this.isNewest,
     required this.onLongPress,
     required this.onShowOnMap,
@@ -716,21 +870,31 @@ class _Bubble extends StatelessWidget {
 
   final FamilyStore store;
   final FamilyMessage message;
-  final bool showAuthor;
+
+  /// The first of some lines by the same person.
+  final bool isFirst;
   final bool isNewest;
   final VoidCallback onLongPress;
   final VoidCallback onShowOnMap;
 
-  /// Who has read my newest message.
+  /// Who has read my newest message to everyone, while not all of them have.
+  /// The marks next to the time say the rest.
   String? _seen(S s) {
-    if (!message.isMine || !isNewest) return null;
-    if (message.withId != null) return message.isSeen ? s.seen : null;
+    if (!message.isMine || !isNewest || message.withId != null) return null;
     final seen = store.seenBy(message);
-    if (seen.isEmpty) return null;
-    if (seen.length == store.members.length - 1 && seen.length > 1) {
-      return s.seenByAll;
-    }
+    if (seen.isEmpty || seen.length == store.members.length - 1) return null;
     return s.seenBy(seen.map((m) => m.name).join(s.en ? ', ' : '، '));
+  }
+
+  /// 0: sent, 1: seen by some, 2: seen by all.
+  int get _marks {
+    if (message.withId != null) return message.isSeen ? 2 : 0;
+    final seen = store.seenBy(message).length;
+    return seen == 0
+        ? 0
+        : seen >= store.members.length - 1
+            ? 2
+            : 1;
   }
 
   @override
@@ -750,92 +914,128 @@ class _Bubble extends StatelessWidget {
     final index =
         author == null ? 0 : store.members.indexWhere((m) => m.id == author.id);
     final color = lookColor(author?.color, index);
+    // Between two people it is always clear who speaks.
+    final named = !mine && message.withId == null;
     final original = store.messageById(message.replyTo);
     final reactions = <String, int>{};
     for (final emoji in store.reactionsTo(message).values) {
       reactions[emoji] = (reactions[emoji] ?? 0) + 1;
     }
     final seen = _seen(s);
-    final bubble = GestureDetector(
-      onLongPress: onLongPress,
-      onDoubleTap: onLongPress,
-      onTap: message.position != null && !message.isDeleted
-          ? onShowOnMap
-          : null,
-      child: Container(
-        padding: const EdgeInsets.fromLTRB(14, 8, 14, 7),
-        decoration: BoxDecoration(
-          color: fill,
-          boxShadow: mine || sos ? null : palette.lift,
-          borderRadius: BorderRadiusDirectional.only(
-            topStart: Radius.circular(mine ? 20 : (showAuthor ? 6 : 20)),
-            topEnd: const Radius.circular(20),
-            bottomStart: const Radius.circular(20),
-            bottomEnd: Radius.circular(mine ? 6 : 20),
+    final timeStyle = text.bodySmall?.copyWith(
+      color: ink.withValues(alpha: 0.75),
+      fontSize: 11,
+      height: 1.3,
+    );
+    final time = Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(clock(message.at), style: timeStyle),
+        if (mine && !message.isDeleted) ...[
+          const SizedBox(width: 4),
+          Icon(
+            _marks == 0 ? Icons.done_rounded : Icons.done_all_rounded,
+            size: 15,
+            color: _marks == 2
+                ? const Color(0xFF8FF0E4)
+                : Colors.white.withValues(alpha: 0.7),
+            semanticLabel: _marks == 0 ? s.sentOnly : s.seen,
           ),
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            if (showAuthor)
-              Text(
-                author?.name ?? message.memberName,
-                style: text.bodySmall?.copyWith(
-                  color: sos ? Colors.white : palette.accent,
-                  fontWeight: FontWeight.w700,
-                ),
+        ],
+      ],
+    );
+    final isPhoto = message.media == MediaKind.photo && !message.isDeleted;
+    final side = isPhoto ? 6.0 : 12.0;
+    final bubble = LayoutBuilder(
+      builder: (context, box) => GestureDetector(
+        onLongPress: onLongPress,
+        onDoubleTap: onLongPress,
+        onTap: message.position != null && !message.isDeleted
+            ? onShowOnMap
+            : null,
+        child: Container(
+          padding: EdgeInsets.fromLTRB(side, 7, side, 6),
+          decoration: BoxDecoration(
+            color: fill,
+            boxShadow: mine || sos ? null : palette.lift,
+            borderRadius: _corners(mine: mine, isFirst: isFirst),
+          ),
+          child: Stack(
+            children: [
+              Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  if (named && isFirst)
+                    Padding(
+                      padding: EdgeInsets.symmetric(
+                        horizontal: isPhoto ? 6 : 0,
+                      ),
+                      child: Text(
+                        author?.name ?? message.memberName,
+                        style: text.bodySmall?.copyWith(
+                          color: sos ? Colors.white : palette.accent,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                  if (original != null)
+                    Container(
+                      margin: const EdgeInsets.symmetric(vertical: 4),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 6,
+                      ),
+                      decoration: BoxDecoration(
+                        color: ink.withValues(alpha: 0.1),
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: Text(
+                        '${original.isMine ? s.me : store.authorOf(original)}: '
+                        '${_preview(s, original)}',
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: text.bodySmall?.copyWith(color: ink),
+                      ),
+                    ),
+                  _room(
+                    context,
+                    _content(s, text, ink),
+                    timeStyle,
+                    box.maxWidth - side * 2,
+                  ),
+                ],
               ),
-            if (original != null)
-              Container(
-                margin: const EdgeInsets.only(bottom: 5),
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                decoration: BoxDecoration(
-                  color: ink.withValues(alpha: 0.12),
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                child: Text(
-                  '${original.isMine ? s.me : store.authorOf(original)}: '
-                  '${_preview(s, original)}',
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: text.bodySmall?.copyWith(color: ink),
-                ),
+              PositionedDirectional(
+                end: isPhoto ? 4 : 0,
+                bottom: 0,
+                child: time,
               ),
-            _content(s, text, ink),
-            Text(
-              clock(message.at),
-              style: text.bodySmall?.copyWith(
-                color: ink.withValues(alpha: 0.75),
-                fontSize: 11,
-              ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
+    final beside = SizedBox(
+      width: 40,
+      child: isFirst && author != null
+          ? Align(
+              alignment: AlignmentDirectional.topStart,
+              child: GestureDetector(
+                onTap: () => showMemberSheet(context, author.id),
+                child: MemberAvatar(member: author, color: color, radius: 16),
+              ),
+            )
+          : null,
+    );
     return Padding(
-      padding: EdgeInsets.only(top: showAuthor ? 8 : 2, bottom: 2),
+      padding: EdgeInsets.only(top: isFirst ? 8 : 2),
       child: Row(
         mainAxisAlignment:
             mine ? MainAxisAlignment.end : MainAxisAlignment.start,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          if (!mine)
-            SizedBox(
-              width: 38,
-              child: showAuthor && author != null
-                  ? GestureDetector(
-                      onTap: () => showMemberSheet(context, author.id),
-                      child: MemberAvatar(
-                        member: author,
-                        color: color,
-                        radius: 16,
-                      ),
-                    )
-                  : null,
-            ),
+          if (mine) const SizedBox(width: 56) else if (named) beside,
           Flexible(
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 460),
@@ -867,13 +1067,70 @@ class _Bubble extends StatelessWidget {
                       ),
                     ),
                   if (seen != null)
-                    Text(seen, style: text.bodySmall?.copyWith(fontSize: 11)),
+                    Padding(
+                      padding: const EdgeInsets.only(top: 2),
+                      child: Text(
+                        seen,
+                        style: text.bodySmall?.copyWith(fontSize: 11),
+                      ),
+                    ),
                 ],
               ),
             ),
           ),
-          if (mine) const SizedBox(width: 2) else const SizedBox(width: 38),
+          if (!mine) const SizedBox(width: 56),
         ],
+      ),
+    );
+  }
+
+  /// Leaves room for the time: after the last word when it fits there, else on
+  /// a line of its own.
+  Widget _room(
+    BuildContext context,
+    Widget content,
+    TextStyle? timeStyle,
+    double width,
+  ) {
+    final scaler = MediaQuery.textScalerOf(context);
+    final around = Directionality.of(context);
+    double wide(TextPainter painter) {
+      painter.layout(maxWidth: width);
+      return painter.width;
+    }
+
+    final time = TextPainter(
+      text: TextSpan(text: clock(message.at), style: timeStyle),
+      textDirection: TextDirection.ltr,
+      textScaler: scaler,
+    );
+    final needed = wide(time) + (message.isMine ? 19 : 0);
+    final below = time.height + 2;
+    time.dispose();
+    if (content is Text && !message.isDeleted) {
+      final direction = content.textDirection ?? around;
+      final words = TextPainter(
+        text: TextSpan(
+          text: content.data,
+          style: DefaultTextStyle.of(context).style.merge(content.style),
+        ),
+        textDirection: direction,
+        textScaler: scaler,
+      )..layout(maxWidth: width);
+      final last = words.computeLineMetrics().lastOrNull?.width ?? 0;
+      words.dispose();
+      if (direction == around && last + needed + 12 <= width) {
+        return ConstrainedBox(
+          constraints: BoxConstraints(minWidth: last + needed + 12),
+          child: content,
+        );
+      }
+    }
+    return Padding(
+      padding: EdgeInsets.only(bottom: below),
+      child: ConstrainedBox(
+        constraints: BoxConstraints(minWidth: needed),
+        child: content,
       ),
     );
   }
@@ -910,7 +1167,9 @@ class _Bubble extends StatelessWidget {
         ),
       _ => (null, s.quick(message.text ?? '')),
     };
-    if (icon == null) return Text(label, style: style);
+    if (icon == null) {
+      return Text(label, style: style, textDirection: _directionOf(label));
+    }
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -944,12 +1203,12 @@ class _Outgoing extends StatelessWidget {
         onTap: message.failed ? () => store.resend(message) : null,
         child: Container(
           constraints: const BoxConstraints(maxWidth: 320),
-          margin: const EdgeInsets.symmetric(vertical: 3),
-          padding: const EdgeInsets.fromLTRB(14, 8, 14, 7),
+          margin: const EdgeInsetsDirectional.only(top: 6, start: 56),
+          padding: const EdgeInsets.fromLTRB(12, 7, 12, 6),
           decoration: BoxDecoration(
             color: SirbnaColors.tealDark
                 .withValues(alpha: message.failed ? 1 : 0.7),
-            borderRadius: BorderRadius.circular(20),
+            borderRadius: _corners(mine: true, isFirst: true),
           ),
           child: Column(
             mainAxisSize: MainAxisSize.min,

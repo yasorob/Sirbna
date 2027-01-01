@@ -409,9 +409,36 @@ class S {
   String get dayRoute => _('طريق اليوم', 'Day route');
   String routeOf(String name) => _('طريق $name', "$name's route");
   String get routeOffer => _(
-        'شغّله عشان تشوف العائلة طريقك خلال اليوم: وين مريت، وكم جلست، وأعلى سرعة. أنت بس تقدر تشغّله أو توقّفه. ينحذف كل شي بعد 7 أيام، وإذا وقّفته ينحذف على طول.',
-        'Turn it on to let your family see your way through the day: where you went, how long you stayed, and your top speed. Only you can turn it on or off. Everything is erased after 7 days, and at once when you turn it off.',
+        'شغّله عشان تشوف العائلة طريقك خلال اليوم: وين مريت، ووين وقفت، وأعلى سرعة. أنت بس تقدر تشغّله أو توقّفه. ينحذف كل شي بعد 30 يوم، وإذا وقّفته ينحذف على طول.',
+        'Turn it on to let your family see your way through the day: where you went, where you stopped, and your top speed. Only you can turn it on or off. Everything is erased after 30 days, and at once when you turn it off.',
       );
+  String get routeIsOn => _('طريق اليوم شغّال', 'Your day route is on');
+  String get routeIsOnNote => _(
+        'من الحين تشوف عائلتك طريقك خلال اليوم: وين مريت، ووين وقفت، وأعلى سرعة. ينحذف بعد 30 يوم. تقدر توقّفه الحين، أو أي وقت من «حسابي» ثم «طريق اليوم».',
+        'From now on your family sees your way through the day: where you went, where you stopped, and your top speed. It is erased after 30 days. You can stop it now, or any time under “Me”, then “Day route”.',
+      );
+  String get stopForMe => _('وقّفه لي', 'Stop it for me');
+  String get pickDay => _('اختر يوم', 'Pick a day');
+  String get dayBefore => _('اليوم اللي قبله', 'The day before');
+  String get dayAfter => _('اليوم اللي بعده', 'The day after');
+  String get playDay => _('حرّك الشريط وشوف وين كان', 'Slide to see where they were');
+  String get byCar => _('بالسيارة', 'By car');
+  String get onFoot => _('مشي', 'On foot');
+  String stopsCount(int n) => _(
+        switch (n) {
+          1 => 'وقفة وحدة',
+          2 => 'وقفتين',
+          > 2 && < 11 => '$n وقفات',
+          _ => '$n وقفة',
+        },
+        n == 1 ? '1 stop' : '$n stops',
+      );
+  String get leaveLocked => _(
+        'الخروج من العائلة مقفول عليك. يفتحه لك المشرف.',
+        "You can't leave by yourself. An admin can change that.",
+      );
+  String get toNewest => _('لآخر رسالة', 'To the newest message');
+  String get sentOnly => _('انرسلت', 'Sent');
   String get shareRoute => _('شارك طريقي', 'Share my route');
   String get stopRouteQuestion =>
       _('توقّف طريق اليوم؟', 'Stop sharing your route?');
@@ -421,8 +448,8 @@ class S {
       );
   String get stopRoute => _('وقّفه', 'Stop it');
   String routeOffFor(String name) => _(
-        '$name ما شغّل طريق اليوم. كل واحد يشغّله لنفسه من صفحته.',
-        "$name hasn't turned on the day route. Each person turns it on for themselves, on their own page.",
+        'طريق اليوم موقّف عند $name. كل واحد يشغّله أو يوقّفه لنفسه من صفحته.',
+        "$name's day route is off. Each person turns it on or off for themselves, on their own page.",
       );
   String get routeEmpty => _(
         'ما فيه طريق محفوظ لهذا اليوم.',
@@ -442,8 +469,8 @@ class S {
   String get aStop => _('وقفة', 'A stop');
   String get speedAlerts => _('تنبيه السرعة', 'Speed alert');
   String get speedAlertsNote => _(
-        'إذا أحد شغّل «طريق اليوم» وتعدّى هذي السرعة، يوصلكم تنبيه. السرعة من الـGPS وتقريبية.',
-        'You all get an alert when someone who has turned on “Day route” goes faster than this. The speed comes from GPS, so it is approximate.',
+        'إذا أحد طريق اليوم شغّال عنده وتعدّى هذي السرعة، يوصلكم تنبيه. السرعة من الـGPS وتقريبية.',
+        'You all get an alert when someone whose “Day route” is on goes faster than this. The speed comes from GPS, so it is approximate.',
       );
   String get noSpeedAlert => _('بدون', 'Off');
 
@@ -1317,8 +1344,8 @@ class S {
           IconKey.way,
           _('بالطريق، ونتقابل، وطريق اليوم', 'On my way, meeting up, and the day route'),
           _(
-            'تلقاها ورا زر الزائد على الخريطة. «أنا بالطريق» توري العائلة وين رايح وكم باقي لك، ويوصلهم خبر إذا وصلت. و«نتقابل» تحدد مكان ووقت، وكل واحد يقول جاي أو ما يقدر. $etaNote\n\n«طريق اليوم» مقفول لين يشغّله كل واحد لنفسه من صفحته، وينحذف بعد 7 أيام. وتنبيه التأخير تلقاه في «الأماكن».',
-            'They are behind the plus on the map. “On my way” shows your family where you are going and about how long is left, and tells them when you arrive. “Meet up” sets a place and a time, and everyone says whether they are coming. $etaNote\n\n“Day route” is off until each person turns it on for themselves, on their own page, and is erased after 7 days. Late alerts are under “Places”.',
+            'تلقاها ورا زر الزائد على الخريطة. «أنا بالطريق» توري العائلة وين رايح وكم باقي لك، ويوصلهم خبر إذا وصلت. و«نتقابل» تحدد مكان ووقت، وكل واحد يقول جاي أو ما يقدر. $etaNote\n\n«طريق اليوم» شغّال من البداية، ويوري الطريق والوقفات بعناوينها. كل واحد يقدر يوقّفه لنفسه من صفحته، وينحذف بعد 30 يوم. العناوين من خدمة Photon: يوصلها مكان الوقفة بس، بدون اسم أحد. وتنبيه التأخير تلقاه في «الأماكن».',
+            'They are behind the plus on the map. “On my way” shows your family where you are going and about how long is left, and tells them when you arrive. “Meet up” sets a place and a time, and everyone says whether they are coming. $etaNote\n\n“Day route” is on from the start and shows the way and the stops with their addresses. Everyone can stop it for themselves, on their own page, and it is erased after 30 days. The addresses come from Photon, which gets only the spot, never a name. Late alerts are under “Places”.',
           ),
         ),
         (

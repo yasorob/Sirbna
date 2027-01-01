@@ -64,7 +64,8 @@ void main() {
     );
     settings = AppSettings()
       ..language = 'ar'
-      ..seenIntro = true;
+      ..seenIntro = true
+      ..routeTold = true;
     alerts = FakeAlerts();
     engine = FakeEngine();
     calls = CallController(repository: repository, newEngine: () => engine);
@@ -1100,6 +1101,20 @@ void main() {
     await tester.tap(find.text(s.shareRoute));
     await settle(tester);
     expect(repository.routeSharing, [true]);
+    await close(tester);
+  });
+
+  testWidgets('the day route starts by itself, and can be stopped at once', (
+    tester,
+  ) async {
+    settings.routeTold = false;
+    await openMap(tester);
+    expect(repository.routeSharing, [true]);
+    expect(find.text(s.routeIsOn), findsOneWidget);
+    await tester.tap(find.text(s.stopForMe));
+    await settle(tester);
+    expect(repository.routeSharing, [true, false]);
+    expect(settings.routeTold, isTrue);
     await close(tester);
   });
 

@@ -227,6 +227,12 @@ class AccountScreen extends StatelessWidget {
                     onPressed: () => _leave(context, store),
                     child: Text(s.leave),
                   ),
+                )
+              else
+                Text(
+                  s.leaveLocked,
+                  textAlign: TextAlign.center,
+                  style: Theme.of(context).textTheme.bodySmall,
                 ),
             ],
           )),

@@ -7,10 +7,10 @@ import '../l10n/strings.dart';
 import '../widgets/base_map.dart';
 import '../widgets/round_action.dart';
 import '../widgets/run_or_explain.dart';
-import 'checks_screen.dart';
 import 'invite_screen.dart';
 import 'place_editor.dart';
 import 'plan_sheets.dart';
+import 'route_screen.dart';
 import 'shell_screen.dart';
 
 Future<void> _push(BuildContext context, Widget page) =>
@@ -54,8 +54,12 @@ Future<void> showMoreSheet(BuildContext context) async {
               ),
             ),
       ),
-    if (store.places.isNotEmpty)
-      (Icons.alarm_rounded, s.checks, () => _push(context, const ChecksScreen())),
+    if (store.me case final me?)
+      (
+        Icons.route_rounded,
+        s.dayRoute,
+        () => _push(context, RouteScreen(memberId: me.id)),
+      ),
     if (shell != null) (Icons.history_rounded, s.history, shell.openHistory),
     if (store.can(Right.invite))
       (

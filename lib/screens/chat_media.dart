@@ -459,7 +459,7 @@ class _RecordBarState extends State<RecordBar> {
         ),
         IconButton.filled(
           tooltip: s.send,
-          style: IconButton.styleFrom(minimumSize: const Size.square(48)),
+          style: IconButton.styleFrom(fixedSize: const Size.square(52)),
           icon: const Icon(Icons.send_rounded),
           onPressed: _on ? _finish : null,
         ),

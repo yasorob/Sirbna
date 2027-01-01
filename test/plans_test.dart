@@ -86,6 +86,31 @@ void main() {
     expect(DayRoute(const []).stops, isEmpty);
   });
 
+  test('wandering around one building is one stop, in the middle of it', () {
+    RoutePoint at(int from, int until, double km) => RoutePoint(
+          from: nine.add(Duration(minutes: from)),
+          until: nine.add(Duration(minutes: until)),
+          position: north(km),
+        );
+    final day = DayRoute([
+      at(0, 20, 0),
+      at(21, 21, 0.2), // the GPS slipped
+      at(22, 50, 0.01),
+      at(60, 60, 3),
+      at(65, 90, 5),
+    ]);
+    expect(day.stops.map((s) => s.stay.inMinutes), [50, 25]);
+    expect(day.legs, hasLength(3));
+    expect(day.legs.first, isNull);
+    expect(day.legs[1]!.meters, closeTo(4990, 40));
+    expect(day.legs.last, isNull);
+    expect(
+      day.at(nine.add(const Duration(minutes: 55)))!.position.latitude,
+      closeTo((north(0.01).latitude + north(3).latitude) / 2, 0.0005),
+    );
+    expect(DayRoute(const []).at(nine), isNull);
+  });
+
   test('reads a route as the server sends it', () {
     final points = DayRoute.read([
       [1798786800, 1798787000, 24.7, 46, null],

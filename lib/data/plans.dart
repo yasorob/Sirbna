@@ -194,6 +194,18 @@ class RouteStop {
   Duration get stay => until.difference(from);
 }
 
+/// The way from one stop to the next, before the first, or after the last.
+class RouteLeg {
+  const RouteLeg(this.from, this.until, this.meters, {required this.byCar});
+
+  final DateTime from;
+  final DateTime until;
+  final double meters;
+  final bool byCar;
+
+  Duration get took => until.difference(from);
+}
+
 /// What one day looked like.
 class DayRoute {
   DayRoute(this.points) {
@@ -225,6 +237,10 @@ class DayRoute {
 
   final List<RoutePoint> points;
   final stops = <RouteStop>[];
+
+  /// One more than the stops: what came before the first, between them, and
+  /// after the last. Null where there was hardly any way.
+  final legs = <RouteLeg?>[];
   double meters = 0;
   Duration driving = Duration.zero;
   int? topSpeed;
@@ -251,6 +267,7 @@ class DayRoute {
       }
     }
     // Points close together, for long enough, are one stop.
+    final found = <({int first, int last})>[];
     var i = 0;
     while (i < points.length) {
       final start = points[i];
@@ -260,11 +277,114 @@ class DayRoute {
         end++;
       }
       if (points[end].until.difference(start.from) >= _stopFor) {
-        stops.add(RouteStop(start.position, start.from, points[end].until));
+        // GPS wanders off indoors and comes back. That is still one stop, not
+        // two at the same place.
+        final before = found.lastOrNull;
+        if (before != null && _isSame(before, i)) {
+          found.last = (first: before.first, last: end);
+        } else {
+          found.add((first: i, last: end));
+        }
         i = end + 1;
       } else {
         i++;
       }
     }
+    for (final (:first, :last) in found) {
+      stops.add(
+        RouteStop(
+          _middle(points.sublist(first, last + 1)),
+          points[first].from,
+          points[last].until,
+        ),
+      );
+    }
+    var from = 0;
+    for (final (:first, :last) in found) {
+      legs.add(_leg(from, first));
+      from = last;
+    }
+    legs.add(_leg(from, points.length - 1));
+  }
+
+  bool _isSame(({int first, int last}) before, int next) {
+    final was = points[before.last];
+    if (_meters(was.position, points[next].position) > _stopWithin * 1.5) {
+      return false;
+    }
+    final gap = points[next].from.difference(was.until);
+    if (gap > const Duration(minutes: 20)) return false;
+    for (var i = before.last + 1; i < next; i++) {
+      if (_meters(was.position, points[i].position) > _stopWithin * 3) {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  /// Where the person was for most of the time.
+  static LatLng _middle(List<RoutePoint> there) {
+    var lat = 0.0, lng = 0.0, sum = 0.0;
+    for (final p in there) {
+      final weight = p.until.difference(p.from).inSeconds + 20.0;
+      lat += p.position.latitude * weight;
+      lng += p.position.longitude * weight;
+      sum += weight;
+    }
+    return LatLng(lat / sum, lng / sum);
+  }
+
+  RouteLeg? _leg(int first, int last) {
+    if (last <= first) return null;
+    var meters = 0.0;
+    var byCar = false;
+    for (var i = first + 1; i <= last; i++) {
+      final step = _meters(points[i - 1].position, points[i].position);
+      final took = points[i].from.difference(points[i - 1].until).inSeconds;
+      meters += step;
+      byCar = byCar ||
+          (points[i].speed ?? 0) >= _driving ||
+          took > 0 && took < 900 && step / took * 3.6 >= _driving;
+    }
+    if (meters < _stopWithin) return null;
+    return RouteLeg(
+      points[first].until,
+      points[last].from,
+      meters,
+      byCar: byCar,
+    );
+  }
+
+  /// Where the person was at [time], between the points that are known.
+  ({LatLng position, int? speed})? at(DateTime time) {
+    if (points.isEmpty) return null;
+    if (!time.isAfter(points.first.from)) {
+      return (position: points.first.position, speed: null);
+    }
+    for (final (i, p) in points.indexed) {
+      if (!time.isAfter(p.until)) {
+        if (!time.isBefore(p.from)) return (position: p.position, speed: p.speed);
+        final before = points[i - 1];
+        final part = time.difference(before.until).inSeconds /
+            math.max(1, p.from.difference(before.until).inSeconds);
+        return (
+          position: LatLng(
+            before.position.latitude +
+                (p.position.latitude - before.position.latitude) * part,
+            before.position.longitude +
+                (p.position.longitude - before.position.longitude) * part,
+          ),
+          speed: p.speed,
+        );
+      }
+    }
+    return (position: points.last.position, speed: null);
+  }
+
+  LatLng? get fastestAt {
+    for (final p in points) {
+      if (p.from == topSpeedAt) return p.position;
+    }
+    return null;
   }
 }

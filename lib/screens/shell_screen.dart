@@ -107,6 +107,7 @@ class ShellScreenState extends State<ShellScreen>
       await _watch.start(_store.repository.registerDevice);
       await _store.shareMyLocation();
       await _alerts.start();
+      unawaited(_startRoute());
       await _watch.check();
       await _updates.check();
       await _findWidgets();
@@ -209,7 +210,78 @@ class ShellScreenState extends State<ShellScreen>
   /// stay on top of the welcome screen.
   void _leaveWhenOut() {
     if (mounted && _store.status == StoreStatus.noFamily) {
+      // Another family is another question.
+      AppScope.read(context).routeTold = false;
       Navigator.of(context).popUntil((route) => route.isFirst);
+    }
+  }
+
+  /// The day route is on from the start. Nobody is followed without knowing:
+  /// it begins with these words, and with a way to say no.
+  Future<void> _startRoute() async {
+    final settings = AppScope.read(context);
+    final me = _store.me;
+    if (settings.routeTold || me == null || _sosOpen) return;
+    if (!me.sharesRoute) {
+      try {
+        await _store.repository.setRouteSharing(true);
+      } on FamilyException {
+        return; // The next start tries again.
+      }
+      if (!mounted) return;
+    }
+    settings.routeTold = true;
+    if (me.sharesRoute) return;
+    final stop = await showModalBottomSheet<bool>(
+      context: context,
+      isScrollControlled: true,
+      builder: (context) {
+        final s = S.of(context);
+        final text = Theme.of(context).textTheme;
+        return SafeArea(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(24, 28, 24, 20),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Icon(
+                  Icons.route_rounded,
+                  size: 44,
+                  color: Theme.of(context).colorScheme.primary,
+                ),
+                const SizedBox(height: 12),
+                Text(
+                  s.routeIsOn,
+                  textAlign: TextAlign.center,
+                  style: text.titleLarge,
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  s.routeIsOnNote,
+                  textAlign: TextAlign.center,
+                  style: text.bodyLarge,
+                ),
+                const SizedBox(height: 24),
+                FilledButton(
+                  onPressed: () => Navigator.pop(context),
+                  child: Text(s.ok),
+                ),
+                const SizedBox(height: 10),
+                OutlinedButton(
+                  onPressed: () => Navigator.pop(context, true),
+                  child: Text(s.stopForMe),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+    if ((stop ?? false) && mounted) {
+      await runOrExplain(
+        context,
+        () => _store.repository.setRouteSharing(false),
+      );
     }
   }
 

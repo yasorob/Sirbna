@@ -100,7 +100,6 @@ class RightsScreen extends StatelessWidget {
                   const SizedBox(height: 8),
                   OptionGroup(inset: 18, children: [
                   for (final right in Right.values)
-                    if (right != Right.leave || member.role == Role.child)
                       SwitchListTile(
                         contentPadding:
                             const EdgeInsets.symmetric(horizontal: 18),

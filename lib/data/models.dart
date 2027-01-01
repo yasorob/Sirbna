@@ -81,11 +81,7 @@ class Member {
 
   Set<Right> get rights => isAdmin
       ? {...Right.values}
-      : {
-          ...ownRights ?? rightsOf(role),
-          // Only a child needs to be allowed to leave.
-          if (role != Role.child) Right.leave,
-        };
+      : ownRights ?? rightsOf(role);
 
   bool can(Right right) => rights.contains(right);
 
