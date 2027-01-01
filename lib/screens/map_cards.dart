@@ -17,9 +17,17 @@ import 'search_screen.dart';
 
 /// What lies at the bottom of the map, or next to it on a wide screen.
 class MapPanel extends StatelessWidget {
-  const MapPanel({super.key, required this.isSide, required this.child});
+  const MapPanel({
+    super.key,
+    required this.isSide,
+    this.hasHandle = false,
+    required this.child,
+  });
 
   final bool isSide;
+
+  /// Brings its own room at the top.
+  final bool hasHandle;
   final Widget child;
 
   @override
@@ -37,7 +45,12 @@ class MapPanel extends StatelessWidget {
       ),
       padding: isSide
           ? EdgeInsets.fromLTRB(16, padding.top + 10, 16, padding.bottom + 10)
-          : EdgeInsets.fromLTRB(20, 2, 20, padding.bottom + 16),
+          : EdgeInsets.fromLTRB(
+              20,
+              hasHandle ? 2 : 20,
+              20,
+              padding.bottom + 16,
+            ),
       // So that taps in here show.
       child: Material(type: MaterialType.transparency, child: child),
     );

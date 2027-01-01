@@ -11,7 +11,6 @@ import 'checks_screen.dart';
 import 'invite_screen.dart';
 import 'place_editor.dart';
 import 'plan_sheets.dart';
-import 'route_screen.dart';
 import 'shell_screen.dart';
 
 Future<void> _push(BuildContext context, Widget page) =>
@@ -29,7 +28,6 @@ Future<void> openInvite(BuildContext context) =>
 Future<void> showMoreSheet(BuildContext context) async {
   final s = S.of(context);
   final store = StoreScope.read(context);
-  final me = store.me;
   final shell = ShellScreen.around(context);
   final actions = <(IconData, String, VoidCallback)>[
     (Icons.navigation_rounded, s.onMyWay, () => goThere(context)),
@@ -51,19 +49,13 @@ Future<void> showMoreSheet(BuildContext context) async {
                 place: Place(
                   id: '',
                   name: '',
-                  center: store.myPosition ?? me?.position ?? defaultCenter,
+                  center: store.myPosition ?? store.me?.position ?? defaultCenter,
                 ),
               ),
             ),
       ),
     if (store.places.isNotEmpty)
       (Icons.alarm_rounded, s.checks, () => _push(context, const ChecksScreen())),
-    if (me != null)
-      (
-        Icons.route_rounded,
-        s.dayRoute,
-        () => _push(context, RouteScreen(memberId: me.id)),
-      ),
     if (shell != null) (Icons.history_rounded, s.history, shell.openHistory),
     if (store.can(Right.invite))
       (

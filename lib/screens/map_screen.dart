@@ -232,6 +232,17 @@ class MapScreenState extends State<MapScreen> {
     if (away != _movedOn) setState(() => _movedOn = away);
   }
 
+  /// Pulls the family's sheet up or down, and keeps everyone in view.
+  Future<void> _showDetails(FamilyStore store, bool on) async {
+    if (on == _detailed) return;
+    setState(() => _detailed = on);
+    // The sheet has to be there first, to know how much it covers.
+    await Future<void>.delayed(const Duration(milliseconds: 300));
+    if (mounted && _detailed == on && _sawAll && !_expanded) {
+      _showEveryone(store);
+    }
+  }
+
   void _showMe(FamilyStore store) {
     final position = store.myPosition ?? store.me?.position;
     if (position == null) {
@@ -353,7 +364,7 @@ class MapScreenState extends State<MapScreen> {
                     store: store,
                     asking: _asking,
                     detailed: _detailed,
-                    onDetailed: (on) => setState(() => _detailed = on),
+                    onDetailed: (on) => _showDetails(store, on),
                     onAsk: () => _ask(store),
                     onExpand: () => expand(true),
                     isSide: wide,
@@ -961,6 +972,7 @@ class _FamilySheet extends StatelessWidget {
           );
     final panel = MapPanel(
       isSide: isSide,
+      hasHandle: true,
       child: Column(
         mainAxisSize: isSide ? MainAxisSize.max : MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
