@@ -34,7 +34,7 @@ Sirbna answers before you ask. Our promise is three words: **care, not control.*
 | **On my way** | They see where you are going and about how long is left, and hear when you arrive |
 | **Meet up** | A place and a time, and everyone says whether they are coming |
 | **If someone doesn’t arrive** | “If Sara isn’t at school by 7:30, tell us” |
-| **Day route** | The way, the stops and the top speed, only for those who turn it on for themselves, erased after 7 days |
+| **Day route** | The way, the stops with their addresses, and the top speed. On from the start, anyone can stop it for themselves, and it is erased after 30 days |
 | **Chat** | Family only: photos, voice notes, replies, reactions, and who has seen it |
 | **Private chat** | Between two people in the family. In the app nobody else sees it, not even an admin. Not end-to-end encrypted |
 | **Calls** | Voice, phone to phone. They go on behind other apps, with a list of missed ones |
@@ -57,7 +57,7 @@ Sirbna answers before you ask. Our promise is three words: **care, not control.*
 - **By choice:** don’t want to share? Turn off location on your phone.
 - **Everyone knows their rights:** an admin sets them, and the family hears when they change.
 - **No ads, and your data is never sold.**
-- **We forget quickly:** day routes are erased after 7 days, places, photos and voice notes after 30, messages after 180.
+- **We forget quickly:** day routes, places, photos and voice notes are erased after 30 days, messages after 180.
 - **Family only:** nobody joins without an invite code from you.
 
 ## Try it
