@@ -9,7 +9,6 @@ import '../l10n/strings.dart';
 import '../theme.dart';
 import '../widgets/member_pin.dart';
 import '../widgets/motion.dart';
-import '../widgets/option_row.dart';
 
 class HistoryScreen extends StatefulWidget {
   const HistoryScreen({super.key});
@@ -45,7 +44,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
             height: 62,
             child: ListView(
               scrollDirection: Axis.horizontal,
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+              padding: const EdgeInsets.fromLTRB(20, 8, 20, 8),
               children: [
                 for (final (id, name) in [
                   (null, s.everyone),
@@ -67,7 +66,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
           SliverToBoxAdapter(child: EmptyFlight(text: s.historyEmpty))
         else
           SliverPadding(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+            padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
             sliver: SliverList.builder(
                   itemCount: days.length + 1,
                   itemBuilder: (context, i) {
@@ -88,20 +87,20 @@ class _HistoryScreenState extends State<HistoryScreen> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          GroupTitle(day),
-                          Raised(
-                            margin: const EdgeInsets.only(bottom: 16),
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 12,
-                              vertical: 4,
+                          Padding(
+                            padding: EdgeInsets.only(
+                              top: i == 0 ? 8 : 24,
+                              bottom: 8,
                             ),
-                            child: Column(
-                              children: [
-                                for (final event in those)
-                                  _EventRow(store: store, event: event),
-                              ],
+                            child: Text(
+                              day,
+                              style: text.titleSmall?.copyWith(
+                                color: context.palette.muted,
+                              ),
                             ),
                           ),
+                          for (final event in those)
+                            _EventRow(store: store, event: event),
                         ],
                       ),
                     );
@@ -128,7 +127,7 @@ class _EventRow extends StatelessWidget {
     final index = store.members.indexWhere((m) => m.id == event.memberId);
     final member = index < 0 ? null : store.members[index];
     final row = Padding(
-      padding: const EdgeInsets.symmetric(vertical: 7),
+      padding: const EdgeInsets.symmetric(vertical: 8),
       child: Row(
         children: [
           SizedBox(

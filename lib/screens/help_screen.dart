@@ -37,7 +37,7 @@ class HelpScreen extends StatelessWidget {
           BrandHeader(title: s.howItWorks, canGoBack: true),
           Expanded(
             child: Narrow(child: ListView(
-              padding: const EdgeInsets.fromLTRB(16, 20, 16, 28),
+              padding: Gaps.page,
               children: [
                 for (final (i, (icon, title, body)) in s.help.indexed)
                   Padding(

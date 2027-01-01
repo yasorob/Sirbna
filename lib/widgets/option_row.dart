@@ -85,7 +85,7 @@ class GroupTitle extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.fromLTRB(14, 6, 14, 8),
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
         child: Text(
           text,
           style: Theme.of(context).textTheme.titleMedium?.copyWith(
@@ -104,6 +104,7 @@ class OptionRow extends StatelessWidget {
     required this.title,
     required this.onTap,
     this.color,
+    this.isFlat = false,
   });
 
   final IconData icon;
@@ -111,19 +112,27 @@ class OptionRow extends StatelessWidget {
   final VoidCallback onTap;
   final Color? color;
 
+  /// On a sheet, without a card around it.
+  final bool isFlat;
+
   @override
   Widget build(BuildContext context) {
     final palette = context.palette;
     return ListTile(
       minTileHeight: 56,
-      contentPadding: const EdgeInsetsDirectional.fromSTEB(16, 0, 12, 0),
+      contentPadding: isFlat
+          ? EdgeInsets.zero
+          : const EdgeInsetsDirectional.fromSTEB(16, 0, 12, 0),
       leading: Icon(icon, size: 24, color: color ?? palette.muted),
       title: Text(
         title,
         style: Theme.of(context)
             .textTheme
             .titleMedium
-            ?.copyWith(fontSize: 16, color: color ?? palette.ink),
+            ?.copyWith(
+              fontWeight: FontWeight.w500,
+              color: color ?? palette.ink,
+            ),
       ),
       trailing: color != null
           ? null

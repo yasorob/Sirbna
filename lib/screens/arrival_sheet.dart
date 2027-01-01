@@ -6,6 +6,7 @@ import '../data/models.dart';
 import '../l10n/strings.dart';
 import '../theme.dart';
 import '../widgets/member_pin.dart';
+import '../widgets/layout.dart';
 
 /// The moment the brand is about: someone has arrived. Returns true when the
 /// person wants to send a greeting.
@@ -23,7 +24,7 @@ Future<bool?> showArrivalSheet(
         color: const Color(0xFF1F9C93),
         child: SafeArea(
           child: SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(24, 30, 24, 18),
+            padding: Gaps.sheet,
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,

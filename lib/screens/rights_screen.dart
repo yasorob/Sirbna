@@ -62,7 +62,7 @@ class RightsScreen extends StatelessWidget {
           Expanded(
             child: Narrow(
               child: ListView(
-                padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
+                padding: Gaps.page,
                 children: [
                   for (final role in Role.values)
                     if (mayChange || role == member.role)

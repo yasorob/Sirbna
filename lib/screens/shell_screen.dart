@@ -250,7 +250,7 @@ class ShellScreenState extends State<ShellScreen>
         final text = Theme.of(context).textTheme;
         return SafeArea(
           child: SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(24, 28, 24, 20),
+            padding: Gaps.sheet,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [

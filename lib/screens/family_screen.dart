@@ -63,7 +63,7 @@ class FamilyScreen extends StatelessWidget {
           Expanded(
             child: Narrow(
               child: ListView(
-                padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
+                padding: Gaps.page,
                 children: [
                   Appear(child: OptionGroup(inset: 80, children: [
                   for (final (i, m) in members.indexed)
@@ -113,7 +113,9 @@ class FamilyScreen extends StatelessWidget {
                       onTap: () => _stepDown(context, store),
                     ),
                   ])),
-                  Appear(order: 2, child: Fold(
+                  Appear(order: 2, child: Raised(child: Column(children: [
+                  Fold(
+                    isFlat: true,
                     icon: Icons.speed_rounded,
                     title: s.speedAlerts,
                     note: switch (store.family?.speedLimit) {
@@ -144,9 +146,10 @@ class FamilyScreen extends StatelessWidget {
                     ],
                   ),
                     ],
-                  )),
-                  const SizedBox(height: 16),
-                  Appear(order: 3, child: Fold(
+                  ),
+                  Divider(height: 1, indent: 56, color: context.palette.line),
+                  Fold(
+                    isFlat: true,
                     icon: Icons.help_outline_rounded,
                     title: s.adminCan,
                     children: [
@@ -156,7 +159,8 @@ class FamilyScreen extends StatelessWidget {
                         Text(s.onlyAdmin, style: text.bodyMedium),
                       ],
                     ],
-                  )),
+                  ),
+                  ]))),
                 ],
               ),
             ),

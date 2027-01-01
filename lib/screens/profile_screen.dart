@@ -137,7 +137,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
         Expanded(
           child: Narrow(
             child: ListView(
-              padding: const EdgeInsets.fromLTRB(18, 16, 18, 18),
+              padding: Gaps.page,
               children: [
                 Text(s.profileNote, style: text.bodySmall),
                 const SizedBox(height: 16),
@@ -201,7 +201,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
           top: false,
           child: Narrow(
             child: Padding(
-              padding: const EdgeInsets.fromLTRB(18, 8, 18, 14),
+              padding: Gaps.bar,
               child: FilledButton(
                 onPressed: _saving ? null : _save,
                 child: Text(s.save),

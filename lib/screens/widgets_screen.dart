@@ -34,7 +34,7 @@ class WidgetsScreen extends StatelessWidget {
           Expanded(
             child: Narrow(
               child: ListView(
-                padding: const EdgeInsets.fromLTRB(16, 18, 16, 28),
+                padding: Gaps.page,
                 children: [
                   for (final kind in HomeWidgetKind.values)
                     Container(

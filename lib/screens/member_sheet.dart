@@ -16,6 +16,7 @@ import '../widgets/member_pin.dart';
 import '../widgets/open_link.dart';
 import '../widgets/round_action.dart';
 import '../widgets/run_or_explain.dart';
+import '../widgets/layout.dart';
 import 'checks_screen.dart';
 import 'plan_sheets.dart';
 import 'profile_screen.dart';
@@ -80,13 +81,13 @@ Future<void> showPeopleSheet(BuildContext context, List<Member> people) async {
       final s = S.of(context);
       final text = Theme.of(context).textTheme;
       return SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(12, 22, 12, 12),
+        child: SheetLines(child: SingleChildScrollView(
+          padding: Gaps.sheet,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 10),
+                padding: const EdgeInsets.only(bottom: 8),
                 child: Text(s.sameSpot, style: text.titleLarge),
               ),
               for (final (i, member) in store.members.indexed)
@@ -108,7 +109,7 @@ Future<void> showPeopleSheet(BuildContext context, List<Member> people) async {
                   ),
             ],
           ),
-        ),
+        )),
       );
     },
   );
@@ -211,8 +212,8 @@ class _MemberSheet extends StatelessWidget {
           onTap: onTap,
         );
     return SafeArea(
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(20, 22, 20, 16),
+      child: SheetLines(child: SingleChildScrollView(
+        padding: Gaps.sheet,
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -299,7 +300,7 @@ class _MemberSheet extends StatelessWidget {
             const SizedBox(height: 12),
             if (position != null && shell != null)
               Padding(
-                padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
+                padding: const EdgeInsets.only(top: 4, bottom: 8),
                 child: NearbyRow(
                   title: alone ? s.nearMe : s.nearWhom(member.name),
                   onPick: (kind) {
@@ -384,7 +385,7 @@ class _MemberSheet extends StatelessWidget {
                     ),
                   if (phone == null)
                     Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+                      padding: const EdgeInsets.symmetric(vertical: 8),
                       child: Text(s.noNumber, style: text.bodySmall),
                     ),
                 ],
@@ -392,7 +393,7 @@ class _MemberSheet extends StatelessWidget {
             ],
           ],
         ),
-      ),
+      )),
     );
   }
 }

@@ -37,7 +37,7 @@ class _SoundsScreenState extends State<SoundsScreen> {
           Expanded(
             child: Narrow(
               child: ListView(
-                padding: const EdgeInsets.fromLTRB(16, 18, 16, 24),
+                padding: Gaps.page,
                 children: [
                   Segments<SoundKind>(
                     options: [

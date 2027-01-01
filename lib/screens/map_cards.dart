@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:latlong2/latlong.dart';
 
 import '../app.dart';
@@ -74,6 +75,21 @@ class SpotCard extends StatelessWidget {
 
   /// Looks for a kind of place around the spot.
   final ValueChanged<Nearby>? onNearby;
+
+  Future<void> _copy(BuildContext context) async {
+    final s = S.of(context);
+    final messenger = ScaffoldMessenger.of(context);
+    final at = spot.position;
+    await Clipboard.setData(
+      ClipboardData(
+        text: '${Uri.https('www.google.com', '/maps/search/', {
+              'api': '1',
+              'query': '${at.latitude},${at.longitude}',
+            })}',
+      ),
+    );
+    messenger.showSnackBar(SnackBar(content: Text(s.linkCopied)));
+  }
 
   Future<void> _send(BuildContext context, FamilyStore store) async {
     final s = S.of(context);
@@ -190,6 +206,11 @@ class SpotCard extends StatelessWidget {
                       ),
                     ),
                   ),
+                ),
+                RoundAction(
+                  icon: Icons.link_rounded,
+                  label: s.copyLink,
+                  onTap: () => _copy(context),
                 ),
               ],
             ),

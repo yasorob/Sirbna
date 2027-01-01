@@ -67,7 +67,7 @@ class _ReturnCodeScreenState extends State<ReturnCodeScreen> {
           BrandHeader(title: s.myReturnCode, canGoBack: true),
           Expanded(
             child: Narrow(child: ListView(
-              padding: const EdgeInsets.all(20),
+              padding: Gaps.page,
               children: [
                 Text(s.myReturnNote, style: text.bodyLarge),
                 const SizedBox(height: 16),

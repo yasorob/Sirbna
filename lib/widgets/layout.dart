@@ -10,6 +10,30 @@ bool isWide(BuildContext context) {
 /// A phone on its side has little height, so titles take less of it.
 bool isShort(BuildContext context) => MediaQuery.sizeOf(context).height < 480;
 
+/// The one set of margins. Everything on a page starts on the same line, and so
+/// does everything on a sheet.
+abstract final class Gaps {
+  static const page = EdgeInsets.fromLTRB(16, 16, 16, 32);
+  static const sheet = EdgeInsets.fromLTRB(20, 24, 20, 20);
+
+  /// Around a button that stays at the bottom.
+  static const bar = EdgeInsets.fromLTRB(16, 12, 16, 16);
+  static const sheetBar = EdgeInsets.fromLTRB(20, 12, 20, 16);
+}
+
+/// Lines on a sheet start where its title does, without a margin of their own.
+class SheetLines extends StatelessWidget {
+  const SheetLines({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => ListTileTheme.merge(
+        contentPadding: EdgeInsets.zero,
+        child: child,
+      );
+}
+
 /// Keeps lines and buttons from stretching across a wide screen.
 class Narrow extends StatelessWidget {
   const Narrow({super.key, this.width = 640, required this.child});

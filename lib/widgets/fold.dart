@@ -37,11 +37,14 @@ class Fold extends StatelessWidget {
       collapsedShape: const Border(),
       iconColor: palette.muted,
       collapsedIconColor: palette.muted,
-      tilePadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+      // On a sheet it starts where the other lines do.
+      tilePadding: isFlat
+          ? null
+          : const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
       childrenPadding: padding,
       expandedCrossAxisAlignment: CrossAxisAlignment.stretch,
       leading: icon == null ? null : Icon(icon, color: palette.muted),
-      title: Text(title, style: text.titleMedium?.copyWith(fontSize: 16)),
+      title: Text(title, style: text.titleMedium?.copyWith(fontWeight: FontWeight.w500)),
       subtitle: note == null ? null : Text(note!, style: text.bodySmall),
       trailing: trailing,
       children: children,

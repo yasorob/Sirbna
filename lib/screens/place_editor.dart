@@ -211,7 +211,7 @@ class _PlaceEditorState extends State<PlaceEditor> {
       children: [
           Expanded(
             child: ListView(
-              padding: const EdgeInsets.fromLTRB(18, 14, 18, 18),
+              padding: Gaps.page,
               children: [
                 if (widget.note case final note?)
                   Container(
@@ -344,7 +344,7 @@ class _PlaceEditorState extends State<PlaceEditor> {
           SafeArea(
             top: false,
             child: Padding(
-              padding: const EdgeInsets.fromLTRB(18, 8, 18, 14),
+              padding: Gaps.bar,
               child: FilledButton(
                 onPressed: _saving ? null : _save,
                 child: Text(s.savePlace),

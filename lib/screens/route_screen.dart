@@ -864,7 +864,7 @@ class _StopSheetState extends State<_StopSheet> {
     final address = _address ?? '';
     return SafeArea(
       child: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(24, 28, 24, 20),
+        padding: Gaps.sheet,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [

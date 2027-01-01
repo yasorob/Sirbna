@@ -50,7 +50,7 @@ class _InviteScreenState extends State<InviteScreen> {
           BrandHeader(title: s.invite, canGoBack: true),
           Expanded(
             child: Narrow(child: ListView(
-              padding: const EdgeInsets.all(20),
+              padding: Gaps.page,
               children: [
                 Text(s.inviteNote, style: text.bodyLarge),
                 const SizedBox(height: 16),

@@ -6,6 +6,7 @@ import '../data/models.dart';
 import '../l10n/strings.dart';
 import '../theme.dart';
 import '../widgets/member_pin.dart';
+import '../widgets/layout.dart';
 
 /// After "وينكم؟": shows who has answered so far, and what they said.
 Future<void> showAskSheet(BuildContext context) => showModalBottomSheet<void>(
@@ -23,8 +24,8 @@ class _AskSheet extends StatelessWidget {
     final s = S.of(context);
     final text = Theme.of(context).textTheme;
     return SafeArea(
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(20, 22, 20, 16),
+      child: SheetLines(child: SingleChildScrollView(
+        padding: Gaps.sheet,
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -49,7 +50,7 @@ class _AskSheet extends StatelessWidget {
             ),
           ],
         ),
-      ),
+      )),
     );
   }
 }

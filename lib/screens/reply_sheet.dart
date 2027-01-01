@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../l10n/strings.dart';
 import '../theme.dart';
+import '../widgets/layout.dart';
 
 /// Codes that S.quick puts into words.
 const _replies = [
@@ -21,7 +22,7 @@ Future<String?> showReplySheet(BuildContext context, String askedBy) =>
         final text = Theme.of(context).textTheme;
         return SafeArea(
           child: SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(20, 22, 20, 16),
+            padding: Gaps.sheet,
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,

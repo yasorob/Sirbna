@@ -81,6 +81,8 @@ void main() {
   for (final (look, english, theme, size, textScale) in [
     ('ar', false, ThemeMode.light, const Size(780, 1688), 1.0),
     ('en-night', true, ThemeMode.dark, const Size(780, 1688), 1.0),
+    // As many have it: a smaller phone, with letters a little larger.
+    ('ar-mid', false, ThemeMode.light, const Size(720, 1600), 1.2),
     ('ar-side', false, ThemeMode.light, const Size(1688, 740), 1.0),
     // An older phone with the text made large.
     ('ar-large', false, ThemeMode.light, const Size(720, 1280), 1.4),

@@ -30,7 +30,7 @@ class BrandHeader extends StatelessWidget {
       child: Padding(
         padding: canGoBack
             ? EdgeInsetsDirectional.fromSTEB(8, short ? 0 : 8, 16, 4)
-            : EdgeInsetsDirectional.fromSTEB(20, short ? 4 : 12, 16, 8),
+            : EdgeInsetsDirectional.fromSTEB(16, short ? 4 : 12, 16, 8),
         child: Row(
           crossAxisAlignment:
               canGoBack ? CrossAxisAlignment.start : CrossAxisAlignment.center,

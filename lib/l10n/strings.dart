@@ -121,7 +121,7 @@ class S {
   String ago(DateTime at, DateTime from) {
     final minutes = from.difference(at).inMinutes;
     if (minutes < 1) return now;
-    if (minutes < 60) return _('قبل $minutes د', '$minutes min ago');
+    if (minutes < 60) return _('قبل $minutes د', '$minutes min ago');
     if (minutes < 24 * 60) {
       return _('قبل ${minutes ~/ 60} س', '${minutes ~/ 60} h ago');
     }
@@ -213,6 +213,8 @@ class S {
   String get history => _('السجل', 'History');
   String get account => _('حسابي', 'Me');
 
+  String get copyLink => _('انسخ الرابط', 'Copy link');
+  String get linkCopied => _('انسخ الرابط. الصقه وين ما تبي.', 'Link copied. Paste it anywhere.');
   String get more => _('المزيد', 'More');
   String get message => _('رسالة', 'Message');
   String get callShort => _('مكالمة', 'Call');
@@ -320,11 +322,11 @@ class S {
   String get whereIAm => _('مكاني الحين', 'Where I am now');
   String duration(Duration d) {
     final minutes = (d.inSeconds / 60).ceil();
-    if (minutes < 60) return _('$minutes د', '$minutes min');
+    if (minutes < 60) return _('$minutes د', '$minutes min');
     final hours = minutes ~/ 60;
     final rest = minutes % 60;
     if (rest == 0) return _('$hours س', '$hours h');
-    return _('$hours س و$rest د', '$hours h $rest min');
+    return _('$hours س و$rest د', '$hours h $rest min');
   }
 
   String roughly(Duration d) => _('تقريباً ${duration(d)}', 'about ${duration(d)}');

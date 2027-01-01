@@ -133,7 +133,7 @@ class AccountScreen extends StatelessWidget {
         ),
         Expanded(
           child: Narrow(child: ListView(
-            padding: const EdgeInsets.fromLTRB(16, 18, 16, 24),
+            padding: Gaps.page,
             children: [
               Appear(child: _FirstSteps(store: store, open: (screen) => _open(context, screen))),
               // Only for who paused before this was taken out.
@@ -285,7 +285,7 @@ class _FirstSteps extends StatelessWidget {
     }
     return Container(
       margin: const EdgeInsets.only(bottom: 16),
-      padding: const EdgeInsetsDirectional.fromSTEB(16, 8, 8, 8),
+      padding: const EdgeInsetsDirectional.fromSTEB(16, 8, 12, 8),
       decoration: BoxDecoration(
         color: palette.raised,
         borderRadius: BorderRadius.circular(24),
@@ -308,6 +308,8 @@ class _FirstSteps extends StatelessWidget {
               IconButton(
                 tooltip: s.close,
                 icon: const Icon(Icons.close_rounded, size: 20),
+                alignment: AlignmentDirectional.centerEnd,
+                padding: EdgeInsets.zero,
                 color: palette.muted,
                 onPressed: () => settings.hideSteps = true,
               ),
@@ -329,7 +331,11 @@ class _FirstSteps extends StatelessWidget {
                       ),
                       const SizedBox(width: 12),
                       Expanded(child: Text(label, style: text.bodyLarge)),
-                      Icon(Icons.chevron_right_rounded, color: palette.muted),
+                      Icon(
+                        Icons.chevron_right_rounded,
+                        size: 22,
+                        color: palette.muted.withValues(alpha: 0.6),
+                      ),
                     ],
                   ),
                 ),

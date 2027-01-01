@@ -76,7 +76,7 @@ class ChecksScreen extends StatelessWidget {
           Expanded(
             child: Narrow(
               child: ListView(
-                padding: const EdgeInsets.fromLTRB(16, 18, 16, 8),
+                padding: Gaps.page,
                 children: [
                   if (checks.isEmpty) EmptyFlight(text: s.checksEmpty),
                   for (final check in checks)
@@ -145,7 +145,7 @@ class ChecksScreen extends StatelessWidget {
             top: false,
             child: Narrow(
               child: Padding(
-                padding: const EdgeInsets.fromLTRB(16, 8, 16, 14),
+                padding: Gaps.bar,
                 child: SizedBox(
                   width: double.infinity,
                   child: FilledButton.icon(
@@ -203,7 +203,7 @@ class _CheckEditorState extends State<_CheckEditor> {
         '${'${_time.minute}'.padLeft(2, '0')}';
     return SafeArea(
       child: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(20, 24, 20, 16),
+        padding: Gaps.sheet,
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,

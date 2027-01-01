@@ -31,7 +31,7 @@ class AlertsScreen extends StatelessWidget {
           Expanded(
             child: Narrow(
               child: ListView(
-                padding: const EdgeInsets.fromLTRB(16, 20, 16, 28),
+                padding: Gaps.page,
                 children: [
                   Appear(
                     child: OptionGroup(
@@ -68,7 +68,7 @@ class AlertsScreen extends StatelessWidget {
                     ),
                   ),
                   Padding(
-                    padding: const EdgeInsets.fromLTRB(14, 0, 14, 24),
+                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
                     child: Text(s.alertsAlways, style: text.bodySmall),
                   ),
                   Appear(
@@ -114,7 +114,7 @@ class LookScreen extends StatelessWidget {
           Expanded(
             child: Narrow(
               child: ListView(
-                padding: const EdgeInsets.fromLTRB(16, 20, 16, 28),
+                padding: Gaps.page,
                 children: [
                   GroupTitle(s.appearance),
                   Segments<ThemeMode>(

@@ -308,16 +308,30 @@ ThemeData buildTheme([Palette palette = Palette.day]) {
         ),
       ),
     ),
+    listTileTheme: ListTileThemeData(
+      iconColor: palette.muted,
+      titleTextStyle: buttonText.copyWith(
+        fontWeight: FontWeight.w500,
+        height: 1.5,
+        color: palette.ink,
+      ),
+      subtitleTextStyle: buttonText.copyWith(
+        fontSize: 14,
+        fontWeight: FontWeight.w400,
+        height: 1.5,
+        color: palette.muted,
+      ),
+    ),
     inputDecorationTheme: InputDecorationTheme(
       filled: true,
       fillColor: palette.card,
-      border: OutlineInputBorder(
-        borderRadius: BorderRadius.all(Radius.circular(24)),
+      contentPadding:
+          const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+      // The name of a field stays inside it. With an outline it would lie on
+      // the edge, over what comes before.
+      border: const UnderlineInputBorder(
+        borderRadius: BorderRadius.all(Radius.circular(16)),
         borderSide: BorderSide.none,
-      ),
-      focusedBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.all(Radius.circular(24)),
-        borderSide: BorderSide(color: palette.accent, width: 2),
       ),
     ),
   );

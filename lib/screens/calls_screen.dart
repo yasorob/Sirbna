@@ -69,7 +69,7 @@ class _CallsScreenState extends State<CallsScreen> {
                 ? EmptyFlight(text: s.callsEmpty)
                 : Narrow(
                     child: ListView(
-                      padding: const EdgeInsets.fromLTRB(16, 10, 16, 24),
+                      padding: Gaps.page,
                       children: [
                         Appear(
                           child: OptionGroup(inset: 76, children: [

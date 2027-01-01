@@ -7,6 +7,7 @@ import '../l10n/strings.dart';
 import '../widgets/base_map.dart';
 import '../widgets/round_action.dart';
 import '../widgets/run_or_explain.dart';
+import '../widgets/layout.dart';
 import 'invite_screen.dart';
 import 'place_editor.dart';
 import 'plan_sheets.dart';
@@ -72,13 +73,13 @@ Future<void> showMoreSheet(BuildContext context) async {
     context: context,
     isScrollControlled: true,
     builder: (context) => SafeArea(
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(16, 24, 16, 20),
+      child: SheetLines(child: SingleChildScrollView(
+        padding: Gaps.sheet,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 8),
+              padding: EdgeInsets.zero,
               child: Text(
                 s.moreTitle,
                 style: Theme.of(context).textTheme.titleLarge,
@@ -105,7 +106,7 @@ Future<void> showMoreSheet(BuildContext context) async {
               ),
           ],
         ),
-      ),
+      )),
     ),
   );
   if (picked != null && context.mounted) picked();

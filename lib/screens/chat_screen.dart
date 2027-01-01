@@ -18,6 +18,7 @@ import '../widgets/brand_header.dart';
 import '../widgets/member_pin.dart';
 import '../widgets/run_or_explain.dart';
 import '../widgets/motion.dart';
+import '../widgets/layout.dart';
 import 'calls_screen.dart';
 import 'chat_media.dart';
 import 'member_sheet.dart';
@@ -116,7 +117,7 @@ class _ChatScreenState extends State<ChatScreen> {
       isScrollControlled: true,
       builder: (context) => SafeArea(
         child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(12, 16, 12, 10),
+          padding: const EdgeInsets.fromLTRB(20, 24, 20, 12),
           child: Column(
             children: [
               SizedBox(
@@ -342,7 +343,7 @@ class _ChatScreenState extends State<ChatScreen> {
                     key: ValueKey(_with),
                     controller: _scroll,
                     reverse: true,
-                    padding: const EdgeInsets.fromLTRB(12, 12, 12, 8),
+                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
                     itemCount: count,
                     itemBuilder: (context, i) {
                       if (i < outgoing.length) {
@@ -500,7 +501,7 @@ class _ChatScreenState extends State<ChatScreen> {
     return Material(
       color: palette.surface,
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(12, 8, 12, 10),
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -693,7 +694,7 @@ class _Chats extends StatelessWidget {
     final s = S.of(context);
     return SingleChildScrollView(
       scrollDirection: Axis.horizontal,
-      padding: const EdgeInsets.fromLTRB(12, 10, 12, 6),
+      padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
       child: Row(
         children: [
           _Pick(

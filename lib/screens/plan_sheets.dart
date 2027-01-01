@@ -15,6 +15,7 @@ import '../widgets/member_pin.dart';
 import '../widgets/open_link.dart';
 import '../widgets/round_action.dart';
 import '../widgets/run_or_explain.dart';
+import '../widgets/layout.dart';
 import 'search_screen.dart';
 
 String _short(String name, int most) =>
@@ -92,13 +93,13 @@ Future<Goal?> _pickGoal(
             onTap: () => Navigator.pop(context, value),
           );
       return SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(12, 22, 12, 12),
+        child: SheetLines(child: SingleChildScrollView(
+          padding: Gaps.sheet,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Padding(
-                padding: const EdgeInsets.fromLTRB(10, 0, 10, 8),
+                padding: const EdgeInsets.only(bottom: 8),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -119,7 +120,7 @@ Future<Goal?> _pickGoal(
               ),
             ],
           ),
-        ),
+        )),
       );
     },
   );
@@ -182,8 +183,8 @@ class _WhenSheetState extends State<_WhenSheet> {
     final text = Theme.of(context).textTheme;
     final at = _at;
     return SafeArea(
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(22, 24, 22, 16),
+      child: SheetLines(child: SingleChildScrollView(
+        padding: Gaps.sheet,
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -221,7 +222,7 @@ class _WhenSheetState extends State<_WhenSheet> {
             ),
           ],
         ),
-      ),
+      )),
     );
   }
 }
@@ -288,8 +289,8 @@ class _MeetupSheet extends StatelessWidget {
         meetup.madeBy == null ||
         meetup.madeBy == me?.id;
     return SafeArea(
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(20, 24, 20, 14),
+      child: SheetLines(child: SingleChildScrollView(
+        padding: Gaps.sheet,
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -390,7 +391,7 @@ class _MeetupSheet extends StatelessWidget {
             ),
           ],
         ),
-      ),
+      )),
     );
   }
 }

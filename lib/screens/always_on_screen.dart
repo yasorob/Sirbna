@@ -47,7 +47,7 @@ class _AlwaysOnScreenState extends State<AlwaysOnScreen> {
               child: ListenableBuilder(
                 listenable: watch,
                 builder: (context, _) => ListView(
-                  padding: const EdgeInsets.fromLTRB(16, 18, 16, 28),
+                  padding: Gaps.page,
                   children: [
                     Text(
                       watch.missing.isEmpty
