@@ -191,7 +191,7 @@ class _WhenSheetState extends State<_WhenSheet> {
             Text(widget.place, style: text.titleLarge),
             const SizedBox(height: 4),
             Text(s.when, style: text.titleMedium),
-            const SizedBox(height: 10),
+            const SizedBox(height: 12),
             Wrap(
               spacing: 10,
               runSpacing: 10,
@@ -214,7 +214,7 @@ class _WhenSheetState extends State<_WhenSheet> {
                 ),
               ],
             ),
-            const SizedBox(height: 18),
+            const SizedBox(height: 16),
             FilledButton(
               onPressed: () => Navigator.pop(context, (at: at)),
               child: Text(s.tellFamily),
@@ -302,7 +302,7 @@ class _MeetupSheet extends StatelessWidget {
                   foregroundColor: SirbnaColors.navy,
                   child: Icon(Icons.flag_rounded),
                 ),
-                const SizedBox(width: 14),
+                const SizedBox(width: 16),
                 Expanded(
                   child: Text(
                     s.meetAt(meetup.name, meetup.at, store.now),
@@ -333,14 +333,14 @@ class _MeetupSheet extends StatelessWidget {
                   null => null,
                 },
               ),
-            const SizedBox(height: 10),
+            const SizedBox(height: 12),
             Row(
               children: [
                 for (final (coming, label) in [
                   (true, s.imComing),
                   (false, s.cantCome),
                 ]) ...[
-                  if (!coming) const SizedBox(width: 10),
+                  if (!coming) const SizedBox(width: 12),
                   Expanded(
                     child: mine == coming
                         ? FilledButton(onPressed: () {}, child: Text(label))
@@ -355,7 +355,7 @@ class _MeetupSheet extends StatelessWidget {
                 ],
               ],
             ),
-            const SizedBox(height: 6),
+            const SizedBox(height: 8),
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -415,9 +415,9 @@ class PlanChips extends StatelessWidget {
           color: gold ? SirbnaColors.gold : palette.surface,
           elevation: 2,
           shadowColor: const Color(0x6612304A),
-          borderRadius: BorderRadius.circular(22),
+          borderRadius: BorderRadius.circular(24),
           child: InkWell(
-            borderRadius: BorderRadius.circular(22),
+            borderRadius: BorderRadius.circular(24),
             onTap: onTap,
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
@@ -429,7 +429,7 @@ class PlanChips extends StatelessWidget {
                     size: 19,
                     color: gold ? SirbnaColors.navy : palette.accent,
                   ),
-                  const SizedBox(width: 7),
+                  const SizedBox(width: 8),
                   Text(
                     label,
                     style: TextStyle(

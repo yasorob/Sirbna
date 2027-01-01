@@ -12,6 +12,7 @@ import '../data/family_store.dart';
 import '../data/voice.dart';
 import '../l10n/strings.dart';
 import '../theme.dart';
+import '../widgets/layout.dart';
 
 /// What one photo may take. Smaller photos keep the free server free.
 const _maxPhotoBytes = 260000;
@@ -177,7 +178,7 @@ class PhotoThumb extends StatelessWidget {
   Widget build(BuildContext context) => Padding(
         padding: const EdgeInsets.symmetric(vertical: 3),
         child: ClipRRect(
-          borderRadius: BorderRadius.circular(14),
+          borderRadius: BorderRadius.circular(16),
           child: ConstrainedBox(
             constraints: const BoxConstraints(
               maxWidth: PhotoContent._width,
@@ -198,7 +199,7 @@ Future<void> showPhoto(BuildContext context, Uint8List bytes) {
   return Navigator.of(context, rootNavigator: true).push(
       MaterialPageRoute<void>(
         fullscreenDialog: true,
-        builder: (context) => Scaffold(
+        builder: (context) => TopBar(isDark: true, child: Scaffold(
           backgroundColor: Colors.black,
           body: Stack(
             // Else the page is only as large as the button.
@@ -227,7 +228,7 @@ Future<void> showPhoto(BuildContext context, Uint8List bytes) {
               ),
             ],
           ),
-        ),
+        )),
       ),
     );
 }
@@ -305,7 +306,7 @@ class VoiceContent extends StatelessWidget {
                 ),
               ),
             ),
-            const SizedBox(width: 10),
+            const SizedBox(width: 12),
             Text(
               _length(on ? player.position.inSeconds : seconds),
               style: TextStyle(color: ink, fontWeight: FontWeight.w600),
@@ -458,7 +459,7 @@ class _RecordBarState extends State<RecordBar> {
             style: Theme.of(context).textTheme.titleMedium,
           ),
         ),
-        const SizedBox(width: 14),
+        const SizedBox(width: 16),
         IconButton.filled(
           tooltip: s.send,
           style: IconButton.styleFrom(

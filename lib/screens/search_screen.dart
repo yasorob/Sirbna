@@ -368,18 +368,18 @@ class NearbyChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final palette = context.palette;
-    final ink = isOn ? palette.onAccent : palette.ink;
+    final ink = isOn ? palette.onPicked : palette.ink;
     return Material(
       color: isOn
-          ? palette.accent
+          ? palette.picked
           : isSoft
               ? palette.soft
               : palette.surface,
       elevation: isSoft ? 0 : 1.5,
       shadowColor: const Color(0x6612304A),
-      borderRadius: BorderRadius.circular(22),
+      borderRadius: BorderRadius.circular(24),
       child: InkWell(
-        borderRadius: BorderRadius.circular(22),
+        borderRadius: BorderRadius.circular(24),
         onTap: onTap,
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
@@ -389,9 +389,9 @@ class NearbyChip extends StatelessWidget {
               Icon(
                 foundIcon(kind.icon),
                 size: 19,
-                color: isOn ? palette.onAccent : palette.accent,
+                color: isOn ? palette.onPicked : palette.muted,
               ),
-              const SizedBox(width: 7),
+              const SizedBox(width: 8),
               Text(
                 S.of(context).nearby(kind),
                 style: Theme.of(context)

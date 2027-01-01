@@ -25,14 +25,11 @@ class Raised extends StatelessWidget {
     final corners = BorderRadius.circular(radius);
     return Padding(
       padding: margin,
-      child: DecoratedBox(
-        decoration: BoxDecoration(borderRadius: corners, boxShadow: palette.lift),
-        child: Material(
-          color: color ?? palette.raised,
-          borderRadius: corners,
-          clipBehavior: Clip.antiAlias,
-          child: Padding(padding: padding, child: child),
-        ),
+      child: Material(
+        color: color ?? palette.raised,
+        borderRadius: corners,
+        clipBehavior: Clip.antiAlias,
+        child: Padding(padding: padding, child: child),
       ),
     );
   }
@@ -40,7 +37,7 @@ class Raised extends StatelessWidget {
 
 /// Lines that belong together, on one card, with a thin line between them.
 class OptionGroup extends StatelessWidget {
-  const OptionGroup({super.key, this.title, this.inset = 66, required this.children});
+  const OptionGroup({super.key, this.title, this.inset = 56, required this.children});
 
   final String? title;
 
@@ -92,7 +89,7 @@ class GroupTitle extends StatelessWidget {
         child: Text(
           text,
           style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                fontSize: 15,
+                fontSize: 14,
                 color: context.palette.muted,
               ),
         ),
@@ -118,17 +115,9 @@ class OptionRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final palette = context.palette;
     return ListTile(
-      minTileHeight: 60,
-      contentPadding: const EdgeInsetsDirectional.fromSTEB(14, 0, 12, 0),
-      leading: Container(
-        width: 38,
-        height: 38,
-        decoration: BoxDecoration(
-          color: color?.withValues(alpha: 0.1) ?? palette.soft,
-          borderRadius: BorderRadius.circular(13),
-        ),
-        child: Icon(icon, size: 21, color: color ?? palette.accent),
-      ),
+      minTileHeight: 56,
+      contentPadding: const EdgeInsetsDirectional.fromSTEB(16, 0, 12, 0),
+      leading: Icon(icon, size: 24, color: color ?? palette.muted),
       title: Text(
         title,
         style: Theme.of(context)

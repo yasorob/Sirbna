@@ -109,7 +109,7 @@ class SpotCard extends StatelessWidget {
                   foregroundColor: palette.accent,
                   child: Icon(foundIcon(spot.icon)),
                 ),
-                const SizedBox(width: 14),
+                const SizedBox(width: 16),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -137,7 +137,7 @@ class SpotCard extends StatelessWidget {
                 ),
               ],
             ),
-            const SizedBox(height: 10),
+            const SizedBox(height: 12),
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -194,7 +194,7 @@ class SpotCard extends StatelessWidget {
               ],
             ),
             if (onNearby case final onNearby?) ...[
-              const SizedBox(height: 10),
+              const SizedBox(height: 12),
               NearbyRow(title: s.aroundHere, onPick: onNearby),
             ],
           ],
@@ -363,9 +363,9 @@ class FamilyStrip extends StatelessWidget {
                     color: palette.surface,
                     elevation: 2,
                     shadowColor: const Color(0x6612304A),
-                    borderRadius: BorderRadius.circular(26),
+                    borderRadius: BorderRadius.circular(28),
                     child: InkWell(
-                      borderRadius: BorderRadius.circular(26),
+                      borderRadius: BorderRadius.circular(28),
                       onTap: () => onPick(member.id),
                       child: Padding(
                         padding: const EdgeInsetsDirectional.fromSTEB(
@@ -381,7 +381,7 @@ class FamilyStrip extends StatelessWidget {
                               color: lookColor(member.color, i),
                               radius: 19,
                             ),
-                            const SizedBox(width: 9),
+                            const SizedBox(width: 8),
                             Text(
                               member.isMe ? S.of(context).me : member.name,
                               style: Theme.of(context).textTheme.titleSmall,

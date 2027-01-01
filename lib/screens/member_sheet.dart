@@ -55,9 +55,15 @@ String whereShort(S s, FamilyStore store, Member member) {
 }
 
 /// Everything about one person, and everything to do with them.
-Future<void> showMemberSheet(BuildContext context, String memberId) {
+Future<void> showMemberSheet(
+  BuildContext context,
+  String memberId, {
+  /// The map behind it shows where they are, and stays clear.
+  bool overMap = false,
+}) {
   final shell = ShellScreen.around(context);
   return showModalBottomSheet<void>(
+    barrierColor: overMap ? const Color(0x1412304A) : null,
     context: context,
     isScrollControlled: true,
     builder: (_) => _MemberSheet(memberId: memberId, shell: shell),
@@ -161,7 +167,7 @@ class _MemberSheet extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             children: [
               CodeCard(code: made),
-              const SizedBox(height: 14),
+              const SizedBox(height: 16),
               Text(s.returnForNote),
             ],
           ),
@@ -252,24 +258,23 @@ class _MemberSheet extends StatelessWidget {
               ],
             ),
             const SizedBox(height: 24),
-            if (!alone && shell != null) ...[
-              FilledButton.icon(
-                icon: const Icon(Icons.lock_person_rounded),
-                label: Text(s.privateMessage),
-                onPressed: () {
-                  Navigator.pop(context);
-                  shell?.openChat(member.id);
-                },
-              ),
-              const SizedBox(height: 16),
-            ],
             if (!alone)
               Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
+                  if (shell != null)
+                    RoundAction(
+                      icon: Icons.chat_bubble_rounded,
+                      label: s.message,
+                      isMain: true,
+                      onTap: () {
+                        Navigator.pop(context);
+                        shell?.openChat(member.id);
+                      },
+                    ),
                   RoundAction(
                     icon: Icons.headset_mic_rounded,
-                    label: s.callHere,
+                    label: s.callShort,
                     onTap: () {
                       final calls = CallScope.read(context);
                       Navigator.pop(context);
@@ -286,7 +291,7 @@ class _MemberSheet extends StatelessWidget {
                   if (shell != null)
                     RoundAction(
                       icon: Icons.map_rounded,
-                      label: s.showOnMap,
+                      label: s.map,
                       onTap: position == null ? null : showOnMap,
                     ),
                 ],
@@ -331,23 +336,6 @@ class _MemberSheet extends StatelessWidget {
                 () => instead(const ProfileScreen()),
               )
             else ...[
-              line(
-                Icons.alarm_rounded,
-                s.checks,
-                () => instead(ChecksScreen(memberId: member.id)),
-              ),
-              if (phone != null) ...[
-                line(
-                  Icons.call_rounded,
-                  s.phoneCall,
-                  () => openLink(context, phoneLink(phone)),
-                ),
-                line(
-                  Icons.chat_rounded,
-                  s.whatsApp,
-                  () => openLink(context, whatsAppLink(phone)),
-                ),
-              ],
               // Rarely needed, and nothing to tap by mistake.
               Fold(
                 isFlat: true,
@@ -355,6 +343,23 @@ class _MemberSheet extends StatelessWidget {
                 icon: Icons.tune_rounded,
                 padding: EdgeInsets.zero,
                 children: [
+                  line(
+                    Icons.alarm_rounded,
+                    s.checks,
+                    () => instead(ChecksScreen(memberId: member.id)),
+                  ),
+                  if (phone != null) ...[
+                    line(
+                      Icons.call_rounded,
+                      s.phoneCall,
+                      () => openLink(context, phoneLink(phone)),
+                    ),
+                    line(
+                      Icons.chat_rounded,
+                      s.whatsApp,
+                      () => openLink(context, whatsAppLink(phone)),
+                    ),
+                  ],
                   if (store.me?.role != Role.child || store.can(Right.people))
                     ListTile(
                       leading: const Icon(Icons.replay_rounded),
@@ -402,7 +407,7 @@ class Tag extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
         decoration: BoxDecoration(
           color: context.palette.soft,
-          borderRadius: BorderRadius.circular(10),
+          borderRadius: BorderRadius.circular(12),
         ),
         child: Text(
           text,

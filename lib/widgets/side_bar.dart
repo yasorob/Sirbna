@@ -61,7 +61,7 @@ class SideBar extends StatelessWidget {
       button: true,
       selected: on,
       child: InkWell(
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(24),
         onTap: () => onPick(i),
         child: Center(
           child: FittedBox(
@@ -75,8 +75,8 @@ class SideBar extends StatelessWidget {
                   height: 32,
                   decoration: BoxDecoration(
                     color: on
-                        ? palette.soft
-                        : palette.soft.withValues(alpha: 0),
+                        ? palette.picked
+                        : palette.picked.withValues(alpha: 0),
                     borderRadius: BorderRadius.circular(16),
                   ),
                   child: Center(
@@ -91,11 +91,11 @@ class SideBar extends StatelessWidget {
                     ),
                   ),
                 ),
-                const SizedBox(height: 2),
+                const SizedBox(height: 4),
                 Text(
                   tab.label,
                   style: TextStyle(
-                    fontSize: 12.5,
+                    fontSize: 12,
                     height: 1.4,
                     color: color,
                     fontWeight: on ? FontWeight.w700 : FontWeight.w400,

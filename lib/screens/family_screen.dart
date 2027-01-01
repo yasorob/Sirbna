@@ -122,7 +122,7 @@ class FamilyScreen extends StatelessWidget {
                     },
                     children: [
                       Text(s.speedAlertsNote, style: text.bodySmall),
-                      const SizedBox(height: 14),
+                      const SizedBox(height: 16),
                   Wrap(
                     spacing: 8,
                     runSpacing: 8,
@@ -152,7 +152,7 @@ class FamilyScreen extends StatelessWidget {
                     children: [
                       Text(s.adminCanNote, style: text.bodyMedium),
                       if (iAmAdmin && onlyAdmin && members.length > 1) ...[
-                        const SizedBox(height: 10),
+                        const SizedBox(height: 12),
                         Text(s.onlyAdmin, style: text.bodyMedium),
                       ],
                     ],

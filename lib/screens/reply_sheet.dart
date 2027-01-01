@@ -31,7 +31,7 @@ Future<String?> showReplySheet(BuildContext context, String askedBy) =>
                   s.pickAnswer,
                   style: text.bodyMedium?.copyWith(color: context.palette.muted),
                 ),
-                const SizedBox(height: 14),
+                const SizedBox(height: 16),
                 for (final (icon, reply) in _replies)
                   Padding(
                     padding: const EdgeInsets.only(bottom: 8),

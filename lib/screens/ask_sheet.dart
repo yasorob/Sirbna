@@ -42,7 +42,7 @@ class _AskSheet extends StatelessWidget {
                   color: lookColor(member.color, i),
                   reply: store.replies[member.id]?.text,
                 ),
-            const SizedBox(height: 14),
+            const SizedBox(height: 16),
             FilledButton(
               onPressed: () => Navigator.pop(context),
               child: Text(s.ok),
@@ -85,7 +85,7 @@ class _Answer extends StatelessWidget {
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
               decoration: BoxDecoration(
                 color: answered ? palette.accent : palette.card,
-                borderRadius: BorderRadius.circular(14),
+                borderRadius: BorderRadius.circular(16),
               ),
               child: Text(
                 answered ? s.quick(reply!) : s.waiting,

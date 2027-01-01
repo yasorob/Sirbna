@@ -257,7 +257,7 @@ class _PlaceEditorState extends State<PlaceEditor> {
                     errorText: _error,
                   ),
                 ),
-                const SizedBox(height: 20),
+                const SizedBox(height: 24),
                 Raised(
                   child: Column(
                     children: [

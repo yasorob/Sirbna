@@ -54,7 +54,7 @@ Future<bool?> showArrivalSheet(
                       .headlineSmall
                       ?.copyWith(color: Colors.white),
                 ),
-                const SizedBox(height: 20),
+                const SizedBox(height: 24),
                 FilledButton(
                   style: FilledButton.styleFrom(
                     backgroundColor: Colors.white,
@@ -63,7 +63,7 @@ Future<bool?> showArrivalSheet(
                   onPressed: () => Navigator.pop(context, true),
                   child: Text(S.of(context).quick('#safe')),
                 ),
-                const SizedBox(height: 10),
+                const SizedBox(height: 12),
                 FilledButton(
                   style: FilledButton.styleFrom(
                     backgroundColor: SirbnaColors.navy,

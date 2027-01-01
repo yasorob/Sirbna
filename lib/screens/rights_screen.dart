@@ -72,10 +72,10 @@ class RightsScreen extends StatelessWidget {
                           color: role == member.role
                               ? palette.soft
                               : palette.raised,
-                          borderRadius: BorderRadius.circular(22),
+                          borderRadius: BorderRadius.circular(24),
                           child: ListTile(
                             shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(22),
+                              borderRadius: BorderRadius.circular(24),
                             ),
                             leading:
                                 Icon(roleIcons[role], color: palette.accent),

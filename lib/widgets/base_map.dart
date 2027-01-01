@@ -93,7 +93,7 @@ class MapCredit extends StatelessWidget {
       child: DecoratedBox(
         decoration: BoxDecoration(
           color: context.palette.surface.withValues(alpha: 0.8),
-          borderRadius: BorderRadius.circular(8),
+          borderRadius: BorderRadius.circular(12),
         ),
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),

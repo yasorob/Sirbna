@@ -222,7 +222,7 @@ class _PhotoFrameScreenState extends State<PhotoFrameScreen> {
         child: Text(s.cancel),
       ),
     ];
-    return Scaffold(
+    return TopBar(isDark: true, child: Scaffold(
       backgroundColor: SirbnaColors.navy,
       body: FlockPattern(
         color: const Color(0xFF1B4360),
@@ -234,14 +234,14 @@ class _PhotoFrameScreenState extends State<PhotoFrameScreen> {
                 ? Row(
                     children: [
                       Expanded(child: frame),
-                      const SizedBox(width: 20),
+                      const SizedBox(width: 24),
                       Expanded(
                         child: Center(
                           child: SingleChildScrollView(
                             child: Column(
                               children: [
                                 ...words,
-                                const SizedBox(height: 22),
+                                const SizedBox(height: 24),
                                 ...buttons,
                               ],
                             ),
@@ -261,7 +261,7 @@ class _PhotoFrameScreenState extends State<PhotoFrameScreen> {
           ),
         ),
       ),
-    );
+    ));
   }
 }
 

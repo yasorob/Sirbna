@@ -42,7 +42,6 @@ class WidgetsScreen extends StatelessWidget {
                       padding: const EdgeInsets.all(16),
                       decoration: BoxDecoration(
                         color: palette.raised,
-                        boxShadow: palette.lift,
                         borderRadius: BorderRadius.circular(24),
                       ),
                       child: Row(
@@ -69,7 +68,7 @@ class WidgetsScreen extends StatelessWidget {
                               },
                             ),
                           ),
-                          const SizedBox(width: 14),
+                          const SizedBox(width: 16),
                           Expanded(
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,

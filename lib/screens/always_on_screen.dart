@@ -134,7 +134,6 @@ class _Need extends StatelessWidget {
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: palette.raised,
-        boxShadow: palette.lift,
         borderRadius: BorderRadius.circular(24),
       ),
       child: Column(

@@ -130,7 +130,7 @@ class ChecksScreen extends StatelessWidget {
                           ),
                         ),
                       ),
-                  const SizedBox(height: 6),
+                  const SizedBox(height: 8),
                   Text(
                     s.checksSeen,
                     textAlign: TextAlign.center,
@@ -188,9 +188,9 @@ class _CheckEditorState extends State<_CheckEditor> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(title, style: text.titleMedium),
-            const SizedBox(height: 6),
+            const SizedBox(height: 8),
             Wrap(spacing: 8, runSpacing: 4, children: chips),
-            const SizedBox(height: 14),
+            const SizedBox(height: 16),
           ],
         );
     ChoiceChip chip(String label, bool on, VoidCallback onTap) => ChoiceChip(

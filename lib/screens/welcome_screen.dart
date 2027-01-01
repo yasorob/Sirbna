@@ -100,7 +100,7 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
     final s = S.of(context);
     final wide = isWide(context);
     final logoAtRight = Directionality.of(context) == TextDirection.rtl;
-    return Scaffold(
+    return TopBar(isDark: true, child: Scaffold(
       backgroundColor: context.palette.header,
       body: FlockPattern(
         gold: true,
@@ -125,7 +125,7 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                         children: [
                           const LanguageButton(color: Colors.white),
                           _logo(s, 200),
-                          const SizedBox(height: 30),
+                          const SizedBox(height: 32),
                         ],
                       ),
                     ),
@@ -153,7 +153,7 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                           alignment: AlignmentDirectional.centerEnd,
                           child: LanguageButton(color: Colors.white),
                         ),
-                        const SizedBox(height: 22),
+                        const SizedBox(height: 24),
                         _logo(s, 240),
                         const SizedBox(height: 40),
                       ],
@@ -166,7 +166,7 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
           ),
         ),
       ),
-    );
+    ));
   }
 
   /// One tap back into the family this phone was the last to leave.
@@ -178,14 +178,14 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: context.palette.soft,
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(24),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Text(s.keptFamily(kept.name), style: text.titleMedium),
           Text(s.keptDays(days), style: text.bodyMedium),
-          const SizedBox(height: 10),
+          const SizedBox(height: 12),
           FilledButton.icon(
             onPressed: _busy
                 ? null
@@ -209,7 +209,7 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
             pinColor: Colors.white,
             wordColor: Colors.white,
           ),
-          const SizedBox(height: 22),
+          const SizedBox(height: 24),
           Text(
             s.tagline,
             textAlign: TextAlign.center,
@@ -301,7 +301,7 @@ class _WelcomeScreenState extends State<WelcomeScreen> {
                 style: text.bodyMedium?.copyWith(color: context.palette.danger),
               ),
             ),
-          const SizedBox(height: 14),
+          const SizedBox(height: 16),
           FilledButton(
             onPressed: _busy ? null : _go,
             child: Text(

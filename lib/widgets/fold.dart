@@ -12,7 +12,7 @@ class Fold extends StatelessWidget {
     this.note,
     this.trailing,
     this.isFlat = false,
-    this.padding = const EdgeInsets.fromLTRB(18, 0, 18, 18),
+    this.padding = const EdgeInsets.fromLTRB(16, 0, 16, 16),
     required this.children,
   });
 
@@ -37,10 +37,10 @@ class Fold extends StatelessWidget {
       collapsedShape: const Border(),
       iconColor: palette.muted,
       collapsedIconColor: palette.muted,
-      tilePadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 4),
+      tilePadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
       childrenPadding: padding,
       expandedCrossAxisAlignment: CrossAxisAlignment.stretch,
-      leading: icon == null ? null : Icon(icon, color: palette.accent),
+      leading: icon == null ? null : Icon(icon, color: palette.muted),
       title: Text(title, style: text.titleMedium?.copyWith(fontSize: 16)),
       subtitle: note == null ? null : Text(note!, style: text.bodySmall),
       trailing: trailing,

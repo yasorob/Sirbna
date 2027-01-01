@@ -214,6 +214,8 @@ class S {
   String get account => _('حسابي', 'Me');
 
   String get more => _('المزيد', 'More');
+  String get message => _('رسالة', 'Message');
+  String get callShort => _('مكالمة', 'Call');
   String get moreTitle => _('وش تبي تسوي؟', 'What would you like to do?');
   String get moreOptions => _('خيارات أكثر', 'More options');
   String get showDetails => _('اعرض التفاصيل', 'Show details');

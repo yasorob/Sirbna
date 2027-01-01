@@ -271,8 +271,10 @@ class Segments<T extends Object> extends StatelessWidget {
                 heightFactor: 1,
                 child: DecoratedBox(
                   decoration: BoxDecoration(
-                    color: palette.accent,
-                    borderRadius: BorderRadius.circular(20),
+                    color: Theme.of(context).brightness == Brightness.dark
+                        ? palette.soft
+                        : palette.surface,
+                    borderRadius: BorderRadius.circular(24),
                   ),
                 ),
               ),
@@ -285,7 +287,7 @@ class Segments<T extends Object> extends StatelessWidget {
                     button: true,
                     selected: value == picked,
                     child: InkWell(
-                      borderRadius: BorderRadius.circular(20),
+                      borderRadius: BorderRadius.circular(24),
                       onTap: () => onPick(value),
                       child: Center(
                         child: Padding(
@@ -298,10 +300,10 @@ class Segments<T extends Object> extends StatelessWidget {
                                   .textTheme
                                   .titleMedium!
                                   .copyWith(
-                                    fontSize: 15,
+                                    fontSize: 14,
                                     color: value == picked
-                                        ? palette.onAccent
-                                        : palette.ink,
+                                        ? palette.ink
+                                        : palette.muted,
                                   ),
                               child: Text(label, maxLines: 1),
                             ),

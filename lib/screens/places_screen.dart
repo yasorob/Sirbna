@@ -20,57 +20,142 @@ import 'checks_screen.dart';
 import 'history_screen.dart';
 import 'place_editor.dart';
 
-/// The family's places, and who came to them and left.
-class PlacesScreen extends StatelessWidget {
-  const PlacesScreen({super.key, required this.showsHistory});
+/// The family's places over the map, which shows where they are. It follows the
+/// finger, and a little of the map is always left.
+class PlacesSheet extends StatelessWidget {
+  const PlacesSheet({super.key, required this.showsHistory});
+
+  /// How much of the map it covers when it opens.
+  static const start = 0.58;
 
   final ValueNotifier<bool> showsHistory;
 
   @override
+  Widget build(BuildContext context) => DraggableScrollableSheet(
+        initialChildSize: start,
+        minChildSize: 0.34,
+        maxChildSize: 0.92,
+        snap: true,
+        snapSizes: const [start],
+        builder: (context, scroll) => DecoratedBox(
+          decoration: BoxDecoration(
+            color: context.palette.surface,
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
+            boxShadow: const [
+              BoxShadow(color: Color(0x2612304A), blurRadius: 18),
+            ],
+          ),
+          child: ClipRRect(
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
+            child: PlacesScreen(showsHistory: showsHistory, scroll: scroll),
+          ),
+        ),
+      );
+}
+
+/// The family's places, and who came to them and left.
+class PlacesScreen extends StatelessWidget {
+  const PlacesScreen({super.key, required this.showsHistory, this.scroll});
+
+  final ValueNotifier<bool> showsHistory;
+
+  /// Of the sheet it lies on. Without one it is a page of its own.
+  final ScrollController? scroll;
+
+  @override
   Widget build(BuildContext context) {
     final s = S.of(context);
+    final palette = context.palette;
+    final onSheet = scroll != null;
     return ValueListenableBuilder(
       valueListenable: showsHistory,
-      builder: (context, history, _) => Column(
-        children: [
-          BrandHeader(title: s.places),
-          Narrow(
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
-              child: Segments<bool>(
-                options: [(false, s.places), (true, s.history)],
-                picked: history,
-                onPick: (on) => showsHistory.value = on,
+      builder: (context, history, _) => Material(
+        color: onSheet ? palette.surface : palette.page,
+        child: Column(
+          children: [
+            if (!onSheet) BrandHeader(title: s.places),
+            Expanded(
+              child: Narrow(
+                child: CustomScrollView(
+                  controller: scroll,
+                  slivers: [
+                    // Inside what scrolls, so that it can be pulled by it.
+                    PinnedHeaderSliver(
+                      child: ColoredBox(
+                        color: onSheet ? palette.surface : palette.page,
+                        child: Column(
+                          children: [
+                            if (onSheet)
+                              Padding(
+                                padding: const EdgeInsets.only(top: 12),
+                                child: Container(
+                                  width: 36,
+                                  height: 4,
+                                  decoration: BoxDecoration(
+                                    color: palette.muted.withValues(alpha: 0.3),
+                                    borderRadius: BorderRadius.circular(2),
+                                  ),
+                                ),
+                              ),
+                            Padding(
+                              padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+                              child: Segments<bool>(
+                                options: [(false, s.places), (true, s.history)],
+                                picked: history,
+                                onPick: (on) => showsHistory.value = on,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                    if (history)
+                      const HistoryScreen()
+                    else
+                      const SliverToBoxAdapter(child: _Places()),
+                  ],
+                ),
               ),
             ),
-          ),
-          Expanded(
-            child: TabFade(
-              tab: history ? 1 : 0,
-              child: history ? const HistoryScreen() : const _Places(),
-            ),
-          ),
-        ],
+            if (!history && StoreScope.of(context).can(Right.places))
+              const Narrow(child: _AddPlace()),
+          ],
+        ),
       ),
     );
   }
 }
 
+void _edit(BuildContext context, Place place) => Navigator.of(context).push(
+      MaterialPageRoute<void>(builder: (_) => PlaceEditor(place: place)),
+    );
+
+void _add(
+  BuildContext context,
+  FamilyStore store, [
+  String? icon,
+  String? name,
+]) {
+  final LatLng center = store.myPosition ?? store.me?.position ?? defaultCenter;
+  _edit(context, Place(id: '', name: name ?? '', center: center, icon: icon));
+}
+
+class _AddPlace extends StatelessWidget {
+  const _AddPlace();
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+        child: FilledButton.icon(
+          onPressed: () => _add(context, StoreScope.read(context)),
+          icon: const Icon(Icons.add_location_alt_rounded),
+          label: Text(S.of(context).addPlace),
+        ),
+      );
+}
+
 class _Places extends StatelessWidget {
   const _Places();
-
-  void _edit(BuildContext context, Place place) => Navigator.of(context).push(
-        MaterialPageRoute<void>(builder: (_) => PlaceEditor(place: place)),
-      );
-
-  void _add(BuildContext context, FamilyStore store, [String? icon, String? name]) {
-    final LatLng center =
-        store.myPosition ?? store.me?.position ?? defaultCenter;
-    _edit(
-      context,
-      Place(id: '', name: name ?? '', center: center, icon: icon),
-    );
-  }
 
   void _showGoogle(BuildContext context, S s) => showDialog<void>(
         context: context,
@@ -109,12 +194,11 @@ class _Places extends StatelessWidget {
     final palette = context.palette;
     final text = Theme.of(context).textTheme;
     final mayChange = store.can(Right.places);
-    return Column(
-      children: [
-        Expanded(
-          child: Narrow(child: ListView(
-            padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
-            children: [
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
               if (store.places.isEmpty) ...[
                 EmptyFlight(text: s.placesEmpty),
                 if (mayChange)
@@ -125,7 +209,7 @@ class _Places extends StatelessWidget {
                   children: [
                     for (final (icon, name) in s.placeIdeas)
                       ActionChip(
-                        avatar: Icon(placeIcons[icon], color: palette.accent),
+                        avatar: Icon(placeIcons[icon], color: palette.muted),
                         label: Text(name),
                         backgroundColor: palette.soft,
                         side: BorderSide.none,
@@ -183,7 +267,7 @@ class _Places extends StatelessWidget {
                       ),
                     ),
               ])),
-              if (store.places.isEmpty) const SizedBox(height: 20),
+              if (store.places.isEmpty) const SizedBox(height: 24),
               Appear(order: 1, child: OptionGroup(children: [
               if (MapLinks.canBeShared && mayChange)
                 OptionRow(
@@ -202,19 +286,8 @@ class _Places extends StatelessWidget {
                   ),
                 ),
               ])),
-            ],
-          )),
-        ),
-        if (mayChange)
-        Narrow(child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 14),
-          child: FilledButton.icon(
-            onPressed: () => _add(context, store),
-            icon: const Icon(Icons.add_location_alt_rounded),
-            label: Text(s.addPlace),
-          ),
-        )),
-      ],
+        ],
+      ),
     );
   }
 }

@@ -120,7 +120,7 @@ class _CallScreenState extends State<CallScreen> {
                       other?.name ?? '',
                       style: text.headlineSmall?.copyWith(color: Colors.white),
                     ),
-                    const SizedBox(height: 6),
+                    const SizedBox(height: 8),
                     Text(
                       line,
                       textAlign: TextAlign.center,
@@ -217,7 +217,7 @@ class _CallScreenState extends State<CallScreen> {
         _closing = true;
         if (!calls.isBusy) calls.close();
       },
-      child: Scaffold(
+      child: TopBar(isDark: true, child: Scaffold(
         backgroundColor: SirbnaColors.navy,
         body: FlockPattern(
           color: const Color(0xFF1B4360),
@@ -260,7 +260,7 @@ class _CallScreenState extends State<CallScreen> {
             ),
           ),
         ),
-      ),
+      )),
     );
   }
 }

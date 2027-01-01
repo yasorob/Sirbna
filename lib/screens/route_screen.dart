@@ -561,7 +561,7 @@ class StopNumber extends StatelessWidget {
         alignment: Alignment.center,
         decoration: BoxDecoration(
           color: SirbnaColors.gold,
-          borderRadius: BorderRadius.circular(15),
+          borderRadius: BorderRadius.circular(16),
           border: Border.all(color: Colors.white, width: 2),
         ),
         child: Text(
@@ -571,7 +571,7 @@ class StopNumber extends StatelessWidget {
           maxLines: 1,
           style: const TextStyle(
             color: SirbnaColors.navy,
-            fontSize: 13,
+            fontSize: 14,
             fontWeight: FontWeight.w700,
           ),
         ),
@@ -682,7 +682,7 @@ class _DetailsState extends State<_Details> {
               Expanded(
                 child: Material(
                   color: palette.soft,
-                  borderRadius: BorderRadius.circular(18),
+                  borderRadius: BorderRadius.circular(16),
                   clipBehavior: Clip.antiAlias,
                   child: InkWell(
                     onTap: onTap,
@@ -884,7 +884,7 @@ class _StopSheetState extends State<_StopSheet> {
               label: Text(s.directions),
             ),
             if (place == null && widget.store.can(Right.places)) ...[
-              const SizedBox(height: 10),
+              const SizedBox(height: 12),
               OutlinedButton.icon(
                 onPressed: () => Navigator.of(context).pushReplacement(
                   MaterialPageRoute<void>(

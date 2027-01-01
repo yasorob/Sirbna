@@ -47,7 +47,7 @@ class _SoundsScreenState extends State<SoundsScreen> {
                     picked: _kind,
                     onPick: (kind) => setState(() => _kind = kind),
                   ),
-                  const SizedBox(height: 14),
+                  const SizedBox(height: 16),
                   OptionGroup(inset: 64, children: [
                   for (final choice in soundChoices)
                       Semantics(

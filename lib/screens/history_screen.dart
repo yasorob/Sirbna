@@ -39,10 +39,10 @@ class _HistoryScreenState extends State<HistoryScreen> {
       if (days.isEmpty || days.last.$1 != day) days.add((day, []));
       days.last.$2.add(event);
     }
-    return Column(
-      children: [
+    return SliverMainAxisGroup(
+      slivers: [
         if (store.members.length > 1)
-          SizedBox(
+          SliverToBoxAdapter(child: SizedBox(
             height: 62,
             child: ListView(
               scrollDirection: Axis.horizontal,
@@ -63,12 +63,13 @@ class _HistoryScreenState extends State<HistoryScreen> {
                   ),
               ],
             ),
-          ),
-        Expanded(
-          child: events.isEmpty
-              ? EmptyFlight(text: s.historyEmpty)
-              : Narrow(child: ListView.builder(
-                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+          )),
+        if (events.isEmpty)
+          SliverToBoxAdapter(child: EmptyFlight(text: s.historyEmpty))
+        else
+          SliverPadding(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+            sliver: SliverList.builder(
                   itemCount: days.length + 1,
                   itemBuilder: (context, i) {
                     if (i == days.length) {
@@ -92,8 +93,8 @@ class _HistoryScreenState extends State<HistoryScreen> {
                           Raised(
                             margin: const EdgeInsets.only(bottom: 16),
                             padding: const EdgeInsets.symmetric(
-                              horizontal: 16,
-                              vertical: 8,
+                              horizontal: 12,
+                              vertical: 4,
                             ),
                             child: Column(
                               children: [
@@ -106,8 +107,8 @@ class _HistoryScreenState extends State<HistoryScreen> {
                       ),
                     );
                   },
-                )),
-        ),
+                ),
+          ),
       ],
     );
   }
@@ -166,7 +167,7 @@ class _EventRow extends StatelessWidget {
               ],
             ),
           ),
-          const SizedBox(width: 10),
+          const SizedBox(width: 12),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -195,7 +196,7 @@ class _EventRow extends StatelessWidget {
           bottom: 0,
           child: ColoredBox(
             color: palette.soft,
-            child: const SizedBox(width: 2),
+            child: const SizedBox(width: 4),
           ),
         ),
         row,

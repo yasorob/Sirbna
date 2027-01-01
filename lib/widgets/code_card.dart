@@ -23,7 +23,7 @@ class CodeCard extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(16, 20, 16, 12),
       decoration: BoxDecoration(
         color: palette.soft,
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(24),
       ),
       child: Column(
         children: [
@@ -34,7 +34,7 @@ class CodeCard extends StatelessWidget {
               textDirection: TextDirection.ltr,
               style: TextStyle(
                 color: palette.accent,
-                fontSize: 30,
+                fontSize: 28,
                 fontWeight: FontWeight.w700,
                 letterSpacing: 1.5,
               ),

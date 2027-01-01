@@ -208,7 +208,7 @@ def check_private(mom):
 def check_call(mom):
     """A real call that goes on behind another app, with sound all the time."""
     tap("Mom")
-    tap("Call in Sirbna")
+    tap("Call")
     wait("the phone calls", lambda: any(c["offer"] and c["status"] == "ringing" for c in mom.read("calls")), 40)
     call = next(c for c in mom.read("calls") if c["status"] == "ringing")
     other = subprocess.Popen(

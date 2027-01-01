@@ -157,7 +157,7 @@ class SosAlertScreen extends StatelessWidget {
                   children: [
                     if (position != null) ...[
                       Expanded(child: map),
-                      const SizedBox(width: 20),
+                      const SizedBox(width: 24),
                     ],
                     Expanded(
                       child: Center(
@@ -168,7 +168,7 @@ class SosAlertScreen extends StatelessWidget {
                               crossAxisAlignment: CrossAxisAlignment.stretch,
                               children: [
                                 ...words,
-                                const SizedBox(height: 14),
+                                const SizedBox(height: 16),
                                 ...actions,
                               ],
                             ),

@@ -10,11 +10,15 @@ class RoundAction extends StatelessWidget {
     required this.icon,
     required this.label,
     required this.onTap,
+    this.isMain = false,
   });
 
   final IconData icon;
   final String label;
   final VoidCallback? onTap;
+
+  /// The one most come for.
+  final bool isMain;
 
   @override
   Widget build(BuildContext context) {
@@ -23,7 +27,7 @@ class RoundAction extends StatelessWidget {
     return Expanded(
       child: Pressable(
         child: InkWell(
-        borderRadius: BorderRadius.circular(22),
+        borderRadius: BorderRadius.circular(24),
         onTap: onTap,
         child: Padding(
           padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 2),
@@ -31,13 +35,17 @@ class RoundAction extends StatelessWidget {
             children: [
               CircleAvatar(
                 radius: 26,
-                backgroundColor: on ? palette.soft : palette.card,
-                foregroundColor: on
+                backgroundColor: on && isMain
                     ? palette.accent
+                    : on
+                        ? palette.soft
+                        : palette.card,
+                foregroundColor: on
+                    ? (isMain ? palette.onAccent : palette.ink)
                     : palette.muted.withValues(alpha: 0.6),
                 child: Icon(icon),
               ),
-              const SizedBox(height: 6),
+              const SizedBox(height: 8),
               Text(
                 label,
                 textAlign: TextAlign.center,

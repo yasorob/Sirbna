@@ -139,7 +139,7 @@ class AccountScreen extends StatelessWidget {
               // Only for who paused before this was taken out.
               if (store.me?.isPausedAt(store.now) ?? false) ...[
                 _SharingCard(store: store),
-                const SizedBox(height: 14),
+                const SizedBox(height: 16),
               ],
               Appear(order: 1, child: OptionGroup(children: [
                 OptionRow(
@@ -288,7 +288,6 @@ class _FirstSteps extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(18, 10, 8, 10),
       decoration: BoxDecoration(
         color: palette.raised,
-        boxShadow: palette.lift,
         borderRadius: BorderRadius.circular(24),
       ),
       child: Column(
@@ -359,7 +358,7 @@ class _SharingCard extends StatelessWidget {
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
         color: palette.soft,
-        borderRadius: BorderRadius.circular(22),
+        borderRadius: BorderRadius.circular(24),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -370,9 +369,9 @@ class _SharingCard extends StatelessWidget {
                 : soon
                     ? s.pausedUntil(clock(until))
                     : s.pausedOpen,
-            style: text.titleLarge?.copyWith(fontSize: 19),
+            style: text.titleLarge?.copyWith(fontSize: 20),
           ),
-          const SizedBox(height: 14),
+          const SizedBox(height: 16),
           if (paused)
             FilledButton(
               onPressed: () => runOrExplain(

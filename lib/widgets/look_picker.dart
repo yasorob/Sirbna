@@ -82,7 +82,7 @@ class IconPicker extends StatelessWidget {
               letters,
               style: TextStyle(
                 color: tint,
-                fontSize: 17,
+                fontSize: 16,
                 fontWeight: FontWeight.w700,
               ),
             ),
@@ -110,7 +110,7 @@ class IconPicker extends StatelessWidget {
       selected: on,
       label: key ?? letters,
       child: InkWell(
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(16),
         onTap: () => onPick(key),
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 160),
@@ -119,7 +119,7 @@ class IconPicker extends StatelessWidget {
           alignment: Alignment.center,
           decoration: BoxDecoration(
             color: on ? color : context.palette.card,
-            borderRadius: BorderRadius.circular(14),
+            borderRadius: BorderRadius.circular(16),
           ),
           child: draw(on ? Colors.white : context.palette.muted),
         ),

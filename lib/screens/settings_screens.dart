@@ -126,7 +126,7 @@ class LookScreen extends StatelessWidget {
                     picked: settings.themeMode,
                     onPick: (mode) => settings.themeMode = mode,
                   ),
-                  const SizedBox(height: 28),
+                  const SizedBox(height: 32),
                   GroupTitle(s.language),
                   Segments<bool>(
                     options: const [(false, 'العربية'), (true, 'English')],

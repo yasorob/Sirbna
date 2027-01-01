@@ -276,7 +276,7 @@ class ShellScreenState extends State<ShellScreen>
                   onPressed: () => Navigator.pop(context),
                   child: Text(s.ok),
                 ),
-                const SizedBox(height: 10),
+                const SizedBox(height: 12),
                 OutlinedButton(
                   onPressed: () => Navigator.pop(context, true),
                   child: Text(s.stopForMe),
@@ -364,7 +364,7 @@ class ShellScreenState extends State<ShellScreen>
         content: Row(
           children: [
             const CircularProgressIndicator(),
-            const SizedBox(width: 20),
+            const SizedBox(width: 24),
             Expanded(child: Text(S.of(context).openingLink)),
           ],
         ),
@@ -700,21 +700,44 @@ class ShellScreenState extends State<ShellScreen>
         badge: 0,
       ),
     ];
-    final pages = TabFade(
+    // The places lie over the map, which is never left. Where there is room
+    // for a page next to it they are a page.
+    final pages = LayoutBuilder(
       key: _pagesKey,
-      tab: _tab,
-      child: IndexedStack(
-      index: _tab,
-      children: [
-        MapScreen(
+      builder: (context, box) {
+        final overMap = !wide && _tab == 2;
+        final map = MapScreen(
           key: _mapKey,
+          covered: overMap ? box.maxHeight * PlacesSheet.start : null,
           onExpand: (on) => setState(() => _fullMap = on),
-        ),
-        ChatScreen(onShowOnMap: _showOnMap),
-        PlacesScreen(showsHistory: _history),
-        const AccountScreen(),
-      ],
-    ),
+        );
+        final chat = ChatScreen(onShowOnMap: _showOnMap);
+        return TabFade(
+          tab: overMap ? 0 : _tab,
+          child: IndexedStack(
+            index: overMap ? 0 : _tab,
+            children: [
+              Stack(
+                fit: StackFit.expand,
+                children: [
+                  map,
+                  if (overMap)
+                    Appear(
+                      from: const Offset(0, 80),
+                      child: PlacesSheet(showsHistory: _history),
+                    ),
+                ],
+              ),
+              chat,
+              if (wide)
+                PlacesScreen(showsHistory: _history)
+              else
+                const SizedBox.shrink(),
+              const AccountScreen(),
+            ],
+          ),
+        );
+      },
     );
     // The back button returns to the map before it leaves the app.
     return PopScope(

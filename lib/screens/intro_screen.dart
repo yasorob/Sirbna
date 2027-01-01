@@ -48,7 +48,7 @@ class _IntroScreenState extends State<IntroScreen> {
     final s = S.of(context);
     final text = Theme.of(context).textTheme;
     final picture = ClipRRect(
-      borderRadius: BorderRadius.circular(36),
+      borderRadius: BorderRadius.circular(28),
       child: ColoredBox(
         color: context.palette.header,
         child: FlockPattern(
@@ -81,7 +81,7 @@ class _IntroScreenState extends State<IntroScreen> {
           Expanded(child: picture),
           const SizedBox(width: 24),
           Expanded(child: SpreadColumn(children: [
-            Column(children: [title, const SizedBox(height: 6), words]),
+            Column(children: [title, const SizedBox(height: 8), words]),
           ])),
         ],
       );
@@ -89,9 +89,9 @@ class _IntroScreenState extends State<IntroScreen> {
     return Column(
       children: [
         Expanded(child: picture),
-        const SizedBox(height: 26),
+        const SizedBox(height: 24),
         title,
-        const SizedBox(height: 6),
+        const SizedBox(height: 8),
         SizedBox(height: 112, child: SingleChildScrollView(child: words)),
       ],
     );
@@ -196,7 +196,7 @@ class _AskPicture extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 12),
             decoration: BoxDecoration(
               color: color,
-              borderRadius: BorderRadius.circular(22),
+              borderRadius: BorderRadius.circular(24),
             ),
             child: Text(
               text,

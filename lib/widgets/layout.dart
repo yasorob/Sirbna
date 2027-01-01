@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 /// A phone on its side, a tablet or a computer: things go side by side.
 bool isWide(BuildContext context) {
@@ -53,5 +54,26 @@ class SpreadColumn extends StatelessWidget {
             ),
           ),
         ),
+      );
+}
+
+/// The phone's clock and battery lie on the page itself, without the gray strip
+/// that Android would put behind them.
+class TopBar extends StatelessWidget {
+  const TopBar({super.key, required this.isDark, required this.child});
+
+  /// What is behind them is dark, so they have to be light.
+  final bool isDark;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => AnnotatedRegion<SystemUiOverlayStyle>(
+        value: (isDark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark)
+            .copyWith(
+          statusBarColor: Colors.transparent,
+          systemStatusBarContrastEnforced: false,
+          systemNavigationBarContrastEnforced: false,
+        ),
+        child: child,
       );
 }

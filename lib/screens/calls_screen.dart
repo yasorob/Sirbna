@@ -120,7 +120,7 @@ class _CallsScreenState extends State<CallsScreen> {
                           subtitle: Row(
                             children: [
                               Icon(icon, size: 17, color: color),
-                              const SizedBox(width: 6),
+                              const SizedBox(width: 8),
                               Flexible(
                                 child: Text(
                                   word.isEmpty ? when : '$word · $when',

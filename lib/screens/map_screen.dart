@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/physics.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 
@@ -32,10 +33,13 @@ import 'search_screen.dart';
 import 'sos_screen.dart';
 
 class MapScreen extends StatefulWidget {
-  const MapScreen({super.key, this.onExpand});
+  const MapScreen({super.key, this.onExpand, this.covered});
 
   /// Told when the map takes the whole screen, or gives it back.
   final ValueChanged<bool>? onExpand;
+
+  /// How much of it the places lie over, while they do.
+  final double? covered;
 
   @override
   State<MapScreen> createState() => MapScreenState();
@@ -43,6 +47,28 @@ class MapScreen extends StatefulWidget {
 
 /// Public so that the chat can show a sent location here.
 class MapScreenState extends State<MapScreen> {
+  /// The family's places lie over it, and it only shows where they are.
+  bool get _isBehind => widget.covered != null;
+
+  @override
+  void didUpdateWidget(MapScreen old) {
+    super.didUpdateWidget(old);
+    if ((old.covered == null) == (widget.covered == null)) return;
+    if (_isBehind) {
+      _spot = null;
+      _forget();
+    }
+    final store = StoreScope.read(context);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !_centered) return;
+      if (_isBehind && store.places.isNotEmpty) {
+        _fit([for (final place in store.places) place.center]);
+      } else if (_sawAll) {
+        _showEveryone(store);
+      }
+    });
+  }
+
   final _map = MapController();
   final _bottom = GlobalKey();
 
@@ -278,7 +304,7 @@ class MapScreenState extends State<MapScreen> {
     if (on == _detailed) return;
     setState(() => _detailed = on);
     // The sheet has to be there first, to know how much it covers.
-    await Future<void>.delayed(const Duration(milliseconds: 300));
+    await Future<void>.delayed(const Duration(milliseconds: 450));
     if (mounted && _detailed == on && _sawAll && !_expanded) {
       _showEveryone(store);
     }
@@ -303,6 +329,25 @@ class MapScreenState extends State<MapScreen> {
       unawaited(store.fixLocation());
     } else {
       _moveTo(position, 17);
+    }
+  }
+
+  /// Everything about a person, with the map behind it showing where they are.
+  Future<void> meet(String memberId) async {
+    final store = StoreScope.read(context);
+    final position = _positionOf(store, memberId);
+    final wasAll = _sawAll && _spot == null && _kind == null;
+    if (position != null && !isWide(context)) {
+      final height = _map.camera.nonRotatedSize.height;
+      _map.move(
+        position,
+        math.max(_map.camera.zoom, 15),
+        offset: Offset(0, -height * 0.3),
+      );
+    }
+    await showMemberSheet(context, memberId, overMap: !isWide(context));
+    if (mounted && wasAll && _sawAll && _spot == null && _kind == null) {
+      _showEveryone(store);
     }
   }
 
@@ -355,7 +400,7 @@ class MapScreenState extends State<MapScreen> {
       return;
     }
     // The kinds of places take a row of their own.
-    final top = (isShort(context) ? 160.0 : 200.0) +
+    final top = _isBehind ? 110.0 : (isShort(context) ? 160.0 : 200.0) +
         (_kind != null || _nearId != null ? 40 : 0) +
         (PlanChips.isEmpty(StoreScope.read(context)) ? 0 : 42);
     // However tall the sheet is, some of the map has to be left.
@@ -404,7 +449,10 @@ class MapScreenState extends State<MapScreen> {
     final spot = _spot;
     final kind = _kind;
     final finding = spot != null || kind != null;
-    final sheet = spot != null
+    final covered = widget.covered;
+    final sheet = covered != null
+        ? SizedBox(height: covered)
+        : spot != null
         ? SpotCard(
             spot: spot,
             isSide: wide,
@@ -456,8 +504,9 @@ class MapScreenState extends State<MapScreen> {
               maxZoom: maxMapZoom,
               backgroundColor: context.palette.map,
               onPositionChanged: _onMoved,
-              onLongPress: (_, point) => _hold(point),
+              onLongPress: (_, point) => _isBehind ? null : _hold(point),
               onTap: (_, __) {
+                if (_isBehind) return;
                 if (_spot != null) {
                   _closeFinds();
                 } else if (_kind == null && !wide) {
@@ -533,7 +582,7 @@ class MapScreenState extends State<MapScreen> {
                 store: store,
                 onTap: (members) {
                   if (members.length == 1) {
-                    showMemberSheet(context, members.single.id);
+                    meet(members.single.id);
                   } else {
                     showPeopleSheet(context, members);
                   }
@@ -542,6 +591,7 @@ class MapScreenState extends State<MapScreen> {
             ],
           ),
         ),
+        if (!_isBehind)
         SafeArea(
           bottom: false,
           child: Column(
@@ -560,7 +610,7 @@ class MapScreenState extends State<MapScreen> {
                         ),
                       ),
                     ),
-                    const SizedBox(width: 10),
+                    const SizedBox(width: 12),
                     const _SosButton(),
                   ],
                 ),
@@ -640,7 +690,9 @@ class MapScreenState extends State<MapScreen> {
                             onTap: () => expand(!_expanded),
                           ),
                         // One button that offers the other view.
-                        if (_expanded || _sawAll || store.members.length == 1)
+                        if (_isBehind)
+                          const SizedBox.shrink()
+                        else if (_expanded || _sawAll || store.members.length == 1)
                           _MapButton(
                             tooltip: s.showMe,
                             icon: Icons.my_location_rounded,
@@ -649,7 +701,7 @@ class MapScreenState extends State<MapScreen> {
                               _showMe(store);
                             },
                           ),
-                        if (store.members.length > 1 &&
+                        if (!_isBehind && store.members.length > 1 &&
                             (_expanded || !_sawAll))
                           _MapButton(
                             tooltip: s.showEveryone,
@@ -722,9 +774,9 @@ class _SearchBar extends StatelessWidget {
           height: 54,
           child: Row(
             children: [
-              const SizedBox(width: 18),
-              Icon(Icons.search_rounded, color: palette.accent),
-              const SizedBox(width: 10),
+              const SizedBox(width: 16),
+              Icon(Icons.search_rounded, color: palette.muted),
+              const SizedBox(width: 12),
               Expanded(
                 child: Text(
                   S.of(context).searchMap,
@@ -736,7 +788,7 @@ class _SearchBar extends StatelessWidget {
                       ?.copyWith(color: palette.muted),
                 ),
               ),
-              const SizedBox(width: 14),
+              const SizedBox(width: 16),
             ],
           ),
         ),
@@ -783,13 +835,13 @@ class _MapButton extends StatelessWidget {
             color: context.palette.surface,
             elevation: 2,
             shadowColor: const Color(0x6612304A),
-            borderRadius: BorderRadius.circular(15),
+            borderRadius: BorderRadius.circular(16),
             child: InkWell(
-              borderRadius: BorderRadius.circular(15),
+              borderRadius: BorderRadius.circular(16),
               onTap: onTap,
               child: SizedBox.square(
                 dimension: 46,
-                child: Icon(icon, color: context.palette.accent),
+                child: Icon(icon, color: context.palette.ink),
               ),
             ),
           ),
@@ -993,7 +1045,7 @@ class _Status extends StatelessWidget {
 
 /// The family at a glance, and the one thing most come here for. Pulling it up
 /// shows more about each person, and pulling it down leaves only the map.
-class _FamilySheet extends StatelessWidget {
+class _FamilySheet extends StatefulWidget {
   const _FamilySheet({
     required this.store,
     required this.asking,
@@ -1017,14 +1069,117 @@ class _FamilySheet extends StatelessWidget {
   final bool isSide;
 
   @override
+  State<_FamilySheet> createState() => _FamilySheetState();
+}
+
+class _FamilySheetState extends State<_FamilySheet>
+    with TickerProviderStateMixin {
+  static final _spring = SpringDescription.withDampingRatio(
+    mass: 1,
+    stiffness: 380,
+    ratio: 0.92,
+  );
+
+  final _facesKey = GlobalKey();
+  final _listKey = GlobalKey();
+
+  /// From the faces at 0 to a line for each person at 1. It follows the
+  /// finger, and comes to rest at either end.
+  late final _open = AnimationController(
+    vsync: this,
+    value: widget.detailed ? 1 : 0,
+  );
+
+  /// How far it is pushed down, in pixels, on the way to only the map.
+  late final _down = AnimationController.unbounded(vsync: this);
+  bool _isHeld = false;
+
+  @override
+  void initState() {
+    super.initState();
+    // Coming back from only the map.
+    _down.value = 120;
+    _rest(_down, 0, 0);
+  }
+
+  @override
+  void didUpdateWidget(_FamilySheet old) {
+    super.didUpdateWidget(old);
+    if (old.detailed != widget.detailed && !_isHeld) {
+      _rest(_open, widget.detailed ? 1 : 0, 0);
+    }
+  }
+
+  @override
+  void dispose() {
+    _open.dispose();
+    _down.dispose();
+    super.dispose();
+  }
+
+  void _rest(AnimationController what, double to, double speed) {
+    if (what.value == to) return;
+    unawaited(
+      what
+          .animateWith(SpringSimulation(_spring, what.value, to, speed))
+          .then((_) {
+        if (mounted) what.value = to;
+      }),
+    );
+  }
+
+  /// How much taller the lines are than the faces.
+  double get _taller {
+    final list = _listKey.currentContext?.size?.height ??
+        widget.store.members.length * 64.0;
+    final faces = _facesKey.currentContext?.size?.height ?? 108;
+    return math.max(60, list - faces);
+  }
+
+  void _pull(DragUpdateDetails drag) {
+    final by = drag.primaryDelta ?? 0;
+    if (_down.value > 0 || by > 0 && _open.value == 0) {
+      _down.value = math.max(0, _down.value + by);
+    } else if (widget.store.members.length > 1) {
+      _open.value -= by / _taller;
+    }
+  }
+
+  void _letGo(DragEndDetails drag) {
+    final speed = drag.primaryVelocity ?? 0;
+    if (_down.value > 0) {
+      _isHeld = false;
+      if (speed > 300 || _down.value > 90 && speed > -300) {
+        widget.onExpand();
+      } else {
+        _rest(_down, 0, speed);
+      }
+      return;
+    }
+    final up = speed.abs() > 250 ? speed < 0 : _open.value > 0.5;
+    final on = up && widget.store.members.length > 1;
+    _rest(_open, on ? 1 : 0, -speed / _taller);
+    widget.onDetailed(on);
+    _isHeld = false;
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final _FamilySheet(
+      :store,
+      :asking,
+      :detailed,
+      :onDetailed,
+      :onAsk,
+      :onExpand,
+      :isSide,
+    ) = widget;
     final s = S.of(context);
     final palette = context.palette;
     final text = Theme.of(context).textTheme;
     final members = store.members;
     final alone = members.length == 1;
     final together = isShort(context) ? null : store.togetherAt;
-    final lines = isSide || detailed;
     final list = ListView(
       shrinkWrap: !isSide,
       padding: EdgeInsets.zero,
@@ -1039,19 +1194,37 @@ class _FamilySheet extends StatelessWidget {
     );
     final people = isSide
         ? Expanded(child: list)
-        : AnimatedSize(
-            duration: Duration(milliseconds: isStill(context) ? 1 : 260),
-            curve: Curves.easeOutCubic,
-            alignment: Alignment.topCenter,
-            child: lines
-                ? ConstrainedBox(
-                    constraints: BoxConstraints(
-                      maxHeight: MediaQuery.sizeOf(context).height *
-                          (_isTight(context) ? 0.3 : 0.42),
+        : AnimatedBuilder(
+            animation: _open,
+            builder: (context, _) {
+              final t = _open.value;
+              return Column(
+                children: [
+                  if (t < 1)
+                    _Part(
+                      shown: 1 - t,
+                      opacity: 1 - t * 2,
+                      child: KeyedSubtree(
+                        key: _facesKey,
+                        child: _Faces(store: store),
+                      ),
                     ),
-                    child: list,
-                  )
-                : _Faces(store: store),
+                  if (t > 0)
+                    _Part(
+                      shown: t,
+                      opacity: t * 2 - 1,
+                      child: ConstrainedBox(
+                        key: _listKey,
+                        constraints: BoxConstraints(
+                          maxHeight: MediaQuery.sizeOf(context).height *
+                              (_isTight(context) ? 0.3 : 0.42),
+                        ),
+                        child: list,
+                      ),
+                    ),
+                ],
+              );
+            },
           );
     final panel = MapPanel(
       isSide: isSide,
@@ -1111,9 +1284,8 @@ class _FamilySheet extends StatelessWidget {
                       ),
                     ),
                     if (!isSide && !alone)
-                      AnimatedRotation(
-                        turns: detailed ? 0.5 : 0,
-                        duration: const Duration(milliseconds: 240),
+                      RotationTransition(
+                        turns: _open.drive(Tween(begin: 0, end: 0.5)),
                         child: Icon(
                           Icons.keyboard_arrow_up_rounded,
                           color: palette.muted,
@@ -1157,7 +1329,7 @@ class _FamilySheet extends StatelessWidget {
                 Pressable(
                   child: IconButton(
                     tooltip: s.more,
-                    color: palette.accent,
+                    color: palette.ink,
                     style: IconButton.styleFrom(
                       backgroundColor: palette.soft,
                       fixedSize: const Size.square(54),
@@ -1173,14 +1345,58 @@ class _FamilySheet extends StatelessWidget {
     );
     if (isSide) return panel;
     return GestureDetector(
-      onVerticalDragEnd: (drag) {
-        final speed = drag.primaryVelocity ?? 0;
-        if (speed < -250 && !alone) onDetailed(true);
-        if (speed > 250) detailed ? onDetailed(false) : onExpand();
+      onVerticalDragStart: (_) {
+        _isHeld = true;
+        _open.stop();
+        _down.stop();
       },
-      child: panel,
+      onVerticalDragUpdate: _pull,
+      onVerticalDragEnd: _letGo,
+      onVerticalDragCancel: () => _isHeld = false,
+      child: AnimatedBuilder(
+        animation: _down,
+        builder: (context, child) => Transform.translate(
+          offset: Offset(0, _down.value),
+          child: child,
+        ),
+        child: panel,
+      ),
     );
   }
+}
+
+/// A part of its child, from the top, while it gives way to another.
+class _Part extends StatelessWidget {
+  const _Part({
+    required this.shown,
+    required this.opacity,
+    required this.child,
+  });
+
+  final double shown;
+  final double opacity;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => ClipRect(
+        clipper: shown == 1 ? const _NoClip() : null,
+        child: Align(
+          alignment: AlignmentDirectional.topStart,
+          heightFactor: shown,
+          child: Opacity(opacity: opacity.clamp(0, 1), child: child),
+        ),
+      );
+}
+
+/// At rest the faces may run on to the edge of the phone.
+class _NoClip extends CustomClipper<Rect> {
+  const _NoClip();
+
+  @override
+  Rect getClip(Size size) => (Offset.zero & size).inflate(40);
+
+  @override
+  bool shouldReclip(_NoClip old) => false;
 }
 
 /// Everyone in one row: the face, the name and where they are.
@@ -1221,8 +1437,10 @@ class _Faces extends StatelessWidget {
       button: true,
       child: Pressable(
         child: InkWell(
-          borderRadius: BorderRadius.circular(20),
-          onTap: () => showMemberSheet(context, member.id),
+          borderRadius: BorderRadius.circular(24),
+          onTap: () => context
+              .findAncestorStateOfType<MapScreenState>()
+              ?.meet(member.id),
           child: Column(
             children: [
               Stack(
@@ -1256,7 +1474,7 @@ class _Faces extends StatelessWidget {
                 member.isMe ? s.me : member.name,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: text.titleMedium?.copyWith(fontSize: 15, height: 1.3),
+                style: text.titleMedium?.copyWith(fontSize: 14, height: 1.3),
               ),
               Text(
                 reply != null ? s.quick(reply) : whereShort(s, store, member),
@@ -1308,7 +1526,7 @@ class _Together extends StatelessWidget {
                 ],
               ),
             ),
-            const SizedBox(width: 10),
+            const SizedBox(width: 12),
             Expanded(
               child: Text(
                 S.of(context).together(place.name),
@@ -1316,7 +1534,7 @@ class _Together extends StatelessWidget {
                 overflow: TextOverflow.ellipsis,
                 style: const TextStyle(
                   color: SirbnaColors.navy,
-                  fontSize: 15,
+                  fontSize: 14,
                   fontWeight: FontWeight.w700,
                 ),
               ),
@@ -1348,7 +1566,9 @@ class _MemberRow extends StatelessWidget {
     final reply = store.recentReplyOf(member);
     return InkWell(
       borderRadius: BorderRadius.circular(16),
-      onTap: () => showMemberSheet(context, member.id),
+      onTap: () => context
+              .findAncestorStateOfType<MapScreenState>()
+              ?.meet(member.id),
       child: Padding(
         padding: const EdgeInsets.symmetric(vertical: 7),
         child: Row(

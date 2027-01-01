@@ -70,7 +70,7 @@ class _ReturnCodeScreenState extends State<ReturnCodeScreen> {
               padding: const EdgeInsets.all(20),
               children: [
                 Text(s.myReturnNote, style: text.bodyLarge),
-                const SizedBox(height: 18),
+                const SizedBox(height: 16),
                 if (code != null)
                   CodeCard(code: code)
                 else if (error != null)

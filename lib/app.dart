@@ -57,9 +57,12 @@ class SirbnaApp extends StatelessWidget {
               supportedLocales: const [Locale('ar'), Locale('en')],
               localizationsDelegates: GlobalMaterialLocalizations.delegates,
               // Follows the phone's larger text, up to where pages still fit.
-              builder: (context, child) => MediaQuery.withClampedTextScaling(
-                maxScaleFactor: 1.4,
-                child: child!,
+              builder: (context, child) => TopBar(
+                isDark: Theme.of(context).brightness == Brightness.dark,
+                child: MediaQuery.withClampedTextScaling(
+                  maxScaleFactor: 1.4,
+                  child: child!,
+                ),
               ),
               home: SplashGate(enabled: splash, child: const _Root()),
             ),

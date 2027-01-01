@@ -241,12 +241,12 @@ class _ChatScreenState extends State<ChatScreen> {
                             ? context.palette.soft
                             : context.palette.card,
                         child:
-                            Text(emoji, style: const TextStyle(fontSize: 22)),
+                            Text(emoji, style: const TextStyle(fontSize: 20)),
                       ),
                     ),
                 ],
               ),
-              const SizedBox(height: 10),
+              const SizedBox(height: 12),
               for (final (key, icon, label) in [
                 ('reply', Icons.reply_rounded, s.answer),
                 if (message.kind == MessageKind.text && message.media == null)
@@ -313,7 +313,7 @@ class _ChatScreenState extends State<ChatScreen> {
               ? const _CallsButton()
               : IconButton(
                   tooltip: s.callHere,
-                  color: Colors.white,
+                  color: context.palette.ink,
                   icon: const Icon(Icons.headset_mic_rounded),
                   onPressed: () =>
                       unawaited(CallScope.read(context).call(other.id)),
@@ -327,7 +327,10 @@ class _ChatScreenState extends State<ChatScreen> {
           ),
         Expanded(
           child: FlockPattern(
-            color: context.palette.chatBird,
+            // The flock is for a page with nothing on it yet.
+            color: chat.isEmpty && outgoing.isEmpty
+                ? context.palette.chatBird
+                : context.palette.page,
             scale: 0.8,
             child: chat.isEmpty && outgoing.isEmpty
                 ? EmptyFlight(
@@ -756,7 +759,7 @@ class _Pick extends StatelessWidget {
               curve: Curves.easeOutCubic,
               decoration: BoxDecoration(
                 color:
-                    isPicked ? SirbnaColors.tealDark : context.palette.soft,
+                    isPicked ? context.palette.picked : context.palette.soft,
                 borderRadius: BorderRadius.circular(24),
               ),
               child: Material(
@@ -780,7 +783,7 @@ class _Pick extends StatelessWidget {
                           style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                                 fontWeight: FontWeight.w600,
                                 color: isPicked
-                                    ? Colors.white
+                                    ? context.palette.onPicked
                                     : context.palette.ink,
                               ),
                         ),
@@ -810,7 +813,7 @@ class _Chip extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
         decoration: BoxDecoration(
           color: context.palette.soft,
-          borderRadius: BorderRadius.circular(14),
+          borderRadius: BorderRadius.circular(16),
         ),
         child: Text(
           text,
@@ -870,8 +873,8 @@ BorderRadius _corners({required bool mine, required bool isFirst}) =>
     BorderRadius.only(
       topLeft: Radius.circular(!mine && isFirst ? 5 : 18),
       topRight: Radius.circular(mine && isFirst ? 5 : 18),
-      bottomLeft: const Radius.circular(18),
-      bottomRight: const Radius.circular(18),
+      bottomLeft: const Radius.circular(16),
+      bottomRight: const Radius.circular(16),
     );
 
 /// Pulling a message to the side answers it.
@@ -980,7 +983,7 @@ class _Bubble extends StatelessWidget {
     final seen = _seen(s);
     final timeStyle = text.bodySmall?.copyWith(
       color: ink.withValues(alpha: 0.75),
-      fontSize: 11,
+      fontSize: 12,
       height: 1.3,
     );
     final time = Row(
@@ -1013,7 +1016,6 @@ class _Bubble extends StatelessWidget {
           padding: EdgeInsets.fromLTRB(side, 7, side, 6),
           decoration: BoxDecoration(
             color: fill,
-            boxShadow: mine || sos ? null : palette.lift,
             borderRadius: _corners(mine: mine, isFirst: isFirst),
           ),
           child: Stack(
@@ -1044,7 +1046,7 @@ class _Bubble extends StatelessWidget {
                       ),
                       decoration: BoxDecoration(
                         color: ink.withValues(alpha: 0.1),
-                        borderRadius: BorderRadius.circular(10),
+                        borderRadius: BorderRadius.circular(12),
                       ),
                       child: Text(
                         '${original.isMine ? s.me : store.authorOf(original)}: '
@@ -1129,7 +1131,7 @@ class _Bubble extends StatelessWidget {
                       padding: const EdgeInsets.only(top: 2),
                       child: Text(
                         seen,
-                        style: text.bodySmall?.copyWith(fontSize: 11),
+                        style: text.bodySmall?.copyWith(fontSize: 12),
                       ),
                     ),
                 ],
@@ -1318,7 +1320,7 @@ class _CallsButton extends StatelessWidget {
         CallScope.of(context).missedSince(AppScope.of(context).callsSeen);
     return IconButton(
       tooltip: S.of(context).callLog,
-      color: Colors.white,
+      color: context.palette.ink,
       // A screen reader says what the button is, not the number on it.
       icon: ExcludeSemantics(
         child: Badge.count(

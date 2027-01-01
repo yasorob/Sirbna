@@ -140,7 +140,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
               padding: const EdgeInsets.fromLTRB(18, 16, 18, 18),
               children: [
                 Text(s.profileNote, style: text.bodySmall),
-                const SizedBox(height: 14),
+                const SizedBox(height: 16),
                 OutlinedButton.icon(
                   onPressed: _saving ? null : _pickPhoto,
                   icon: Icon(
@@ -157,7 +157,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     }),
                     child: Text(s.removePhoto),
                   ),
-                const SizedBox(height: 14),
+                const SizedBox(height: 16),
                 TextField(
                   controller: _name,
                   inputFormatters: [LengthLimitingTextInputFormatter(40)],
@@ -179,7 +179,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     onPick: (icon) => setState(() => _avatar = icon),
                   ),
                 ],
-                const SizedBox(height: 22),
+                const SizedBox(height: 24),
                 TextField(
                   controller: _phone,
                   keyboardType: TextInputType.phone,

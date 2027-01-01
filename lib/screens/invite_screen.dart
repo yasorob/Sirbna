@@ -53,7 +53,7 @@ class _InviteScreenState extends State<InviteScreen> {
               padding: const EdgeInsets.all(20),
               children: [
                 Text(s.inviteNote, style: text.bodyLarge),
-                const SizedBox(height: 18),
+                const SizedBox(height: 16),
                 if (expired)
                   Text(
                     s.codeExpired,
@@ -62,19 +62,19 @@ class _InviteScreenState extends State<InviteScreen> {
                   )
                 else ...[
                   CodeCard(code: family.inviteCode, canCopy: false),
-                  const SizedBox(height: 10),
+                  const SizedBox(height: 12),
                   Text(s.codeLeft(days), style: muted),
                 ],
                 const SizedBox(height: 4),
                 Text(s.codeCare, style: muted),
-                const SizedBox(height: 20),
+                const SizedBox(height: 24),
                 if (!expired) ...[
                   FilledButton.icon(
                     onPressed: () => openLink(context, whatsAppShare(invite)),
                     icon: const Icon(Icons.send_rounded),
                     label: Text(s.sendWhatsApp),
                   ),
-                  const SizedBox(height: 10),
+                  const SizedBox(height: 12),
                   OutlinedButton.icon(
                     onPressed: () async {
                       final messenger = ScaffoldMessenger.of(context);
@@ -86,7 +86,7 @@ class _InviteScreenState extends State<InviteScreen> {
                     icon: const Icon(Icons.copy_rounded),
                     label: Text(s.copyInvite),
                   ),
-                  const SizedBox(height: 10),
+                  const SizedBox(height: 12),
                 ],
                 TextButton(
                   onPressed: () => runOrExplain(context, store.renewInvite),
