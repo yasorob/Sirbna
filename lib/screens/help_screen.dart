@@ -1,9 +1,10 @@
 import 'package:flutter/material.dart';
 
 import '../l10n/strings.dart';
-import '../theme.dart';
 import '../widgets/brand_header.dart';
+import '../widgets/fold.dart';
 import '../widgets/layout.dart';
+import '../widgets/motion.dart';
 
 /// Explains the parts that aren't obvious.
 class HelpScreen extends StatelessWidget {
@@ -35,31 +36,18 @@ class HelpScreen extends StatelessWidget {
           BrandHeader(title: s.howItWorks, canGoBack: true),
           Expanded(
             child: Narrow(child: ListView(
-              padding: const EdgeInsets.fromLTRB(20, 20, 20, 28),
+              padding: const EdgeInsets.fromLTRB(16, 20, 16, 28),
               children: [
-                for (final (icon, title, body) in s.help)
+                for (final (i, (icon, title, body)) in s.help.indexed)
                   Padding(
-                    padding: const EdgeInsets.only(bottom: 22),
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        CircleAvatar(
-                          radius: 23,
-                          backgroundColor: context.palette.soft,
-                          foregroundColor: context.palette.accent,
-                          child: Icon(_icon(icon)),
-                        ),
-                        const SizedBox(width: 14),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(title, style: text.titleMedium),
-                              Text(body, style: text.bodyLarge),
-                            ],
-                          ),
-                        ),
-                      ],
+                    padding: const EdgeInsets.only(bottom: 10),
+                    child: Appear(
+                      order: i,
+                      child: Fold(
+                        icon: _icon(icon),
+                        title: title,
+                        children: [Text(body, style: text.bodyLarge)],
+                      ),
                     ),
                   ),
               ],

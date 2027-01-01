@@ -33,6 +33,7 @@ import 'package:sirbna/screens/account_screen.dart';
 import 'package:sirbna/screens/call_screen.dart';
 import 'package:sirbna/screens/intro_screen.dart';
 import 'package:sirbna/screens/invite_screen.dart';
+import 'package:sirbna/screens/settings_screens.dart';
 import 'package:sirbna/screens/shell_screen.dart';
 import 'package:sirbna/screens/sos_alert_screen.dart';
 import 'package:sirbna/screens/welcome_screen.dart';
@@ -547,6 +548,9 @@ void main() {
     await addFamily(tester);
     await tester.tap(find.text('سارة'));
     await settle(tester);
+    await tester.ensureVisible(find.text(s.moreOptions));
+    await tester.tap(find.text(s.moreOptions));
+    await settle(tester);
     expect(find.text(s.makeReturnCode), findsOneWidget);
     expect(find.text(s.removeFromFamily), findsNothing);
     await addFamily(tester, admin: true);
@@ -573,22 +577,15 @@ void main() {
     await addFamily(tester);
     await tester.tap(find.text(s.account));
     await settle(tester);
-    final list = find.descendant(
-      of: find.byType(AccountScreen),
-      matching: find.byType(Scrollable),
-    );
-    await tester.scrollUntilVisible(
-      find.text('English'),
-      200,
-      scrollable: list.first,
-    );
+    await scrollTo(tester, find.text(s.lookPage));
+    await tester.tap(find.text(s.lookPage));
     await settle(tester);
     await tester.tap(find.text(s.dark));
     await settle(tester);
     await tester.tap(find.text('English'));
     await settle(tester);
     expect(find.text('Appearance'), findsOneWidget);
-    final context = tester.element(find.byType(AccountScreen));
+    final context = tester.element(find.byType(LookScreen));
     expect(Theme.of(context).brightness, Brightness.dark);
     expect(Directionality.of(context), TextDirection.ltr);
     await close(tester);
@@ -690,9 +687,16 @@ void main() {
     await scrollTo(tester, find.text(s.manageFamily));
     await tester.tap(find.text(s.manageFamily));
     await settle(tester);
+    await tester.ensureVisible(find.text(s.adminCan));
+    await tester.tap(find.text(s.adminCan));
+    await settle(tester);
     expect(find.text(s.onlyAdmin), findsOneWidget);
     expect(find.text(s.stepDown), findsNothing);
+    await tester.ensureVisible(find.text('سارة'));
     await tester.tap(find.text('سارة'));
+    await settle(tester);
+    await tester.ensureVisible(find.text(s.moreOptions));
+    await tester.tap(find.text(s.moreOptions));
     await settle(tester);
     await tester.ensureVisible(find.text(s.roleAndRights));
     await tester.tap(find.text(s.roleAndRights));
@@ -759,11 +763,29 @@ void main() {
     await close(tester);
   });
 
+  testWidgets('the family sheet shows more when it is opened', (tester) async {
+    await open(tester);
+    repository.members.add([
+      person('نورة', isMe: true),
+      const Member(id: 'سارة', name: 'سارة', battery: 64),
+    ]);
+    await settle(tester);
+    expect(find.text('64%'), findsNothing);
+    expect(find.text(s.onMyWay), findsNothing);
+    await tester.tap(find.byIcon(Icons.keyboard_arrow_up_rounded));
+    await settle(tester);
+    expect(find.text('64%'), findsOneWidget);
+    await close(tester);
+  });
+
   testWidgets('back returns to the map first', (tester) async {
     await open(tester);
     await addFamily(tester);
+    await tester.tap(find.text(s.places));
+    await settle(tester);
     await tester.tap(find.text(s.history));
     await settle(tester);
+    expect(find.text(s.historyEmpty), findsOneWidget);
     await tester.binding.handlePopRoute();
     await settle(tester);
     expect(find.text(s.whereAreYou), findsOneWidget);
@@ -981,6 +1003,8 @@ void main() {
       (tester) async {
     await openMap(tester);
     await addPlace(tester);
+    await tester.tap(find.byTooltip(s.more));
+    await settle(tester);
     await tester.tap(find.text(s.onMyWay));
     await settle(tester);
     await tester.tap(find.widgetWithText(ListTile, 'المدرسة'));
@@ -1301,6 +1325,9 @@ void main() {
     expect(find.text(s.openingLink), findsNothing);
     expect(find.byType(PlaceEditor), findsOneWidget);
     // Its icon follows the name, and another is easy to find.
+    await tester.ensureVisible(find.text(s.iconAndColor));
+    await tester.tap(find.text(s.iconAndColor));
+    await settle(tester);
     expect(find.text(s.iconGroup(IconGroup.homes)), findsOneWidget);
     expect(find.byIcon(Icons.villa_rounded), findsWidgets);
     await tester.scrollUntilVisible(

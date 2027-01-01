@@ -29,6 +29,8 @@ import 'package:sirbna/screens/always_on_screen.dart';
 import 'package:sirbna/screens/family_screen.dart';
 import 'package:sirbna/screens/help_screen.dart';
 import 'package:sirbna/screens/invite_screen.dart';
+import 'package:sirbna/screens/more_sheet.dart';
+import 'package:sirbna/screens/settings_screens.dart';
 import 'package:sirbna/screens/member_sheet.dart';
 import 'package:sirbna/screens/place_editor.dart';
 import 'package:sirbna/screens/profile_screen.dart';
@@ -309,6 +311,12 @@ void main() {
       repository.kept[10] = photos[1];
       repository.kept[11] = photos[0];
       await shoot('map');
+      if (find.byIcon(Icons.keyboard_arrow_up_rounded).evaluate().isNotEmpty) {
+        await tester.tap(find.byIcon(Icons.keyboard_arrow_up_rounded));
+        await shoot('map-details');
+        await tester.tap(find.byIcon(Icons.keyboard_arrow_up_rounded));
+        await settle();
+      }
       PlaceSearch.shared = FakePhoton().search;
       await tester.tap(find.text(s.searchMap));
       await shoot('search');
@@ -360,6 +368,10 @@ void main() {
         ),
       );
       await settle();
+      if (find.byTooltip(s.showEveryone).evaluate().isEmpty) {
+        await tester.tap(find.byTooltip(s.showMe));
+        await settle();
+      }
       await tester.tap(find.byTooltip(s.showEveryone));
       await shoot('plans');
       for (final (tab, name) in [
@@ -369,12 +381,14 @@ void main() {
         (s.account, 'account'),
       ]) {
         await tester.tap(
-          find.descendant(
-            of: find.byType(
-              size.width > size.height ? SideBar : NavigationBar,
-            ),
-            matching: find.text(tab),
-          ),
+          name == 'history'
+              ? find.text(tab)
+              : find.descendant(
+                  of: find.byType(
+                    size.width > size.height ? SideBar : NavigationBar,
+                  ),
+                  matching: find.text(tab),
+                ),
         );
         await shoot(name);
         if (name != 'chat') continue;
@@ -450,6 +464,8 @@ void main() {
             note: s.spotAbout,
           ),
         ),
+        ('alerts', const AlertsScreen()),
+        ('look', const LookScreen()),
         ('sounds', const SoundsScreen()),
         ('always-on', const AlwaysOnScreen()),
         ('return-code', const ReturnCodeScreen()),
@@ -515,6 +531,7 @@ void main() {
         line(12, 'dad', names.$2, MessageKind.reply, '#road'),
         ...lines,
       ]);
+      await over('more', showMoreSheet(shell));
       await over('ask', showAskSheet(shell));
       await over('reply', showReplySheet(shell, names.$2));
       await over('people', showPeopleSheet(shell, store.members));
@@ -702,7 +719,15 @@ void main() {
         (s.places, 'alone-places'),
         (s.history, 'alone-history'),
       ]) {
-        await go(tab);
+        if (name == 'alone-places') {
+          tester
+              .state<ShellScreenState>(find.byType(ShellScreen))
+              .openPlaces();
+        } else if (name == 'alone-history') {
+          await tester.tap(find.text(tab));
+        } else {
+          await go(tab);
+        }
         await shoot(name);
       }
       repository.error = FamilyError.offline;

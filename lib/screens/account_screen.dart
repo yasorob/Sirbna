@@ -15,16 +15,15 @@ import '../widgets/member_pin.dart';
 import '../widgets/option_row.dart';
 import '../widgets/run_or_explain.dart';
 import '../widgets/motion.dart';
-import 'always_on_screen.dart';
 import 'family_screen.dart';
 import 'help_screen.dart';
 import 'invite_screen.dart';
 import 'profile_screen.dart';
 import 'return_code_screen.dart';
+import 'settings_screens.dart';
 import 'rights_screen.dart';
 import 'route_screen.dart';
 import 'shell_screen.dart';
-import 'sounds_screen.dart';
 import 'widgets_screen.dart';
 
 /// Me: my look, my sharing, the family, and this phone's settings.
@@ -145,133 +144,92 @@ class AccountScreen extends StatelessWidget {
                 const SizedBox(height: 14),
               ],
               Appear(order: 1, child: OptionGroup(children: [
-              OptionRow(
-                icon: Icons.face_rounded,
-                title: s.profile,
-                onTap: () => _open(context, const ProfileScreen()),
-              ),
-              OptionRow(
-                icon: Icons.route_rounded,
-                title: s.dayRoute,
-                onTap: () {
-                  final id = store.me?.id;
-                  if (id != null) _open(context, RouteScreen(memberId: id));
-                },
-              ),
-              OptionRow(
-                icon: Icons.verified_user_rounded,
-                title: s.myRights,
-                onTap: () {
-                  final id = store.me?.id;
-                  if (id != null) _open(context, RightsScreen(memberId: id));
-                },
-              ),
-              OptionRow(
-                icon: Icons.replay_rounded,
-                title: s.myReturnCode,
-                onTap: () => _open(context, const ReturnCodeScreen()),
-              ),
+                OptionRow(
+                  icon: Icons.face_rounded,
+                  title: s.profile,
+                  onTap: () => _open(context, const ProfileScreen()),
+                ),
+                OptionRow(
+                  icon: Icons.route_rounded,
+                  title: s.dayRoute,
+                  onTap: () {
+                    final id = store.me?.id;
+                    if (id != null) _open(context, RouteScreen(memberId: id));
+                  },
+                ),
+                OptionRow(
+                  icon: Icons.replay_rounded,
+                  title: s.myReturnCode,
+                  onTap: () => _open(context, const ReturnCodeScreen()),
+                ),
               ])),
-              Appear(order: 2, child: OptionGroup(title: s.familySettings, children: [
-              OptionRow(
-                icon: Icons.groups_rounded,
-                title: s.manageFamily,
-                onTap: () => _open(context, const FamilyScreen()),
-              ),
-              if (store.can(Right.invite))
-              OptionRow(
-                icon: Icons.person_add_alt_1_rounded,
-                title: s.inviteSomeone,
-                onTap: () => _open(context, const InviteScreen()),
-              ),
+              Appear(order: 2, child: OptionGroup(children: [
+                OptionRow(
+                  icon: Icons.groups_rounded,
+                  title: s.manageFamily,
+                  onTap: () => _open(context, const FamilyScreen()),
+                ),
+                OptionRow(
+                  icon: Icons.verified_user_rounded,
+                  title: s.myRights,
+                  onTap: () {
+                    final id = store.me?.id;
+                    if (id != null) _open(context, RightsScreen(memberId: id));
+                  },
+                ),
+                if (store.can(Right.invite))
+                OptionRow(
+                  icon: Icons.person_add_alt_1_rounded,
+                  title: s.inviteSomeone,
+                  onTap: () => _open(context, const InviteScreen()),
+                ),
               ])),
-              Appear(order: 3, child: OptionGroup(title: s.alerts, inset: 18, children: [
-              for (final (label, value, set) in [
-                (
-                  s.alertsPlaces,
-                  settings.placeAlerts,
-                  (bool on) => settings.placeAlerts = on,
+              Appear(order: 3, child: OptionGroup(children: [
+                OptionRow(
+                  icon: Icons.notifications_rounded,
+                  title: s.alertsPage,
+                  onTap: () => _open(context, const AlertsScreen()),
                 ),
-                (
-                  s.alertsChat,
-                  settings.chatAlerts,
-                  (bool on) => settings.chatAlerts = on,
+                OptionRow(
+                  icon: Icons.palette_rounded,
+                  title: s.lookPage,
+                  onTap: () => _open(context, const LookScreen()),
                 ),
-                (
-                  s.alertsSounds,
-                  settings.sounds,
-                  (bool on) => settings.sounds = on,
-                ),
-              ])
-                SwitchListTile(
-                  contentPadding: const EdgeInsets.symmetric(horizontal: 18),
-                  title: Text(label, style: text.titleMedium?.copyWith(fontSize: 16)),
-                  value: value,
-                  onChanged: set,
-                ),
-              OptionRow(
-                icon: Icons.music_note_rounded,
-                title: s.alertSounds,
-                onTap: () => _open(context, const SoundsScreen()),
-              ),
-              if (AppScope.watchOf(context).isSupported)
-              OptionRow(
-                  icon: Icons.battery_saver_rounded,
-                  title: s.alwaysOn,
-                  onTap: () => _open(context, const AlwaysOnScreen()),
-                ),
-              if (HomeWidgets.isSupported)
-              OptionRow(
+                if (HomeWidgets.isSupported)
+                OptionRow(
                   icon: Icons.widgets_rounded,
                   title: s.widgets,
                   onTap: () => _open(context, const WidgetsScreen()),
                 ),
               ])),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(14, 0, 14, 16),
-                child: Text(s.alertsAlways, style: text.bodySmall),
-              ),
-              GroupTitle(s.appearance),
-              Segments<ThemeMode>(
-                options: [
-                  (ThemeMode.light, s.light),
-                  (ThemeMode.dark, s.dark),
-                  (ThemeMode.system, s.auto),
-                ],
-                picked: settings.themeMode,
-                onPick: (mode) => settings.themeMode = mode,
-              ),
-              const SizedBox(height: 14),
-              GroupTitle(s.language),
-              Segments<bool>(
-                options: const [(false, 'العربية'), (true, 'English')],
-                picked: settings.isEnglish,
-                onPick: (en) => settings.language = en ? 'en' : 'ar',
-              ),
-              const SizedBox(height: 20),
-              OptionGroup(children: [
-              OptionRow(
-                icon: Icons.help_outline_rounded,
-                title: s.howItWorks,
-                onTap: () => _open(context, const HelpScreen()),
-              ),
-              OptionRow(
-                icon: Icons.info_outline_rounded,
-                title: s.about,
-                onTap: () => showLicensePage(
-                  context: context,
-                  applicationName: s.appName,
-                  applicationVersion: appVersion,
+              Appear(order: 4, child: OptionGroup(children: [
+                OptionRow(
+                  icon: Icons.help_outline_rounded,
+                  title: s.howItWorks,
+                  onTap: () => _open(context, const HelpScreen()),
                 ),
-              ),
+                OptionRow(
+                  icon: Icons.info_outline_rounded,
+                  title: s.about,
+                  onTap: () => showLicensePage(
+                    context: context,
+                    applicationName: s.appName,
+                    applicationVersion: appVersion,
+                  ),
+                ),
+              ])),
+              // Apart from the rest, and quiet.
               if (store.can(Right.leave))
-              OptionRow(
-                icon: Icons.logout_rounded,
-                title: s.leave,
-                color: palette.danger,
-                onTap: () => _leave(context, store),
-              ),
-              ]),
+                Center(
+                  child: TextButton(
+                    style: TextButton.styleFrom(
+                      foregroundColor: palette.danger,
+                      minimumSize: const Size(120, 48),
+                    ),
+                    onPressed: () => _leave(context, store),
+                    child: Text(s.leave),
+                  ),
+                ),
             ],
           )),
         ),

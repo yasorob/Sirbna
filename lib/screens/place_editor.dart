@@ -10,6 +10,8 @@ import '../data/models.dart';
 import '../data/place_search.dart';
 import '../l10n/strings.dart';
 import '../theme.dart';
+import '../widgets/fold.dart';
+import '../widgets/option_row.dart';
 import '../widgets/base_map.dart';
 import '../widgets/layout.dart';
 import '../widgets/look_picker.dart';
@@ -255,7 +257,15 @@ class _PlaceEditorState extends State<PlaceEditor> {
                     errorText: _error,
                   ),
                 ),
-                _Title(s.icon),
+                const SizedBox(height: 20),
+                Raised(
+                  child: Column(
+                    children: [
+                      Fold(
+                        isFlat: true,
+                        icon: placeIcons[_shownIcon],
+                        title: s.iconAndColor,
+                        children: [
                 Wrap(
                   spacing: 8,
                   runSpacing: 4,
@@ -281,16 +291,15 @@ class _PlaceEditorState extends State<PlaceEditor> {
                   picked: _color,
                   onPick: (i) => setState(() => _color = i),
                 ),
-                _Title(s.radius(_radius.round())),
-                Slider(
-                  value: _radius,
-                  min: 100,
-                  max: 500,
-                  divisions: 8,
-                  label: '${_radius.round()}',
-                  onChanged: (v) => setState(() => _radius = v),
-                ),
-                _Title(s.tellUs),
+                        ],
+                      ),
+                      Divider(height: 1, color: palette.line),
+                      Fold(
+                        isFlat: true,
+                        icon: Icons.notifications_rounded,
+                        title: s.tellUs,
+                        note: _alerts ? s.alertOn(_alertOn) : s.noAlert,
+                        children: [
                 RadioGroup<AlertOn?>(
                   groupValue: _alerts ? _alertOn : null,
                   onChanged: (on) => setState(() {
@@ -305,6 +314,27 @@ class _PlaceEditorState extends State<PlaceEditor> {
                           value: on,
                           title: Text(on == null ? s.noAlert : s.alertOn(on)),
                         ),
+                    ],
+                  ),
+                ),
+                        ],
+                      ),
+                      Divider(height: 1, color: palette.line),
+                      Fold(
+                        isFlat: true,
+                        icon: Icons.radar_rounded,
+                        title: s.radius(_radius.round()),
+                        children: [
+                Slider(
+                  value: _radius,
+                  min: 100,
+                  max: 500,
+                  divisions: 8,
+                  label: '${_radius.round()}',
+                  onChanged: (v) => setState(() => _radius = v),
+                ),
+                        ],
+                      ),
                     ],
                   ),
                 ),

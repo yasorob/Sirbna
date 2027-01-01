@@ -7,6 +7,7 @@ import '../data/models.dart';
 import '../l10n/strings.dart';
 import '../theme.dart';
 import '../widgets/brand_header.dart';
+import '../widgets/fold.dart';
 import '../widgets/layout.dart';
 import '../widgets/member_pin.dart';
 import '../widgets/option_row.dart';
@@ -114,9 +115,16 @@ class FamilyScreen extends StatelessWidget {
                       onTap: () => _stepDown(context, store),
                     ),
                   ])),
-                  Text(s.speedAlerts, style: text.titleMedium),
-                  Text(s.speedAlertsNote, style: text.bodySmall),
-                  const SizedBox(height: 8),
+                  Appear(order: 2, child: Fold(
+                    icon: Icons.speed_rounded,
+                    title: s.speedAlerts,
+                    note: switch (store.family?.speedLimit) {
+                      null => s.noSpeedAlert,
+                      final limit => s.kmh(limit),
+                    },
+                    children: [
+                      Text(s.speedAlertsNote, style: text.bodySmall),
+                      const SizedBox(height: 14),
                   Wrap(
                     spacing: 8,
                     runSpacing: 8,
@@ -137,26 +145,20 @@ class FamilyScreen extends StatelessWidget {
                         ),
                     ],
                   ),
-                  const SizedBox(height: 18),
-                  Container(
-                    padding: const EdgeInsets.all(18),
-                    decoration: BoxDecoration(
-                      color: palette.soft,
-                      borderRadius: BorderRadius.circular(22),
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(s.adminCan, style: text.titleMedium),
-                        const SizedBox(height: 4),
-                        Text(s.adminCanNote, style: text.bodyMedium),
-                        if (iAmAdmin && onlyAdmin && members.length > 1) ...[
-                          const SizedBox(height: 10),
-                          Text(s.onlyAdmin, style: text.bodyMedium),
-                        ],
+                    ],
+                  )),
+                  const SizedBox(height: 16),
+                  Appear(order: 3, child: Fold(
+                    icon: Icons.help_outline_rounded,
+                    title: s.adminCan,
+                    children: [
+                      Text(s.adminCanNote, style: text.bodyMedium),
+                      if (iAmAdmin && onlyAdmin && members.length > 1) ...[
+                        const SizedBox(height: 10),
+                        Text(s.onlyAdmin, style: text.bodyMedium),
                       ],
-                    ),
-                  ),
+                    ],
+                  )),
                 ],
               ),
             ),

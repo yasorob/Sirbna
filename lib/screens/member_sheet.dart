@@ -10,6 +10,7 @@ import '../data/models.dart';
 import '../data/place_search.dart';
 import '../l10n/strings.dart';
 import '../theme.dart';
+import '../widgets/fold.dart';
 import '../widgets/code_card.dart';
 import '../widgets/member_pin.dart';
 import '../widgets/open_link.dart';
@@ -35,6 +36,21 @@ String whereabouts(S s, FamilyStore store, Member member) {
       (distance == null ? null : s.distance(distance));
   final ago = s.ago(updatedAt, store.now);
   return where == null ? ago : '$where · $ago';
+}
+
+/// The same in a word or two, for under a face. How long ago is only said once
+/// it matters.
+String whereShort(S s, FamilyStore store, Member member) {
+  if (member.isPausedAt(store.now)) return s.pausedShort;
+  final updatedAt = member.updatedAt;
+  if (updatedAt == null) return s.noLocationYet;
+  if (store.plans.tripOf(member.id) != null) return s.quick('#road');
+  final old = store.now.difference(updatedAt).inMinutes >= 30;
+  final ago = s.ago(updatedAt, store.now);
+  if (old) return ago;
+  final distance = member.isMe ? null : store.distanceTo(member);
+  return store.placeOf(member)?.name ??
+      (distance == null ? ago : s.distance(distance));
 }
 
 /// Everything about one person, and everything to do with them.
@@ -175,6 +191,18 @@ class _MemberSheet extends StatelessWidget {
     final mayRemove = store.can(Right.people) &&
         (iAmAdmin || member.role.index > Role.deputy.index);
     final alone = member.isMe;
+    void instead(Widget page) => Navigator.of(context)
+        .pushReplacement(MaterialPageRoute<void>(builder: (_) => page));
+    void showOnMap() {
+      Navigator.pop(context);
+      shell?.showMember(member.id);
+    }
+
+    Widget line(IconData icon, String title, VoidCallback onTap) => ListTile(
+          leading: Icon(icon),
+          title: Text(title),
+          onTap: onTap,
+        );
     return SafeArea(
       child: SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(20, 22, 20, 16),
@@ -222,74 +250,19 @@ class _MemberSheet extends StatelessWidget {
                 ),
               ],
             ),
-            if (position != null && shell != null) ...[
-              const SizedBox(height: 12),
-              ListTile(
-                leading: const Icon(Icons.map_rounded),
-                title: Text(s.showOnMap),
-                onTap: () {
+            const SizedBox(height: 24),
+            if (!alone && shell != null) ...[
+              FilledButton.icon(
+                icon: const Icon(Icons.lock_person_rounded),
+                label: Text(s.privateMessage),
+                onPressed: () {
                   Navigator.pop(context);
-                  shell?.showMember(member.id);
+                  shell?.openChat(member.id);
                 },
               ),
+              const SizedBox(height: 16),
             ],
-            if (position != null)
-              _Address(key: ValueKey(member.id), position: position),
-            if (member.isMe && store.plans.tripOf(member.id) != null)
-              ListTile(
-                leading: const Icon(Icons.wrong_location_rounded),
-                title: Text(s.endTrip),
-                subtitle: Text(s.etaNote),
-                onTap: () async {
-                  final navigator = Navigator.of(context);
-                  final ended =
-                      await runOrExplain(context, store.repository.stopTrip);
-                  if (ended) navigator.pop();
-                },
-              ),
-            for (final (icon, title, page) in [
-              (
-                Icons.route_rounded,
-                s.dayRoute,
-                RouteScreen(memberId: member.id) as Widget,
-              ),
-              if (!member.isMe)
-                (
-                  Icons.alarm_rounded,
-                  s.checks,
-                  ChecksScreen(memberId: member.id) as Widget,
-                ),
-            ])
-              ListTile(
-                leading: Icon(icon),
-                title: Text(title),
-                onTap: () => Navigator.of(context).pushReplacement(
-                  MaterialPageRoute<void>(builder: (_) => page),
-                ),
-              ),
-            if (member.isMe)
-              ListTile(
-                leading: const Icon(Icons.photo_camera_rounded),
-                title: Text(s.profile),
-                onTap: () => Navigator.of(context).pushReplacement(
-                  MaterialPageRoute<void>(
-                    builder: (_) => const ProfileScreen(),
-                  ),
-                ),
-              ),
-            if (!alone) ...[
-              const SizedBox(height: 10),
-              if (shell != null) ...[
-                FilledButton.icon(
-                  icon: const Icon(Icons.lock_person_rounded),
-                  label: Text(s.privateMessage),
-                  onPressed: () {
-                    Navigator.pop(context);
-                    shell?.openChat(member.id);
-                  },
-                ),
-                const SizedBox(height: 14),
-              ],
+            if (!alone)
               Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -303,64 +276,102 @@ class _MemberSheet extends StatelessWidget {
                     },
                   ),
                   RoundAction(
-                    icon: Icons.call_rounded,
-                    label: s.phoneCall,
-                    onTap: phone == null
-                        ? null
-                        : () => openLink(context, phoneLink(phone)),
-                  ),
-                  RoundAction(
-                    icon: Icons.chat_rounded,
-                    label: s.whatsApp,
-                    onTap: phone == null
-                        ? null
-                        : () => openLink(context, whatsAppLink(phone)),
-                  ),
-                  RoundAction(
                     icon: Icons.directions_rounded,
                     label: s.directions,
                     onTap: position == null
                         ? null
                         : () => openLink(context, directionsLink(position)),
                   ),
+                  if (shell != null)
+                    RoundAction(
+                      icon: Icons.map_rounded,
+                      label: s.showOnMap,
+                      onTap: position == null ? null : showOnMap,
+                    ),
                 ],
               ),
-              if (phone == null)
-                Padding(
-                  padding: const EdgeInsets.only(top: 8),
-                  child: Text(
-                    s.noNumber,
-                    textAlign: TextAlign.center,
-                    style: text.bodySmall,
-                  ),
-                ),
-              const SizedBox(height: 14),
-              if (store.me?.role != Role.child || store.can(Right.people))
+            const SizedBox(height: 12),
+            if (alone && position != null && shell != null)
+              line(Icons.map_rounded, s.showOnMap, showOnMap),
+            if (member.isMe && store.plans.tripOf(member.id) != null)
               ListTile(
-                leading: const Icon(Icons.replay_rounded),
-                title: Text(s.makeReturnCode),
-                subtitle: Text(s.returnHint),
-                onTap: () => _returnCode(context, store, member),
+                leading: const Icon(Icons.wrong_location_rounded),
+                title: Text(s.endTrip),
+                subtitle: Text(s.etaNote),
+                onTap: () async {
+                  final navigator = Navigator.of(context);
+                  final ended =
+                      await runOrExplain(context, store.repository.stopTrip);
+                  if (ended) navigator.pop();
+                },
               ),
-              if (iAmAdmin)
-                ListTile(
-                  leading: const Icon(Icons.shield_outlined),
-                  title: Text(s.roleAndRights),
-                  subtitle: Text(s.roleName(member.role)),
-                  onTap: () => Navigator.of(context).pushReplacement(
-                    MaterialPageRoute<void>(
-                      builder: (_) => RightsScreen(memberId: member.id),
+            if (position != null)
+              _Address(key: ValueKey(member.id), position: position),
+            line(
+              Icons.route_rounded,
+              s.dayRoute,
+              () => instead(RouteScreen(memberId: member.id)),
+            ),
+            if (alone)
+              line(
+                Icons.photo_camera_rounded,
+                s.profile,
+                () => instead(const ProfileScreen()),
+              )
+            else ...[
+              line(
+                Icons.alarm_rounded,
+                s.checks,
+                () => instead(ChecksScreen(memberId: member.id)),
+              ),
+              if (phone != null) ...[
+                line(
+                  Icons.call_rounded,
+                  s.phoneCall,
+                  () => openLink(context, phoneLink(phone)),
+                ),
+                line(
+                  Icons.chat_rounded,
+                  s.whatsApp,
+                  () => openLink(context, whatsAppLink(phone)),
+                ),
+              ],
+              // Rarely needed, and nothing to tap by mistake.
+              Fold(
+                isFlat: true,
+                title: s.moreOptions,
+                icon: Icons.tune_rounded,
+                padding: EdgeInsets.zero,
+                children: [
+                  if (store.me?.role != Role.child || store.can(Right.people))
+                    ListTile(
+                      leading: const Icon(Icons.replay_rounded),
+                      title: Text(s.makeReturnCode),
+                      subtitle: Text(s.returnHint),
+                      onTap: () => _returnCode(context, store, member),
                     ),
-                  ),
-                ),
-              if (mayRemove)
-                ListTile(
-                  leading: const Icon(Icons.person_remove_rounded),
-                  iconColor: context.palette.danger,
-                  textColor: context.palette.danger,
-                  title: Text(s.removeFromFamily),
-                  onTap: () => _remove(context, store, member),
-                ),
+                  if (iAmAdmin)
+                    ListTile(
+                      leading: const Icon(Icons.shield_outlined),
+                      title: Text(s.roleAndRights),
+                      subtitle: Text(s.roleName(member.role)),
+                      onTap: () => instead(RightsScreen(memberId: member.id)),
+                    ),
+                  if (mayRemove)
+                    ListTile(
+                      leading: const Icon(Icons.person_remove_rounded),
+                      iconColor: context.palette.danger,
+                      textColor: context.palette.danger,
+                      title: Text(s.removeFromFamily),
+                      onTap: () => _remove(context, store, member),
+                    ),
+                  if (phone == null)
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+                      child: Text(s.noNumber, style: text.bodySmall),
+                    ),
+                ],
+              ),
             ],
           ],
         ),

@@ -113,6 +113,24 @@ class _ChatScreenState extends State<ChatScreen> {
           padding: const EdgeInsets.fromLTRB(12, 16, 12, 10),
           child: Column(
             children: [
+              SizedBox(
+                height: 48,
+                child: ListView(
+                  scrollDirection: Axis.horizontal,
+                  children: [
+                    for (final idea in _ideas)
+                      Padding(
+                        padding: const EdgeInsetsDirectional.only(end: 8),
+                        child: ActionChip(
+                          label: Text(s.quick(idea)),
+                          backgroundColor: context.palette.soft,
+                          onPressed: () => Navigator.pop(context, idea),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 8),
               for (final (value, icon, label) in [
                 // A phone's browser offers its camera by itself.
                 if (!kIsWeb)
@@ -131,6 +149,10 @@ class _ChatScreenState extends State<ChatScreen> {
       ),
     );
     if (picked == null || !mounted) return;
+    if (picked is String && picked != 'here') {
+      _send(store, picked);
+      return;
+    }
     if (picked is! ImageSource) {
       _sendLocation(store, toId);
       return;
@@ -385,6 +407,13 @@ class _ChatScreenState extends State<ChatScreen> {
 
   final _arrived = <int>{};
 
+  /// Ready answers are offered when there is something to answer. They are
+  /// always behind the plus.
+  bool _isMyTurn(FamilyStore store) {
+    final last = store.linesWith(_with).firstOrNull;
+    return last == null || !last.isMine;
+  }
+
   Widget _composer(FamilyStore store, S s, {required bool showIdeas}) {
     final palette = context.palette;
     final text = Theme.of(context).textTheme;
@@ -417,7 +446,7 @@ class _ChatScreenState extends State<ChatScreen> {
                   ),
                 ],
               )
-            else if (showIdeas)
+            else if (showIdeas && _isMyTurn(store))
               SizedBox(
                 height: 42,
                 child: ListView(

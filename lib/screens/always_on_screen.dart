@@ -62,6 +62,10 @@ class _AlwaysOnScreenState extends State<AlwaysOnScreen> {
                       _Need(
                         need: need,
                         isMissing: watch.missing.contains(need),
+                        isNext: need ==
+                            watch.offered
+                                .where(watch.missing.contains)
+                                .firstOrNull,
                         isAsking: _asking == need,
                         onFix: () => _fix(watch, need),
                       ),
@@ -92,12 +96,14 @@ class _Need extends StatelessWidget {
   const _Need({
     required this.need,
     required this.isMissing,
+    required this.isNext,
     required this.isAsking,
     required this.onFix,
   });
 
   final WatchNeed need;
   final bool isMissing;
+  final bool isNext;
   final bool isAsking;
   final VoidCallback onFix;
 
@@ -127,7 +133,8 @@ class _Need extends StatelessWidget {
       margin: const EdgeInsets.only(bottom: 12),
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: isMissing ? palette.soft : palette.raised,
+        color: palette.raised,
+        boxShadow: palette.lift,
         borderRadius: BorderRadius.circular(24),
       ),
       child: Column(
@@ -146,10 +153,17 @@ class _Need extends StatelessWidget {
             const SizedBox(height: 4),
             Text(note, style: text.bodyMedium),
             const SizedBox(height: 12),
-            FilledButton(
-              onPressed: isAsking ? null : onFix,
-              child: Text(s.allow),
-            ),
+            // One clear next step. The others wait their turn.
+            if (isNext)
+              FilledButton(
+                onPressed: isAsking ? null : onFix,
+                child: Text(s.allow),
+              )
+            else
+              OutlinedButton(
+                onPressed: isAsking ? null : onFix,
+                child: Text(s.allow),
+              ),
           ],
         ],
       ),

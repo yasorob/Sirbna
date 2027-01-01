@@ -24,9 +24,9 @@ import '../widgets/run_or_explain.dart';
 import '../widgets/motion.dart';
 import 'always_on_screen.dart';
 import 'ask_sheet.dart';
-import 'invite_screen.dart';
 import 'map_cards.dart';
 import 'member_sheet.dart';
+import 'more_sheet.dart';
 import 'plan_sheets.dart';
 import 'search_screen.dart';
 import 'sos_screen.dart';
@@ -66,6 +66,12 @@ class MapScreenState extends State<MapScreen> {
 
   bool _expanded = false;
 
+  /// The family's sheet is pulled up.
+  bool _detailed = false;
+
+  /// The map last went to everyone, so that the button offers me, and back.
+  bool _sawAll = true;
+
   @override
   void dispose() {
     _map.dispose();
@@ -103,7 +109,10 @@ class MapScreenState extends State<MapScreen> {
       });
 
   void showSpot(FoundPlace spot, {double zoom = 17}) {
-    setState(() => _spot = spot);
+    setState(() {
+      _spot = spot;
+      _sawAll = false;
+    });
     _showAfterLayout(spot.position, zoom);
   }
 
@@ -111,7 +120,11 @@ class MapScreenState extends State<MapScreen> {
 
   void expand(bool on) {
     if (on == _expanded) return;
-    setState(() => _expanded = on);
+    setState(() {
+      _expanded = on;
+      _detailed = false;
+      if (!on && _spot == null && _kind == null) _sawAll = true;
+    });
     widget.onExpand?.call(on);
     if (!on && _spot == null && _kind == null) {
       // The family's sheet is back, and may lie over someone.
@@ -237,7 +250,10 @@ class MapScreenState extends State<MapScreen> {
             ? store.myPosition ?? member.position
             : member.position;
     if (position == null) return;
-    setState(() => _spot = null);
+    setState(() {
+      _spot = null;
+      _sawAll = false;
+    });
     _showAfterLayout(position, 17);
   }
 
@@ -336,6 +352,8 @@ class MapScreenState extends State<MapScreen> {
                 : _FamilySheet(
                     store: store,
                     asking: _asking,
+                    detailed: _detailed,
+                    onDetailed: (on) => setState(() => _detailed = on),
                     onAsk: () => _ask(store),
                     onExpand: () => expand(true),
                     isSide: wide,
@@ -356,7 +374,12 @@ class MapScreenState extends State<MapScreen> {
               onPositionChanged: _onMoved,
               onLongPress: (_, point) => _hold(point),
               onTap: (_, __) {
-                if (_spot != null) _closeFinds();
+                if (_spot != null) {
+                  _closeFinds();
+                } else if (_kind == null && !wide) {
+                  // Only the map, and everything back with the next tap.
+                  expand(!_expanded);
+                }
               },
               interactionOptions: const InteractionOptions(
                 flags: InteractiveFlag.all & ~InteractiveFlag.rotate,
@@ -479,11 +502,14 @@ class MapScreenState extends State<MapScreen> {
                 padding: const EdgeInsets.symmetric(horizontal: 14),
                 child: kind != null && _movedOn && spot == null
                     ? _LookHere(onTap: () => _look(kind, stay: true))
-                    // Little room: what is going on matters more than that
-                    // all is well.
-                    : _isTight(context) &&
-                            (spot != null ||
-                                !PlanChips.isEmpty(store) && _isFine(store))
+                    // Nothing is said while all is well.
+                    : spot != null && _isTight(context) ||
+                            _isFine(store) &&
+                                (_isTight(context) ||
+                                    store.myPosition != null &&
+                                        AppScope.watchOf(context)
+                                            .missing
+                                            .isEmpty)
                         ? const SizedBox.shrink()
                         : ListenableBuilder(
                             listenable: AppScope.watchOf(context),
@@ -511,24 +537,31 @@ class MapScreenState extends State<MapScreen> {
                       spacing: 8,
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        _MapButton(
-                          tooltip:
-                              _expanded ? s.shrinkMap : s.expandMap,
-                          icon: _expanded
-                              ? Icons.fullscreen_exit_rounded
-                              : Icons.fullscreen_rounded,
-                          onTap: () => expand(!_expanded),
-                        ),
-                        _MapButton(
-                          tooltip: s.showMe,
-                          icon: Icons.my_location_rounded,
-                          onTap: () => _showMe(store),
-                        ),
-                        if (store.members.length > 1)
+                        if (_expanded || wide)
+                          _MapButton(
+                            tooltip: _expanded ? s.shrinkMap : s.expandMap,
+                            icon: _expanded
+                                ? Icons.fullscreen_exit_rounded
+                                : Icons.fullscreen_rounded,
+                            onTap: () => expand(!_expanded),
+                          ),
+                        // One button that offers the other view.
+                        if (_expanded || _sawAll || store.members.length == 1)
+                          _MapButton(
+                            tooltip: s.showMe,
+                            icon: Icons.my_location_rounded,
+                            onTap: () {
+                              setState(() => _sawAll = false);
+                              _showMe(store);
+                            },
+                          ),
+                        if (store.members.length > 1 &&
+                            (_expanded || !_sawAll))
                           _MapButton(
                             tooltip: s.showEveryone,
                             icon: Icons.groups_rounded,
                             onTap: () {
+                              _sawAll = true;
                               _closeAll();
                               WidgetsBinding.instance.addPostFrameCallback((_) {
                                 if (mounted) _showEveryone(store);
@@ -864,10 +897,14 @@ class _Status extends StatelessWidget {
   }
 }
 
+/// The family at a glance, and the one thing most come here for. Pulling it up
+/// shows more about each person, and pulling it down leaves only the map.
 class _FamilySheet extends StatelessWidget {
   const _FamilySheet({
     required this.store,
     required this.asking,
+    required this.detailed,
+    required this.onDetailed,
     required this.onAsk,
     required this.onExpand,
     required this.isSide,
@@ -875,20 +912,15 @@ class _FamilySheet extends StatelessWidget {
 
   final FamilyStore store;
   final bool asking;
+
+  /// A line for each person instead of only the faces.
+  final bool detailed;
+  final ValueChanged<bool> onDetailed;
   final VoidCallback onAsk;
   final VoidCallback onExpand;
 
   /// Next to the map instead of over its bottom.
   final bool isSide;
-
-  Future<void> _invite(BuildContext context) => store.can(Right.invite)
-      ? Navigator.of(context).push(
-          MaterialPageRoute<void>(builder: (_) => const InviteScreen()),
-        )
-      : runOrExplain(
-          context,
-          () async => throw const FamilyException(FamilyError.notAllowed),
-        );
 
   @override
   Widget build(BuildContext context) {
@@ -898,6 +930,7 @@ class _FamilySheet extends StatelessWidget {
     final members = store.members;
     final alone = members.length == 1;
     final together = isShort(context) ? null : store.togetherAt;
+    final lines = isSide || detailed;
     final list = ListView(
       shrinkWrap: !isSide,
       padding: EdgeInsets.zero,
@@ -910,6 +943,22 @@ class _FamilySheet extends StatelessWidget {
           ),
       ],
     );
+    final people = isSide
+        ? Expanded(child: list)
+        : AnimatedSize(
+            duration: Duration(milliseconds: isStill(context) ? 1 : 260),
+            curve: Curves.easeOutCubic,
+            alignment: Alignment.topCenter,
+            child: lines
+                ? ConstrainedBox(
+                    constraints: BoxConstraints(
+                      maxHeight: MediaQuery.sizeOf(context).height *
+                          (_isTight(context) ? 0.3 : 0.42),
+                    ),
+                    child: list,
+                  )
+                : _Faces(store: store),
+          );
     final panel = MapPanel(
       isSide: isSide,
       child: Column(
@@ -918,122 +967,214 @@ class _FamilySheet extends StatelessWidget {
         children: [
           if (!isSide)
             Center(
-              child: Container(
-                width: 40,
-                height: 4,
-                margin: const EdgeInsets.only(bottom: 10),
-                decoration: BoxDecoration(
-                  color: palette.muted.withValues(alpha: 0.35),
-                  borderRadius: BorderRadius.circular(2),
-                ),
-              ),
-            ),
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  store.family?.name ?? '',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: text.titleLarge,
-                ),
-              ),
-              if (!alone)
-                IconButton(
-                  tooltip: s.inviteSomeone,
-                  color: palette.accent,
-                  style: IconButton.styleFrom(
-                    backgroundColor: palette.soft,
+              child: Tooltip(
+                message: s.expandMap,
+                child: Semantics(
+                  button: true,
+                  label: s.expandMap,
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(12),
+                    onTap: onExpand,
+                    child: SizedBox(
+                      width: 88,
+                      height: 26,
+                      child: Center(
+                        child: Container(
+                          width: 36,
+                          height: 4,
+                          decoration: BoxDecoration(
+                            color: palette.muted.withValues(alpha: 0.3),
+                            borderRadius: BorderRadius.circular(2),
+                          ),
+                        ),
+                      ),
+                    ),
                   ),
-                  onPressed: () => _invite(context),
-                  icon: const Icon(Icons.person_add_alt_1_rounded),
                 ),
-            ],
-          ),
-          const SizedBox(height: 6),
-          if (together != null) _Together(place: together),
-          if (isSide)
-            Expanded(child: list)
-          else
-            ConstrainedBox(
-              constraints: BoxConstraints(
-                maxHeight: MediaQuery.sizeOf(context).height *
-                    (_isTight(context) ? 0.18 : 0.24),
               ),
-              child: list,
             ),
-          const SizedBox(height: 10),
-          if (alone)
+          Semantics(
+            button: !isSide && !alone,
+            hint: isSide || alone
+                ? null
+                : detailed
+                    ? s.hideDetails
+                    : s.showDetails,
+            child: InkWell(
+              borderRadius: BorderRadius.circular(12),
+              onTap: isSide || alone ? null : () => onDetailed(!detailed),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 2),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        store.family?.name ?? '',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: text.titleLarge?.copyWith(fontSize: 20),
+                      ),
+                    ),
+                    if (!isSide && !alone)
+                      AnimatedRotation(
+                        turns: detailed ? 0.5 : 0,
+                        duration: const Duration(milliseconds: 240),
+                        child: Icon(
+                          Icons.keyboard_arrow_up_rounded,
+                          color: palette.muted,
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+          SizedBox(height: isShort(context) ? 6 : 12),
+          if (together != null) _Together(place: together),
+          people,
+          SizedBox(height: isShort(context) ? 8 : 16),
+          if (alone) ...[
             FilledButton.icon(
-              onPressed: () => _invite(context),
+              onPressed: () => openInvite(context),
               icon: const Icon(Icons.person_add_alt_1_rounded),
               label: Text(s.inviteFamily),
-            )
-          else
-            Pressable(
-              child: FilledButton.icon(
-                onPressed: asking ? null : onAsk,
-                icon: const Icon(Icons.question_answer_rounded, size: 21),
-                label: Text(asking ? s.asking : s.whereAreYou),
-              ),
             ),
-          if (!alone)
-            Padding(
-              padding: const EdgeInsets.only(top: 8),
-              child: Row(
-                spacing: 8,
+            if (!_isTight(context)) ...[
+              const SizedBox(height: 8),
+              Text(
+                s.aloneNote,
+                textAlign: TextAlign.center,
+                style: text.bodySmall,
+              ),
+            ],
+          ] else
+            Row(
+              children: [
+                Expanded(
+                  child: Pressable(
+                    child: FilledButton(
+                      onPressed: asking ? null : onAsk,
+                      child: Text(asking ? s.asking : s.whereAreYou),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Pressable(
+                  child: IconButton(
+                    tooltip: s.more,
+                    color: palette.accent,
+                    style: IconButton.styleFrom(
+                      backgroundColor: palette.soft,
+                      fixedSize: const Size.square(54),
+                    ),
+                    onPressed: () => showMoreSheet(context),
+                    icon: const Icon(Icons.add_rounded, size: 28),
+                  ),
+                ),
+              ],
+            ),
+        ],
+      ),
+    );
+    if (isSide) return panel;
+    return GestureDetector(
+      onVerticalDragEnd: (drag) {
+        final speed = drag.primaryVelocity ?? 0;
+        if (speed < -250 && !alone) onDetailed(true);
+        if (speed > 250) detailed ? onDetailed(false) : onExpand();
+      },
+      child: panel,
+    );
+  }
+}
+
+/// Everyone in one row: the face, the name and where they are.
+class _Faces extends StatelessWidget {
+  const _Faces({required this.store});
+
+  final FamilyStore store;
+
+  @override
+  Widget build(BuildContext context) {
+    final scale = MediaQuery.textScalerOf(context).scale(10) / 10;
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      clipBehavior: Clip.none,
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        spacing: 8,
+        children: [
+          for (final (i, member) in store.members.indexed)
+            SizedBox(
+              width: 84 * scale.clamp(1, 1.4),
+              child: _face(context, member, lookColor(member.color, i)),
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _face(BuildContext context, Member member, Color color) {
+    final s = S.of(context);
+    final palette = context.palette;
+    final text = Theme.of(context).textTheme;
+    final paused = member.isPausedAt(store.now);
+    final reply = store.recentReplyOf(member);
+    final battery = member.battery;
+    final low = battery != null && battery <= 20 && !paused;
+    return Semantics(
+      button: true,
+      child: Pressable(
+        child: InkWell(
+          borderRadius: BorderRadius.circular(20),
+          onTap: () => showMemberSheet(context, member.id),
+          child: Column(
+            children: [
+              Stack(
+                clipBehavior: Clip.none,
                 children: [
-                  for (final (icon, label, onTap) in [
-                    (
-                      Icons.navigation_rounded,
-                      s.onMyWay,
-                      () => goThere(context),
-                    ),
-                    if (store.can(Right.meet) || store.plans.meetup != null)
-                    (
-                      Icons.flag_rounded,
-                      s.meetUp,
-                      () => store.plans.meetup == null
-                          ? planMeetup(context)
-                          : showMeetup(context),
-                    ),
-                  ])
-                    Expanded(
-                      child: TextButton.icon(
-                        style: TextButton.styleFrom(
-                          backgroundColor: palette.soft,
-                          minimumSize: const Size.fromHeight(44),
-                        ),
-                        onPressed: onTap,
-                        icon: Icon(icon, size: 20),
-                        label: Text(
-                          label,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
+                  MemberAvatar(
+                    member: member,
+                    color: paused ? SirbnaColors.slate : color,
+                    radius: 27,
+                  ),
+                  // Only when it is worth knowing.
+                  if (low)
+                    PositionedDirectional(
+                      end: -4,
+                      bottom: -2,
+                      child: CircleAvatar(
+                        radius: 12,
+                        backgroundColor: palette.surface,
+                        child: Icon(
+                          Icons.battery_alert_rounded,
+                          size: 17,
+                          color: palette.danger,
+                          semanticLabel: s.battery(battery),
                         ),
                       ),
                     ),
                 ],
               ),
-            )
-          else if (!_isTight(context)) ...[
-            const SizedBox(height: 6),
-            Text(
-              s.aloneNote,
-              textAlign: TextAlign.center,
-              style: text.bodySmall,
-            ),
-          ],
-        ],
+              const SizedBox(height: 8),
+              Text(
+                member.isMe ? s.me : member.name,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: text.titleMedium?.copyWith(fontSize: 15, height: 1.3),
+              ),
+              Text(
+                reply != null ? s.quick(reply) : whereShort(s, store, member),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: text.bodySmall?.copyWith(
+                  color: reply != null ? palette.accent : palette.muted,
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
-    );
-    if (isSide) return panel;
-    // Pulling it down gives the map the whole screen.
-    return GestureDetector(
-      onVerticalDragEnd: (drag) {
-        if ((drag.primaryVelocity ?? 0) > 250) onExpand();
-      },
-      child: panel,
     );
   }
 }

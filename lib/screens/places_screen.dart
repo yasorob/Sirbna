@@ -17,10 +17,47 @@ import '../widgets/open_link.dart';
 import '../widgets/option_row.dart';
 import '../widgets/motion.dart';
 import 'checks_screen.dart';
+import 'history_screen.dart';
 import 'place_editor.dart';
 
+/// The family's places, and who came to them and left.
 class PlacesScreen extends StatelessWidget {
-  const PlacesScreen({super.key});
+  const PlacesScreen({super.key, required this.showsHistory});
+
+  final ValueNotifier<bool> showsHistory;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = S.of(context);
+    return ValueListenableBuilder(
+      valueListenable: showsHistory,
+      builder: (context, history, _) => Column(
+        children: [
+          BrandHeader(title: s.places),
+          Narrow(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+              child: Segments<bool>(
+                options: [(false, s.places), (true, s.history)],
+                picked: history,
+                onPick: (on) => showsHistory.value = on,
+              ),
+            ),
+          ),
+          Expanded(
+            child: TabFade(
+              tab: history ? 1 : 0,
+              child: history ? const HistoryScreen() : const _Places(),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _Places extends StatelessWidget {
+  const _Places();
 
   void _edit(BuildContext context, Place place) => Navigator.of(context).push(
         MaterialPageRoute<void>(builder: (_) => PlaceEditor(place: place)),
@@ -74,10 +111,9 @@ class PlacesScreen extends StatelessWidget {
     final mayChange = store.can(Right.places);
     return Column(
       children: [
-        BrandHeader(title: s.places, subtitle: s.placesNote),
         Expanded(
           child: Narrow(child: ListView(
-            padding: const EdgeInsets.fromLTRB(16, 18, 16, 8),
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
             children: [
               if (store.places.isEmpty) ...[
                 EmptyFlight(text: s.placesEmpty),

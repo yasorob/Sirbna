@@ -37,7 +37,7 @@ class MapPanel extends StatelessWidget {
       ),
       padding: isSide
           ? EdgeInsets.fromLTRB(16, padding.top + 10, 16, padding.bottom + 10)
-          : EdgeInsets.fromLTRB(20, 16, 20, padding.bottom + 12),
+          : EdgeInsets.fromLTRB(20, 2, 20, padding.bottom + 16),
       // So that taps in here show.
       child: Material(type: MaterialType.transparency, child: child),
     );

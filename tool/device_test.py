@@ -386,7 +386,6 @@ def check_map(mom):
     shot("full-map")
     back()
     wait("back returns from the whole screen", shows("Where are you?"), 15)
-    tap('Show the whole family')
     time.sleep(4)
     shot("family")
 

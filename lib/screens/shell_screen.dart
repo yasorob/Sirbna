@@ -28,7 +28,6 @@ import 'account_screen.dart';
 import 'arrival_sheet.dart';
 import 'call_screen.dart';
 import 'chat_screen.dart';
-import 'history_screen.dart';
 import 'map_screen.dart';
 import 'place_editor.dart';
 import 'places_screen.dart';
@@ -186,7 +185,18 @@ class ShellScreenState extends State<ShellScreen>
     _mapKey.currentState?.showMember(memberId);
   }
 
-  void openPlaces() => _open(2);
+  void openPlaces() {
+    _history.value = false;
+    _open(2);
+  }
+
+  /// Who came and went, next to the places themselves.
+  void openHistory() {
+    _history.value = true;
+    _open(2);
+  }
+
+  final _history = ValueNotifier(false);
 
   /// The chat with one person, or with everyone.
   void openChat(String? withId) {
@@ -586,12 +596,6 @@ class ShellScreenState extends State<ShellScreen>
         badge: 0,
       ),
       (
-        icon: Icons.history_rounded,
-        selectedIcon: Icons.history_rounded,
-        label: s.history,
-        badge: 0,
-      ),
-      (
         icon: Icons.person_outline_rounded,
         selectedIcon: Icons.person_rounded,
         label: s.account,
@@ -609,8 +613,7 @@ class ShellScreenState extends State<ShellScreen>
           onExpand: (on) => setState(() => _fullMap = on),
         ),
         ChatScreen(onShowOnMap: _showOnMap),
-        const PlacesScreen(),
-        const HistoryScreen(),
+        PlacesScreen(showsHistory: _history),
         const AccountScreen(),
       ],
     ),

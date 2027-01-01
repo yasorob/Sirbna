@@ -213,6 +213,18 @@ class S {
   String get history => _('السجل', 'History');
   String get account => _('حسابي', 'Me');
 
+  String get more => _('المزيد', 'More');
+  String get moreTitle => _('وش تبي تسوي؟', 'What would you like to do?');
+  String get moreOptions => _('خيارات أكثر', 'More options');
+  String get showDetails => _('اعرض التفاصيل', 'Show details');
+  String get hideDetails => _('اخفِ التفاصيل', 'Hide details');
+  String get alertsPage => _('التنبيهات والأصوات', 'Alerts and sounds');
+  String get alertsPageNote =>
+      _('اختر وش يوصلك، وكيف.', 'Choose what reaches you, and how.');
+  String get lookPage => _('المظهر واللغة', 'Look and language');
+  String get iconAndColor => _('الرمز واللون', 'Icon and color');
+  String get pausedShort => _('متوقفة', 'Paused');
+
   // Map -----------------------------------------------------------------------
 
   String get visible => _('مكانك ظاهر للعائلة', 'Your family can see you');

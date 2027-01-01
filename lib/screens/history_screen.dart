@@ -7,7 +7,6 @@ import '../data/family_store.dart';
 import '../data/models.dart';
 import '../l10n/strings.dart';
 import '../theme.dart';
-import '../widgets/brand_header.dart';
 import '../widgets/layout.dart';
 import '../widgets/member_pin.dart';
 import '../widgets/motion.dart';
@@ -42,7 +41,6 @@ class _HistoryScreenState extends State<HistoryScreen> {
     }
     return Column(
       children: [
-        BrandHeader(title: s.history, subtitle: s.historyNote),
         if (store.members.length > 1)
           SizedBox(
             height: 62,
