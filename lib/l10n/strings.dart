@@ -799,7 +799,7 @@ class S {
           ),
         Right.leave => _('الخروج من العائلة', 'Leave the family'),
       };
-  String get rightsBack => _('رجّع الأساسي للدور', 'Back to the usual');
+  String get rightsBack => _('إعادة ضبط الصلاحيات', 'Reset to default');
   String get rightsTold => _(
         'العائلة تعرف إن الصلاحيات تغيّرت، وكل واحد يشوف صلاحياته في «حسابي».',
         'The family is told that this changed, and everyone sees their own rights under “Me”.',
