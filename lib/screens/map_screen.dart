@@ -1586,7 +1586,7 @@ class _MemberRow extends StatelessWidget {
               .findAncestorStateOfType<MapScreenState>()
               ?.meet(member.id),
       child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 7),
+        padding: EdgeInsets.symmetric(vertical: isShort(context) ? 6 : 12),
         child: Row(
           children: [
             MemberAvatar(
