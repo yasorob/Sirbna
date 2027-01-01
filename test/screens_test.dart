@@ -321,7 +321,9 @@ void main() {
       PlaceSearch.shared = FakePhoton().search;
       await tester.tap(find.text(s.searchMap));
       await shoot('search');
-      final shellNow = tester.state<ShellScreenState>(find.byType(ShellScreen));
+      final shellNow = tester.state<ShellScreenState>(
+        find.byType(ShellScreen, skipOffstage: false),
+      );
       Navigator.of(shellNow.context).pop();
       await settle();
       shellNow.showMember('sara');
