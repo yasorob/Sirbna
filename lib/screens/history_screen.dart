@@ -7,7 +7,6 @@ import '../data/family_store.dart';
 import '../data/models.dart';
 import '../l10n/strings.dart';
 import '../theme.dart';
-import '../widgets/layout.dart';
 import '../widgets/member_pin.dart';
 import '../widgets/motion.dart';
 import '../widgets/option_row.dart';

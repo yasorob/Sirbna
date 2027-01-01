@@ -14,6 +14,7 @@ import 'screens/intro_screen.dart';
 import 'screens/shell_screen.dart';
 import 'screens/welcome_screen.dart';
 import 'theme.dart';
+import 'widgets/layout.dart';
 
 class SirbnaApp extends StatelessWidget {
   const SirbnaApp({
