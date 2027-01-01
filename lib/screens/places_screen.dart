@@ -206,7 +206,6 @@ class _Places extends StatelessWidget {
     final store = StoreScope.of(context);
     final s = S.of(context);
     final palette = context.palette;
-    final text = Theme.of(context).textTheme;
     final mayChange = store.can(Right.places);
     return Padding(
       padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
