@@ -250,6 +250,11 @@ class ShellScreenState extends State<ShellScreen>
     return mounted && _store.members.isNotEmpty;
   }
 
+  bool get _isInFront => switch (WidgetsBinding.instance.lifecycleState) {
+        null || AppLifecycleState.resumed => true,
+        _ => false,
+      };
+
   Future<void> _takeShared() async {
     final text = await HomeWidgets.takeShared();
     if (text != null && await _isReady()) await saveShared(text);
@@ -319,7 +324,12 @@ class ShellScreenState extends State<ShellScreen>
   /// Opens what a widget or a notification stands for.
   Future<void> openTap(Uri uri) async {
     final ready = await _isReady();
-    debugPrint('Tapped ${uri.host}: $ready');
+    // The tap comes a moment before the app is in front again, when nothing is
+    // drawn yet.
+    for (var i = 0; i < 20 && mounted && !_isInFront; i++) {
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+    }
+    debugPrint('Tapped ${uri.host}: $ready, in front: $_isInFront');
     if (!ready || !mounted) return;
     if (uri.host == 'call') {
       final id = uri.queryParameters['id'];

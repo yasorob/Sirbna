@@ -223,6 +223,7 @@ class S {
       _('اختر وش يوصلك، وكيف.', 'Choose what reaches you, and how.');
   String get lookPage => _('المظهر واللغة', 'Look and language');
   String get iconAndColor => _('الرمز واللون', 'Icon and color');
+  String get noLocationShort => _('بدون موقع', 'No location');
   String get pausedShort => _('متوقفة', 'Paused');
 
   // Map -----------------------------------------------------------------------

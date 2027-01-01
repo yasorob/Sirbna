@@ -43,7 +43,7 @@ String whereabouts(S s, FamilyStore store, Member member) {
 String whereShort(S s, FamilyStore store, Member member) {
   if (member.isPausedAt(store.now)) return s.pausedShort;
   final updatedAt = member.updatedAt;
-  if (updatedAt == null) return s.noLocationYet;
+  if (updatedAt == null) return s.noLocationShort;
   if (store.plans.tripOf(member.id) != null) return s.quick('#road');
   final old = store.now.difference(updatedAt).inMinutes >= 30;
   final ago = s.ago(updatedAt, store.now);
