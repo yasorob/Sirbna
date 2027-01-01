@@ -21,6 +21,7 @@ import 'plan_sheets.dart';
 import 'profile_screen.dart';
 import 'rights_screen.dart';
 import 'route_screen.dart';
+import 'search_screen.dart';
 import 'shell_screen.dart';
 
 /// Where someone is, in a few words.
@@ -291,6 +292,17 @@ class _MemberSheet extends StatelessWidget {
                 ],
               ),
             const SizedBox(height: 12),
+            if (position != null && shell != null)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
+                child: NearbyRow(
+                  title: alone ? s.nearMe : s.nearWhom(member.name),
+                  onPick: (kind) {
+                    Navigator.pop(context);
+                    shell?.showNear(member.id, kind);
+                  },
+                ),
+              ),
             if (alone && position != null && shell != null)
               line(Icons.map_rounded, s.showOnMap, showOnMap),
             if (member.isMe && store.plans.tripOf(member.id) != null)

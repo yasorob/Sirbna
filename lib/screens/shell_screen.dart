@@ -188,6 +188,13 @@ class ShellScreenState extends State<ShellScreen>
     _mapKey.currentState?.showMember(memberId);
   }
 
+  /// Food, coffee and the rest, around someone.
+  void showNear(String memberId, Nearby kind) {
+    if (!mounted) return;
+    _open(0);
+    _mapKey.currentState?.showNear(memberId, kind);
+  }
+
   void openPlaces() {
     _history.value = false;
     _open(2);

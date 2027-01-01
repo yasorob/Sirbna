@@ -256,6 +256,8 @@ class S {
   String get searchHere => _('ابحث هنا', 'Search this area');
   String get clear => _('امسح', 'Clear');
   String get aroundHere => _('قريب من هنا', 'Around here');
+  String get nearMe => _('قريب منك', 'Near you');
+  String nearWhom(String name) => _('قريب من $name', 'Near $name');
   String get recent => _('بحثت عنها قبل شوي', 'Recent');
   String get nothingFound => _(
         'ما لقينا شي. جرّب اسم أقصر، أو بالإنجليزي.',
@@ -1328,8 +1330,8 @@ class S {
           IconKey.map,
           _('البحث على الخريطة', 'Searching the map'),
           _(
-            'ابحث عن أي مكان من فوق الخريطة، أو اضغط مطوّل على أي نقطة تعرف وش فيها. تقدر ترسلها للعائلة أو تحفظها. البحث من خدمة Photon المجانية: يوصلها اللي كتبته والمنطقة اللي على الخريطة، وما توصلها أسماؤكم. وعنوان الشخص ما ينطلب إلا إذا ضغطت «وش العنوان؟».',
-            "Search for any place from the top of the map, or press and hold anywhere to see what is there. You can send it to the family or save it. The search is Photon, a free service: it gets what you typed and the area on the map, never your names. A person's address is only looked up when you tap “What’s the address?”.",
+            'ابحث عن أي مكان من فوق الخريطة، أو اضغط مطوّل على أي نقطة تحط دبوس وتعرف وش فيها. تقدر ترسلها للعائلة أو تحفظها. وعشان تشوف المطاعم والكافيهات وغيرها، حط دبوس أو اختر شخص على الخريطة، وتطلع لك اللي حوله. البحث من خدمة Photon المجانية: يوصلها اللي كتبته والمنطقة اللي على الخريطة، وما توصلها أسماؤكم. وعنوان الشخص ما ينطلب إلا إذا ضغطت «وش العنوان؟».',
+            "Search for any place from the top of the map, or press and hold anywhere to drop a pin and see what is there. You can send it to the family or save it. For food, coffee and the rest, drop a pin or pick a person on the map, and you get what is around them. The search is Photon, a free service: it gets what you typed and the area on the map, never your names. A person's address is only looked up when you tap “What’s the address?”.",
           ),
         ),
         (

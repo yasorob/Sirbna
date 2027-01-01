@@ -59,6 +59,11 @@ class MapScreenState extends State<MapScreen> {
   /// there are. Null places means still looking.
   Nearby? _kind;
   LatLng? _lookedAt;
+
+  /// The person or the pin that places are looked for around. Around everyone
+  /// at once there may be nothing but the desert between two cities.
+  String? _nearId;
+  FoundPlace? _pin;
   ({List<FoundPlace> places, bool failed})? _found;
 
   /// The map was moved away from where the places were looked for.
@@ -148,15 +153,43 @@ class MapScreenState extends State<MapScreen> {
       case final Member member:
         showMember(member.id);
       case final FoundPlace place:
-        setState(() => _kind = null);
+        setState(_forget);
         showSpot(place);
-      case final Nearby kind:
-        await _look(kind);
     }
   }
 
-  Future<void> _look(Nearby kind, {bool stay = false}) async {
-    final at = _map.camera.center;
+  void _forget() {
+    _kind = null;
+    _found = null;
+    _nearId = null;
+    _pin = null;
+  }
+
+  LatLng? _positionOf(FamilyStore store, String? memberId) {
+    final member = store.memberById(memberId);
+    return member != null && member.isMe
+        ? store.myPosition ?? member.position
+        : member?.position;
+  }
+
+  /// What is around this person.
+  void showNear(String memberId, Nearby kind) {
+    final at = _positionOf(StoreScope.read(context), memberId);
+    if (at == null) return;
+    setState(() {
+      _pin = null;
+      _nearId = memberId;
+      _sawAll = false;
+    });
+    _look(kind, at: at);
+  }
+
+  /// Around the pin or the person, or [at] another spot.
+  Future<void> _look(Nearby kind, {LatLng? at, bool stay = false}) async {
+    at ??= _pin?.position ??
+        _positionOf(StoreScope.read(context), _nearId) ??
+        _map.camera.center;
+    if (!stay) _showAfterLayout(at, 15);
     setState(() {
       _spot = null;
       _kind = kind;
@@ -174,15 +207,17 @@ class MapScreenState extends State<MapScreen> {
     }
     // Closed, or looking for something else by now.
     if (!mounted || _kind != kind || _lookedAt != at) return;
+    final from = at;
     final sorted = [...places]..sort(
-        (a, b) => metersBetween(at, a.position)
-            .compareTo(metersBetween(at, b.position)),
+        (a, b) => metersBetween(from, a.position)
+            .compareTo(metersBetween(from, b.position)),
       );
     setState(() => _found = (places: sorted, failed: failed));
     if (sorted.isEmpty || stay) return;
+    final middle = at;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) {
-        _fit([at, for (final place in sorted.take(6)) place.position]);
+        _fit([middle, for (final place in sorted.take(6)) place.position]);
       }
     });
   }
@@ -192,23 +227,28 @@ class MapScreenState extends State<MapScreen> {
         if (_spot != null && _kind != null) {
           _spot = null;
         } else {
-          _spot = null;
+          // And from the many back to the pin they are around.
+          _spot = _kind == null ? null : _pin;
+          if (_kind == null) _nearId = null;
           _kind = null;
           _found = null;
+          _pin = null;
         }
       });
 
   void _closeAll() => setState(() {
         _spot = null;
-        _kind = null;
-        _found = null;
+        _forget();
       });
 
   /// Press and hold: what is here?
   Future<void> _hold(LatLng point) async {
     final english = S.of(context).en;
     final held = FoundPlace(name: '', position: point);
-    setState(() => _spot = held);
+    setState(() {
+      _forget();
+      _spot = held;
+    });
     try {
       final here = await PlaceSearch.shared.at(point, english: english);
       if (!mounted || _spot != held || here == null) return;
@@ -228,7 +268,8 @@ class MapScreenState extends State<MapScreen> {
   void _onMoved(MapCamera camera, bool byHand) {
     final at = _lookedAt;
     if (!byHand || _kind == null || at == null || _found == null) return;
-    final away = metersBetween(at, camera.center) > 700;
+    // From far away there is no one spot to look around.
+    final away = camera.zoom >= 12 && metersBetween(at, camera.center) > 700;
     if (away != _movedOn) setState(() => _movedOn = away);
   }
 
@@ -243,7 +284,20 @@ class MapScreenState extends State<MapScreen> {
     }
   }
 
+  String? _nearName(S s, FamilyStore store) {
+    final member = store.memberById(_nearId);
+    if (member != null) return member.isMe ? s.nearMe : s.nearWhom(member.name);
+    final pin = _pin;
+    if (pin == null) return null;
+    return s.nearWhom(pin.name.isEmpty ? s.thisSpot : pin.name);
+  }
+
   void _showMe(FamilyStore store) {
+    setState(() {
+      _spot = null;
+      _forget();
+      _nearId = store.me?.id;
+    });
     final position = store.myPosition ?? store.me?.position;
     if (position == null) {
       unawaited(store.fixLocation());
@@ -263,6 +317,8 @@ class MapScreenState extends State<MapScreen> {
     if (position == null) return;
     setState(() {
       _spot = null;
+      _forget();
+      _nearId = memberId;
       _sawAll = false;
     });
     _showAfterLayout(position, 17);
@@ -298,8 +354,9 @@ class MapScreenState extends State<MapScreen> {
       _moveTo(spots.first, 17);
       return;
     }
-    // The kinds of places take a row of their own on the whole screen.
-    final top = (isShort(context) ? 160.0 : 200.0) + (_expanded ? 40 : 0) +
+    // The kinds of places take a row of their own.
+    final top = (isShort(context) ? 160.0 : 200.0) +
+        (_kind != null || _nearId != null ? 40 : 0) +
         (PlanChips.isEmpty(StoreScope.read(context)) ? 0 : 42);
     // However tall the sheet is, some of the map has to be left.
     final most = math.max(
@@ -348,10 +405,26 @@ class MapScreenState extends State<MapScreen> {
     final kind = _kind;
     final finding = spot != null || kind != null;
     final sheet = spot != null
-        ? SpotCard(spot: spot, isSide: wide, onClose: _closeFinds)
+        ? SpotCard(
+            spot: spot,
+            isSide: wide,
+            onClose: _closeFinds,
+            // One of the places found is not where to look from.
+            onNearby: kind != null
+                ? null
+                : (each) {
+                    setState(() {
+                      _nearId = null;
+                      _pin = spot;
+                    });
+                    _look(each);
+                  },
+          )
         : kind != null
             ? NearbyCard(
                 kind: kind,
+                near: _nearName(s, store),
+                from: _lookedAt,
                 found: _found,
                 isSide: wide,
                 onPick: showSpot,
@@ -389,6 +462,7 @@ class MapScreenState extends State<MapScreen> {
                   _closeFinds();
                 } else if (_kind == null && !wide) {
                   // Only the map, and everything back with the next tap.
+                  if (_nearId != null) setState(() => _nearId = null);
                   expand(!_expanded);
                 }
               },
@@ -433,7 +507,7 @@ class MapScreenState extends State<MapScreen> {
                         ),
                   ],
                 ),
-              if (spot != null)
+              if (spot ?? _pin case final spot?)
                 MarkerLayer(
                   markers: [
                     Marker(
@@ -491,7 +565,8 @@ class MapScreenState extends State<MapScreen> {
                   ],
                 ),
               ),
-              if (_expanded)
+              // Only around someone, or around a pin.
+              if (spot == null && (kind != null || _nearId != null))
                 SingleChildScrollView(
                   scrollDirection: Axis.horizontal,
                   padding: const EdgeInsets.fromLTRB(14, 0, 14, 8),
@@ -502,7 +577,7 @@ class MapScreenState extends State<MapScreen> {
                         NearbyChip(
                           kind: each,
                           isOn: each == kind,
-                          onTap: () => each == kind ? _closeAll() : _look(each),
+                          onTap: () => each == kind ? _closeFinds() : _look(each),
                         ),
                     ],
                   ),
@@ -512,7 +587,15 @@ class MapScreenState extends State<MapScreen> {
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 14),
                 child: kind != null && _movedOn && spot == null
-                    ? _LookHere(onTap: () => _look(kind, stay: true))
+                    ? _LookHere(
+                        onTap: () {
+                          setState(() {
+                            _nearId = null;
+                            _pin = null;
+                          });
+                          _look(kind, at: _map.camera.center, stay: true);
+                        },
+                      )
                     // Nothing is said while all is well.
                     : spot != null && _isTight(context) ||
                             _isFine(store) &&

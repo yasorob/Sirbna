@@ -17,14 +17,14 @@ import '../widgets/open_link.dart';
 
 /// Finds the family, their places, and anything else on the map.
 ///
-/// Returns a [Member], a [FoundPlace] or a [Nearby], whichever was picked.
+/// Returns a [Member] or a [FoundPlace], whichever was picked.
 class SearchScreen extends StatefulWidget {
   const SearchScreen({super.key, required this.near, this.onlyPlaces = false});
 
   /// Where the map is.
   final LatLng near;
 
-  /// For finding a spot to save, where people and kinds make no sense.
+  /// For finding a spot to save, where people make no sense.
   final bool onlyPlaces;
 
   @override
@@ -195,20 +195,6 @@ class _SearchScreenState extends State<SearchScreen> {
                 child: ListView(
                   padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
                   children: [
-                    if (words.isEmpty && !widget.onlyPlaces) ...[
-                      _Title(s.aroundHere),
-                      Wrap(
-                        spacing: 8,
-                        runSpacing: 8,
-                        children: [
-                          for (final kind in Nearby.values)
-                            NearbyChip(
-                              kind: kind,
-                              onTap: () => Navigator.pop(context, kind),
-                            ),
-                        ],
-                      ),
-                    ],
                     if (words.isEmpty && _recent.isNotEmpty) ...[
                       _Title(s.recent),
                       for (final place in _recent) _placeRow(store, s, place),
@@ -335,25 +321,61 @@ double metersBetween(LatLng a, LatLng b) =>
 
 IconData foundIcon(String icon) => placeIcons[icon] ?? Icons.place_rounded;
 
+/// The kinds of places to look for around someone, or around a pin.
+class NearbyRow extends StatelessWidget {
+  const NearbyRow({super.key, required this.title, required this.onPick});
+
+  final String title;
+  final ValueChanged<Nearby> onPick;
+
+  @override
+  Widget build(BuildContext context) => Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(title, style: Theme.of(context).textTheme.titleSmall),
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            clipBehavior: Clip.none,
+            padding: const EdgeInsets.symmetric(vertical: 8),
+            child: Row(
+              spacing: 8,
+              children: [
+                for (final kind in Nearby.values)
+                  NearbyChip(kind: kind, isSoft: true, onTap: () => onPick(kind)),
+              ],
+            ),
+          ),
+        ],
+      );
+}
+
 class NearbyChip extends StatelessWidget {
   const NearbyChip({
     super.key,
     required this.kind,
     required this.onTap,
     this.isOn = false,
+    this.isSoft = false,
   });
 
   final Nearby kind;
   final VoidCallback onTap;
   final bool isOn;
 
+  /// On a card, instead of over the map.
+  final bool isSoft;
+
   @override
   Widget build(BuildContext context) {
     final palette = context.palette;
     final ink = isOn ? palette.onAccent : palette.ink;
     return Material(
-      color: isOn ? palette.accent : palette.surface,
-      elevation: 1.5,
+      color: isOn
+          ? palette.accent
+          : isSoft
+              ? palette.soft
+              : palette.surface,
+      elevation: isSoft ? 0 : 1.5,
       shadowColor: const Color(0x6612304A),
       borderRadius: BorderRadius.circular(22),
       child: InkWell(

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:latlong2/latlong.dart';
 
 import '../app.dart';
 import '../brand/looks.dart';
@@ -64,11 +65,15 @@ class SpotCard extends StatelessWidget {
     required this.spot,
     required this.isSide,
     required this.onClose,
+    this.onNearby,
   });
 
   final FoundPlace spot;
   final bool isSide;
   final VoidCallback onClose;
+
+  /// Looks for a kind of place around the spot.
+  final ValueChanged<Nearby>? onNearby;
 
   Future<void> _send(BuildContext context, FamilyStore store) async {
     final s = S.of(context);
@@ -188,6 +193,10 @@ class SpotCard extends StatelessWidget {
                 ),
               ],
             ),
+            if (onNearby case final onNearby?) ...[
+              const SizedBox(height: 10),
+              NearbyRow(title: s.aroundHere, onPick: onNearby),
+            ],
           ],
         ),
       ),
@@ -200,6 +209,8 @@ class NearbyCard extends StatelessWidget {
   const NearbyCard({
     super.key,
     required this.kind,
+    this.near,
+    this.from,
     required this.found,
     required this.isSide,
     required this.onPick,
@@ -208,6 +219,12 @@ class NearbyCard extends StatelessWidget {
   });
 
   final Nearby kind;
+
+  /// Whom or what they are close to.
+  final String? near;
+
+  /// Where the distances count from.
+  final LatLng? from;
 
   /// Null while looking.
   final ({List<FoundPlace> places, bool failed})? found;
@@ -218,11 +235,10 @@ class NearbyCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final store = StoreScope.of(context);
     final s = S.of(context);
     final palette = context.palette;
     final text = Theme.of(context).textTheme;
-    final me = store.myPosition ?? store.me?.position;
+    final from = this.from;
     final found = this.found;
     final list = found == null
         ? const Padding(
@@ -262,8 +278,8 @@ class NearbyCard extends StatelessWidget {
                           ),
                           subtitle: Text(
                             [
-                              if (me != null)
-                                s.distance(metersBetween(me, place.position)),
+                              if (from != null)
+                                s.km(metersBetween(from, place.position)),
                               if (place.address.isNotEmpty) place.address,
                             ].join(' · '),
                             maxLines: 1,
@@ -282,7 +298,21 @@ class NearbyCard extends StatelessWidget {
         children: [
           Row(
             children: [
-              Expanded(child: Text(s.nearby(kind), style: text.titleLarge)),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(s.nearby(kind), style: text.titleLarge),
+                    if (near case final near?)
+                      Text(
+                        near,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: text.bodySmall,
+                      ),
+                  ],
+                ),
+              ),
               IconButton(
                 tooltip: s.close,
                 icon: const Icon(Icons.close_rounded),

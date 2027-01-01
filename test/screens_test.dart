@@ -321,7 +321,12 @@ void main() {
       PlaceSearch.shared = FakePhoton().search;
       await tester.tap(find.text(s.searchMap));
       await shoot('search');
-      await tester.tap(find.text(s.nearby(Nearby.pharmacy)));
+      final shellNow = tester.state<ShellScreenState>(find.byType(ShellScreen));
+      Navigator.of(shellNow.context).pop();
+      await settle();
+      shellNow.showMember('sara');
+      await shoot('near-sara');
+      shellNow.showNear('sara', Nearby.pharmacy);
       await shoot('nearby');
       await tester.tap(find.text('Lemon Pharmacy'));
       await shoot('spot');

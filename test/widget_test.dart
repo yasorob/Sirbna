@@ -943,9 +943,19 @@ void main() {
     expect(find.byType(NavigationBar), findsNothing);
     expect(find.text(s.whereAreYou), findsNothing);
     expect(find.byIcon(Icons.campaign_rounded), findsOneWidget);
+    // Around everyone at once there is nothing to look for.
+    expect(find.text(s.nearby(Nearby.food)), findsNothing);
+    await tester.tap(
+      find.descendant(
+        of: find.byType(FamilyStrip),
+        matching: find.text('سارة'),
+      ),
+    );
+    await settle(tester);
     await tester.tap(find.text(s.nearby(Nearby.food)));
     await settle(tester);
     expect(find.text(s.noneNearby), findsOneWidget);
+    expect(find.text(s.nearWhom('سارة')), findsOneWidget);
     await tester.binding.handlePopRoute();
     await settle(tester);
     expect(find.byType(NavigationBar), findsOneWidget);
@@ -958,8 +968,9 @@ void main() {
   testWidgets('shows a kind of place nearby, then one of them, then all again',
       (tester) async {
     await openMap(tester);
-    await tester.tap(find.text(s.searchMap));
+    await tester.tap(find.text('سارة').last);
     await settle(tester);
+    await tester.ensureVisible(find.text(s.nearby(Nearby.pharmacy)));
     await tester.tap(find.text(s.nearby(Nearby.pharmacy)));
     await settle(tester);
     expect(find.text('Lemon Pharmacy'), findsOneWidget);
@@ -969,6 +980,24 @@ void main() {
     await tester.tap(find.byTooltip(s.close));
     await settle(tester);
     expect(find.byType(NearbyCard), findsOneWidget);
+    await close(tester);
+  });
+
+  testWidgets('looks around a pin, and goes back to it', (tester) async {
+    await openMap(tester);
+    await tester.longPressAt(const Offset(200, 330));
+    await settle(tester);
+    final chip = find.descendant(
+      of: find.byType(SpotCard),
+      matching: find.text(s.nearby(Nearby.pharmacy)),
+    );
+    await tester.ensureVisible(chip);
+    await tester.tap(chip);
+    await settle(tester);
+    expect(find.text('Lemon Pharmacy'), findsOneWidget);
+    await tester.tap(find.byTooltip(s.close));
+    await settle(tester);
+    expect(find.byType(SpotCard), findsOneWidget);
     await close(tester);
   });
 
