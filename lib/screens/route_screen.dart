@@ -180,15 +180,18 @@ class _RouteScreenState extends State<RouteScreen> {
             canGoBack: true,
           ),
           if (store.members.length > 1)
-            _People(
-              store: store,
-              picked: _memberId,
-              onPick: (id) => setState(() {
-                _memberId = id;
-                _route = null;
-                _error = null;
-                _moment = null;
-              }),
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: _People(
+                store: store,
+                picked: _memberId,
+                onPick: (id) => setState(() {
+                  _memberId = id;
+                  _route = null;
+                  _error = null;
+                  _moment = null;
+                }),
+              ),
             ),
           Expanded(
             child: member.sharesRoute
