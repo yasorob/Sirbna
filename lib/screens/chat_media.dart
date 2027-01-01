@@ -458,6 +458,7 @@ class _RecordBarState extends State<RecordBar> {
             style: Theme.of(context).textTheme.titleMedium,
           ),
         ),
+        const SizedBox(width: 14),
         IconButton.filled(
           tooltip: s.send,
           style: IconButton.styleFrom(

@@ -779,21 +779,6 @@ void main() {
     await close(tester);
   });
 
-  testWidgets('my messages are on the right, in Arabic too', (tester) async {
-    await openMap(tester);
-    await tester.tap(find.text(s.chat));
-    await settle(tester);
-    final field = tester.getRect(find.byType(TextField));
-    final clip = tester.getRect(find.byTooltip(s.attach));
-    final button = tester.getRect(find.byTooltip(s.recordVoice));
-    expect(button.left, greaterThan(clip.right));
-    expect(clip.left, greaterThanOrEqualTo(field.right));
-    expect(clip.center.dy, closeTo(button.center.dy, 0.5));
-    expect(field.center.dy, closeTo(button.center.dy, 1));
-    expect(button.height, 52);
-    await close(tester);
-  });
-
   testWidgets('back returns to the map first', (tester) async {
     await open(tester);
     await addFamily(tester);
@@ -1116,6 +1101,21 @@ void main() {
     await tester.tap(find.text(s.shareRoute));
     await settle(tester);
     expect(repository.routeSharing, [true]);
+    await close(tester);
+  });
+
+  testWidgets('my messages are on the right, in Arabic too', (tester) async {
+    await openMap(tester);
+    await tester.tap(find.text(s.chat));
+    await settle(tester);
+    final field = tester.getRect(find.byType(TextField));
+    final clip = tester.getRect(find.byTooltip(s.attach));
+    final button = tester.getRect(find.byTooltip(s.recordVoice));
+    expect(button.left, greaterThan(clip.right));
+    expect(clip.left, greaterThanOrEqualTo(field.right));
+    expect(clip.center.dy, closeTo(button.center.dy, 0.5));
+    expect(field.center.dy, closeTo(button.center.dy, 1));
+    expect(button.height, 52);
     await close(tester);
   });
 
