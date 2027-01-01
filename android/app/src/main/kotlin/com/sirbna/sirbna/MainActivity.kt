@@ -15,6 +15,12 @@ import io.flutter.plugin.common.MethodChannel
 class MainActivity : FlutterActivity() {
     private var widgets: MethodChannel? = null
 
+    /**
+     * What opened this window. Its own, and not shared: one that is just being
+     * closed would take the tap away from the new one.
+     */
+    private var tapped: String? = null
+
     override fun onCreate(savedInstanceState: Bundle?) {
         // Coming back from the recent apps is not a new tap.
         val old = intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0
@@ -36,8 +42,8 @@ class MainActivity : FlutterActivity() {
                     result.success(tapped)
                     tapped = null
                 } else if (call.method == "takeShared") {
-                    result.success(ShareActivity.shared)
-                    ShareActivity.shared = null
+                    result.success(if (isFinishing) null else ShareActivity.shared)
+                    if (!isFinishing) ShareActivity.shared = null
                 } else {
                     result.notImplemented()
                 }
@@ -93,9 +99,5 @@ class MainActivity : FlutterActivity() {
             Log.i("Sirbna", "tapped ${uri.host}")
             widgets?.invokeMethod("tapped", null)
         }
-    }
-
-    companion object {
-        private var tapped: String? = null
     }
 }
