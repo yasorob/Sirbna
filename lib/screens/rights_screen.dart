@@ -70,7 +70,7 @@ class RightsScreen extends StatelessWidget {
                         padding: const EdgeInsets.only(bottom: 8),
                         child: Material(
                           color: role == member.role
-                              ? palette.soft
+                              ? palette.picked
                               : palette.raised,
                           borderRadius: BorderRadius.circular(24),
                           child: ListTile(
