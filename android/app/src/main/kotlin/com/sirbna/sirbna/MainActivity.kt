@@ -15,17 +15,13 @@ import io.flutter.plugin.common.MethodChannel
 class MainActivity : FlutterActivity() {
     private var widgets: MethodChannel? = null
 
-    /**
-     * What opened this window. Its own, and not shared: one that is just being
-     * closed would take the tap away from the new one.
-     */
-    private var tapped: String? = null
-
     override fun onCreate(savedInstanceState: Bundle?) {
         // Coming back from the recent apps is not a new tap.
         val old = intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0
         if (savedInstanceState == null && !old) note(intent)
         super.onCreate(savedInstanceState)
+        newest = this
+        Log.i("Sirbna", "window ${hashCode()} opens, again: ${savedInstanceState != null}")
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -41,6 +37,10 @@ class MainActivity : FlutterActivity() {
                 if (call.method == "takeTap") {
                     result.success(tapped)
                     tapped = null
+                } else if (call.method == "giveBack") {
+                    if (tapped == null) tapped = call.arguments as? String
+                    newest?.takeIf { it !== this }?.widgets?.invokeMethod("tapped", null)
+                    result.success(null)
                 } else if (call.method == "takeShared") {
                     result.success(if (isFinishing) null else ShareActivity.shared)
                     if (!isFinishing) ShareActivity.shared = null
@@ -99,5 +99,16 @@ class MainActivity : FlutterActivity() {
             Log.i("Sirbna", "tapped ${uri.host}")
             widgets?.invokeMethod("tapped", null)
         }
+    }
+
+    override fun onDestroy() {
+        Log.i("Sirbna", "window ${hashCode()} closes")
+        if (newest === this) newest = null
+        super.onDestroy()
+    }
+
+    companion object {
+        private var tapped: String? = null
+        private var newest: MainActivity? = null
     }
 }

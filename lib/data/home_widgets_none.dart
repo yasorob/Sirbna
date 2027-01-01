@@ -11,6 +11,8 @@ class HomeWidgets {
 
   static Future<Uri?> takeTap() async => null;
 
+  static Future<void> giveBack(Uri tapped) async {}
+
   static Future<bool> any() async => false;
 
   static Future<bool> add(HomeWidgetKind kind) async => false;

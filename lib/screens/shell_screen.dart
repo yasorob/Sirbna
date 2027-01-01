@@ -108,6 +108,7 @@ class ShellScreenState extends State<ShellScreen>
       await _store.shareMyLocation();
       await _alerts.start();
       unawaited(_startRoute());
+      await _takeWidgetTap();
       await _watch.check();
       await _updates.check();
       await _findWidgets();
@@ -116,6 +117,7 @@ class ShellScreenState extends State<ShellScreen>
 
   @override
   void dispose() {
+    debugPrint('Shell ${identityHashCode(this)} is gone');
     WidgetsBinding.instance.removeObserver(this);
     _store
       ..removeListener(_showSos)
@@ -311,8 +313,14 @@ class ShellScreenState extends State<ShellScreen>
   }
 
   Future<void> _takeWidgetTap() async {
+    // One that is being closed, or still behind something, must leave it for
+    // the one that comes to the front. Coming to the front asks again.
+    if (!mounted || !_isInFront) return;
     final tapped = await HomeWidgets.takeTap();
-    if (tapped != null) await openTap(tapped);
+    if (tapped == null) return;
+    debugPrint('Took ${tapped.host} ${identityHashCode(this)}');
+    await openTap(tapped);
+    if (!mounted) await HomeWidgets.giveBack(tapped);
   }
 
   /// Whether the family is there. A tap may have just opened the app.

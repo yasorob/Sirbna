@@ -55,6 +55,16 @@ class HomeWidgets {
     }
   }
 
+  /// Puts a tap back that could not be followed, for the next page to take.
+  static Future<void> giveBack(Uri tapped) async {
+    if (!isSupported) return;
+    try {
+      await _channel.invokeMethod<void>('giveBack', '$tapped');
+    } on Object {
+      // The app is closing. There is nobody left to follow it.
+    }
+  }
+
   /// What was shared to the app from a map app. Told once. See
   /// ShareActivity.kt.
   static Future<String?> takeShared() async {
