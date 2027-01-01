@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart';
@@ -370,8 +371,8 @@ class _ChatScreenState extends State<ChatScreen> {
           fit: StackFit.expand,
           children: [
             list,
-            PositionedDirectional(
-              end: 12,
+            Positioned(
+              right: 12,
               bottom: 12,
               child: AnimatedScale(
                 scale: _isUp ? 1 : 0,
@@ -554,38 +555,53 @@ class _ChatScreenState extends State<ChatScreen> {
               builder: (context, value, _) {
                 final empty = value.text.trim().isEmpty;
                 return Row(
+                  // The round button is on the right in every language, on the
+                  // side of the messages it sends.
+                  textDirection: TextDirection.ltr,
                   crossAxisAlignment: CrossAxisAlignment.end,
                   children: [
                     Expanded(
                       child: DecoratedBox(
                         decoration: BoxDecoration(
                           color: palette.card,
-                          borderRadius: BorderRadius.circular(26),
+                          borderRadius: BorderRadius.circular(_barHeight / 2),
                         ),
                         child: Row(
+                          textDirection: TextDirection.ltr,
                           crossAxisAlignment: CrossAxisAlignment.end,
                           children: [
-                            Expanded(child: _field(store, s)),
-                            IconButton(
-                              tooltip: s.attach,
-                              constraints: const BoxConstraints.tightFor(
-                                width: 44,
-                                height: 52,
+                            Expanded(
+                              child: ConstrainedBox(
+                                constraints: const BoxConstraints(
+                                  minHeight: _barHeight,
+                                ),
+                                child: Align(
+                                  heightFactor: 1,
+                                  child: _field(store, s),
+                                ),
                               ),
-                              color: palette.muted,
-                              icon: const Icon(Icons.attach_file_rounded),
+                            ),
+                            _BarIcon(
+                              tooltip: s.attach,
+                              // Upright it is taller than the camera next to
+                              // it, and seems to hang lower.
+                              icon: Transform.rotate(
+                                angle: math.pi / 4,
+                                child: const Icon(
+                                  Icons.attach_file_rounded,
+                                  size: 24,
+                                ),
+                              ),
                               onPressed: () => _attach(store),
                             ),
                             // A phone's browser offers its camera by itself.
                             if (empty && !kIsWeb)
-                              IconButton(
+                              _BarIcon(
                                 tooltip: s.takePhoto,
-                                constraints: const BoxConstraints.tightFor(
-                                  width: 44,
-                                  height: 52,
+                                icon: const Icon(
+                                  Icons.photo_camera_outlined,
+                                  size: 24,
                                 ),
-                                color: palette.muted,
-                                icon: const Icon(Icons.photo_camera_rounded),
                                 onPressed: () => _sendPhoto(
                                   store,
                                   ImageSource.camera,
@@ -593,7 +609,7 @@ class _ChatScreenState extends State<ChatScreen> {
                                   toId: _with,
                                 ),
                               ),
-                            const SizedBox(width: 6),
+                            const SizedBox(width: 8),
                           ],
                         ),
                       ),
@@ -603,7 +619,8 @@ class _ChatScreenState extends State<ChatScreen> {
                     IconButton.filled(
                       tooltip: empty ? s.recordVoice : s.send,
                       style: IconButton.styleFrom(
-                        fixedSize: const Size.square(52),
+                        fixedSize: const Size.square(_barHeight),
+                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                       ),
                       icon: AnimatedSwitcher(
                         duration: const Duration(milliseconds: 180),
@@ -612,6 +629,7 @@ class _ChatScreenState extends State<ChatScreen> {
                         child: Icon(
                           empty ? Icons.mic_rounded : Icons.send_rounded,
                           key: ValueKey(empty),
+                          textDirection: TextDirection.ltr,
                         ),
                       ),
                       onPressed: () => empty
@@ -641,11 +659,11 @@ class _ChatScreenState extends State<ChatScreen> {
             null => s.writeHere,
           },
           hintMaxLines: 1,
-          isDense: true,
+          isCollapsed: true,
           filled: false,
           border: InputBorder.none,
           focusedBorder: InputBorder.none,
-          contentPadding: const EdgeInsetsDirectional.fromSTEB(18, 14, 4, 14),
+          contentPadding: const EdgeInsets.fromLTRB(18, 12, 8, 12),
         ),
       );
 }
@@ -807,6 +825,35 @@ class _Chip extends StatelessWidget {
   }
 }
 
+/// The height of the field and of the button next to it.
+const _barHeight = 52.0;
+
+/// Something to add, inside the end of the field.
+class _BarIcon extends StatelessWidget {
+  const _BarIcon({
+    required this.tooltip,
+    required this.icon,
+    required this.onPressed,
+  });
+
+  final String tooltip;
+  final Widget icon;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+        width: 42,
+        height: _barHeight,
+        child: IconButton(
+          tooltip: tooltip,
+          padding: EdgeInsets.zero,
+          color: context.palette.muted,
+          icon: icon,
+          onPressed: onPressed,
+        ),
+      );
+}
+
 /// The direction of the first letter, whatever the app's language is.
 TextDirection? _directionOf(String words) {
   final letter = RegExp(r'[A-Za-z\u00C0-\u024F\u0590-\u08FF\uFB1D-\uFEFC]')
@@ -816,12 +863,15 @@ TextDirection? _directionOf(String words) {
 }
 
 /// The corners of a bubble: the one it speaks from is sharper.
-BorderRadiusDirectional _corners({required bool mine, required bool isFirst}) =>
-    BorderRadiusDirectional.only(
-      topStart: Radius.circular(!mine && isFirst ? 5 : 18),
-      topEnd: Radius.circular(mine && isFirst ? 5 : 18),
-      bottomStart: const Radius.circular(18),
-      bottomEnd: const Radius.circular(18),
+///
+/// Mine are on the right and the others' on the left, in Arabic too, as people
+/// are used to. Only what is inside a bubble follows the language.
+BorderRadius _corners({required bool mine, required bool isFirst}) =>
+    BorderRadius.only(
+      topLeft: Radius.circular(!mine && isFirst ? 5 : 18),
+      topRight: Radius.circular(mine && isFirst ? 5 : 18),
+      bottomLeft: const Radius.circular(18),
+      bottomRight: const Radius.circular(18),
     );
 
 /// Pulling a message to the side answers it.
@@ -837,26 +887,31 @@ class _SwipeToAnswer extends StatelessWidget {
   final Widget child;
 
   @override
-  Widget build(BuildContext context) => onAnswer == null
-      ? child
-      : Dismissible(
-          key: ValueKey('answer $id'),
-          direction: DismissDirection.startToEnd,
-          dismissThresholds: const {DismissDirection.startToEnd: 0.2},
-          confirmDismiss: (_) async {
-            unawaited(HapticFeedback.selectionClick());
-            onAnswer!();
-            return false;
-          },
-          background: Align(
-            alignment: AlignmentDirectional.centerStart,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 8),
-              child: Icon(Icons.reply_rounded, color: context.palette.accent),
-            ),
+  Widget build(BuildContext context) {
+    if (onAnswer == null) return child;
+    final around = Directionality.of(context);
+    return Directionality(
+      textDirection: TextDirection.ltr,
+      child: Dismissible(
+        key: ValueKey('answer $id'),
+        direction: DismissDirection.startToEnd,
+        dismissThresholds: const {DismissDirection.startToEnd: 0.2},
+        confirmDismiss: (_) async {
+          unawaited(HapticFeedback.selectionClick());
+          onAnswer!();
+          return false;
+        },
+        background: Align(
+          alignment: Alignment.centerLeft,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 8),
+            child: Icon(Icons.reply_rounded, color: context.palette.accent),
           ),
-          child: child,
-        );
+        ),
+        child: Directionality(textDirection: around, child: child),
+      ),
+    );
+  }
 }
 
 class _Bubble extends StatelessWidget {
@@ -1021,7 +1076,7 @@ class _Bubble extends StatelessWidget {
       width: 40,
       child: isFirst && author != null
           ? Align(
-              alignment: AlignmentDirectional.topStart,
+              alignment: Alignment.topLeft,
               child: GestureDetector(
                 onTap: () => showMemberSheet(context, author.id),
                 child: MemberAvatar(member: author, color: color, radius: 16),
@@ -1032,6 +1087,7 @@ class _Bubble extends StatelessWidget {
     return Padding(
       padding: EdgeInsets.only(top: isFirst ? 8 : 2),
       child: Row(
+        textDirection: TextDirection.ltr,
         mainAxisAlignment:
             mine ? MainAxisAlignment.end : MainAxisAlignment.start,
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1041,6 +1097,7 @@ class _Bubble extends StatelessWidget {
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 460),
               child: Column(
+                textDirection: TextDirection.ltr,
                 crossAxisAlignment:
                     mine ? CrossAxisAlignment.end : CrossAxisAlignment.start,
                 children: [
@@ -1199,12 +1256,12 @@ class _Outgoing extends StatelessWidget {
     final s = S.of(context);
     final text = Theme.of(context).textTheme;
     return Align(
-      alignment: AlignmentDirectional.centerEnd,
+      alignment: Alignment.centerRight,
       child: GestureDetector(
         onTap: message.failed ? () => store.resend(message) : null,
         child: Container(
           constraints: const BoxConstraints(maxWidth: 320),
-          margin: const EdgeInsetsDirectional.only(top: 6, start: 56),
+          margin: const EdgeInsets.only(top: 6, left: 56),
           padding: const EdgeInsets.fromLTRB(12, 7, 12, 6),
           decoration: BoxDecoration(
             color: SirbnaColors.tealDark

@@ -441,6 +441,7 @@ class _RecordBarState extends State<RecordBar> {
     final s = S.of(context);
     final palette = context.palette;
     return Row(
+      textDirection: TextDirection.ltr,
       children: [
         IconButton(
           tooltip: s.cancel,
@@ -459,8 +460,14 @@ class _RecordBarState extends State<RecordBar> {
         ),
         IconButton.filled(
           tooltip: s.send,
-          style: IconButton.styleFrom(fixedSize: const Size.square(52)),
-          icon: const Icon(Icons.send_rounded),
+          style: IconButton.styleFrom(
+            fixedSize: const Size.square(52),
+            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+          ),
+          icon: const Icon(
+            Icons.send_rounded,
+            textDirection: TextDirection.ltr,
+          ),
           onPressed: _on ? _finish : null,
         ),
       ],
