@@ -88,7 +88,10 @@ class _SoundsScreenState extends State<SoundsScreen> {
                       ),
                   ]),
                   const SizedBox(height: 8),
-                  Text(s.sosSoundNote, style: text.bodySmall),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    child: Text(s.sosSoundNote, style: text.bodySmall),
+                  ),
                 ],
               ),
             ),

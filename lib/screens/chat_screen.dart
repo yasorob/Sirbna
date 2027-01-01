@@ -116,13 +116,14 @@ class _ChatScreenState extends State<ChatScreen> {
       isScrollControlled: true,
       builder: (context) => SafeArea(
         child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(20, 24, 20, 12),
+          padding: const EdgeInsets.only(top: 24, bottom: 20),
           child: Column(
             children: [
               SizedBox(
                 height: 48,
                 child: ListView(
                   scrollDirection: Axis.horizontal,
+                  padding: const EdgeInsets.symmetric(horizontal: 20),
                   children: [
                     for (final idea in _ideas)
                       Padding(
@@ -145,7 +146,8 @@ class _ChatScreenState extends State<ChatScreen> {
                 ('here', Icons.add_location_alt_rounded, s.shareLocation),
               ])
                 ListTile(
-                  leading: Icon(icon, color: context.palette.accent),
+                  contentPadding: const EdgeInsets.symmetric(horizontal: 20),
+                  leading: Icon(icon),
                   title: Text(label),
                   onTap: () => Navigator.pop(context, value),
                 ),

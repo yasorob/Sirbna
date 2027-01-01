@@ -197,6 +197,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
             ),
           ),
         ),
+        Divider(height: 1, color: context.palette.line),
         SafeArea(
           top: false,
           child: Narrow(

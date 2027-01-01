@@ -780,7 +780,7 @@ class S {
   String get callHere => _('مكالمة في سربنا', 'Call in Sirbna');
   String get phoneCall => _('اتصال عادي', 'Phone call');
   String get whatsApp => _('واتساب', 'WhatsApp');
-  String get directions => _('الطريق إليه', 'Directions');
+  String get directions => _('الاتجاهات', 'Directions');
   String get makeReturnCode => _('رمز رجوع', 'Return code');
   String get returnHint => _(
         'إذا حذف التطبيق أو غيّر جواله',

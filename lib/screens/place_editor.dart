@@ -341,6 +341,7 @@ class _PlaceEditorState extends State<PlaceEditor> {
               ],
             ),
           ),
+          Divider(height: 1, color: palette.line),
           SafeArea(
             top: false,
             child: Padding(

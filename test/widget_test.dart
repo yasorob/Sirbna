@@ -1031,6 +1031,38 @@ void main() {
     await settle(tester);
   }
 
+  testWidgets('a long place name stays clear of its bell and of the switch',
+      (tester) async {
+    const name = 'بيت الجدة أم عبدالرحمن الكبير في حي النرجس الجديد';
+    tester.platformDispatcher.textScaleFactorTestValue = 1.5;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    await openMap(tester);
+    repository.places.add([
+      for (var i = 0; i < 12; i++)
+        Place(id: '$i', name: '$name $i', center: const LatLng(24.73, 46.69)),
+    ]);
+    await settle(tester);
+    await tester.tap(find.text(s.places).last);
+    await settle(tester);
+    final words = tester.getRect(find.text('$name 0'));
+    final bell = tester.getRect(find.byTooltip(s.alertsFor('$name 0')));
+    expect(bell.inflate(8).overlaps(words), isFalse);
+    final add = tester.getRect(find.byIcon(Icons.add_location_alt_rounded));
+    final tab = tester.getRect(find.text(s.history).last);
+    expect(words.top - tab.bottom, greaterThan(16));
+
+    // To the very end: the last line comes out above the button.
+    for (var i = 0; i < 6; i++) {
+      await tester.drag(find.byType(CustomScrollView), const Offset(0, -500));
+      await settle(tester);
+    }
+    final last = tester.getRect(find.text('$name 11'));
+    final button = tester.getRect(find.byIcon(Icons.add_location_alt_rounded));
+    expect(add.height, button.height);
+    expect(last.bottom, lessThan(button.top - 12));
+    await close(tester);
+  });
+
   testWidgets('sets off to a saved place, and is followed there',
       (tester) async {
     await openMap(tester);

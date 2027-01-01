@@ -39,8 +39,10 @@ class Fold extends StatelessWidget {
       collapsedIconColor: palette.muted,
       // On a sheet it starts where the other lines do.
       tilePadding: isFlat
-          ? null
-          : const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+          ? (ListTileTheme.of(context).contentPadding == EdgeInsets.zero
+              ? EdgeInsets.zero
+              : const EdgeInsetsDirectional.fromSTEB(16, 0, 12, 0))
+          : const EdgeInsetsDirectional.fromSTEB(16, 4, 12, 4),
       childrenPadding: padding,
       expandedCrossAxisAlignment: CrossAxisAlignment.stretch,
       leading: icon == null ? null : Icon(icon, color: palette.muted),

@@ -105,7 +105,9 @@ class _CallsScreenState extends State<CallsScreen> {
                         final when =
                             '${s.day(call.at, store.now)} ${clock(call.at)}';
                         return ListTile(
-                          minTileHeight: 66,
+                          minTileHeight: 72,
+                          contentPadding:
+                              const EdgeInsetsDirectional.fromSTEB(16, 0, 4, 0),
                           leading: MemberAvatar(
                             member: member,
                             color: lookColor(member.color, index),

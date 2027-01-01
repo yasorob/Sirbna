@@ -309,6 +309,7 @@ ThemeData buildTheme([Palette palette = Palette.day]) {
       ),
     ),
     listTileTheme: ListTileThemeData(
+      contentPadding: const EdgeInsets.symmetric(horizontal: 16),
       iconColor: palette.muted,
       titleTextStyle: buttonText.copyWith(
         fontWeight: FontWeight.w500,
@@ -326,7 +327,7 @@ ThemeData buildTheme([Palette palette = Palette.day]) {
       filled: true,
       fillColor: palette.card,
       contentPadding:
-          const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+          const EdgeInsets.fromLTRB(16, 12, 16, 8),
       // The name of a field stays inside it. With an outline it would lie on
       // the edge, over what comes before.
       border: const UnderlineInputBorder(
