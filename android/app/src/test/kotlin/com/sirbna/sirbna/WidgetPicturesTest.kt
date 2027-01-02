@@ -88,6 +88,7 @@ class WidgetPicturesTest {
         out.mkdirs()
         File(out, "$name.png").outputStream().use { picture.compress(Bitmap.CompressFormat.PNG, 100, it) }
         check(parent, parent, name, wide, high)
+        if (widget is FamilyWidget) assertTrue("$name runs the wrong way", view.layoutDirection == if (rtl) 1 else 0)
     }
 
     private fun check(root: ViewGroup, view: View, name: String, wide: Int, high: Int) {

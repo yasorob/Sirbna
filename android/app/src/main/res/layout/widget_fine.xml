@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/w_root" android:layout_width="match_parent" android:layout_height="match_parent" android:forceDarkAllowed="false" android:background="@drawable/w_card" android:orientation="vertical" android:padding="6dp">
-<ImageView android:id="@+id/w_title" android:layout_width="match_parent" android:layout_height="28dp" android:scaleType="centerInside" android:tint="@color/w_ink" android:visibility="gone"/>
+<ImageView android:id="@+id/w_title" android:layout_width="match_parent" android:layout_height="30dp" android:scaleType="centerInside" android:tint="@color/w_ink" android:visibility="gone"/>
 <FrameLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1">
 <LinearLayout android:id="@+id/w_rows" android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="horizontal" android:baselineAligned="false">
 <FrameLayout android:id="@+id/w_say1" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:layout_margin="2dp" android:background="@drawable/w_tile">

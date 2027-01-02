@@ -131,6 +131,21 @@ class FamilyWidget : SirbnaWidget(250, 160) {
                 R.color.w_muted,
             )
         }
+        // So low that only one would show: side by side there is room for more.
+        val across = ((w - 28) / (100 * lettering(context))).toInt()
+        if (shown == 1 && people.size > 1 && across > 1) {
+            val strip = RemoteViews(context.packageName, R.layout.widget_strip)
+            strip.removeAllViews(R.id.w_strip)
+            val some = people.take(across)
+            for (person in some) {
+                strip.addView(
+                    R.id.w_strip,
+                    row(context, prefs, person, rtl, (w - 28) / some.size, R.layout.widget_cell),
+                )
+            }
+            views.addView(R.id.w_rows, strip)
+            return views
+        }
         for (person in people.take(shown)) {
             views.addView(R.id.w_rows, row(context, prefs, person, rtl, w - 28))
         }
@@ -139,20 +154,28 @@ class FamilyWidget : SirbnaWidget(250, 160) {
 
     private fun row(
         context: Context, prefs: SharedPreferences, person: JSONObject, rtl: Boolean, w: Float,
+        layout: Int = R.layout.widget_row,
     ): RemoteViews {
-        val row = RemoteViews(context.packageName, R.layout.widget_row)
-        val text = w - 44 - 12 - 8 - 44 * lettering(context)
+        val row = RemoteViews(context.packageName, layout)
+        val battery = person.optInt("battery", -1)
+        val isLow = battery in 0..15
+        // In a narrow place only a battery that is nearly empty is worth it.
+        val isNarrow = w < 190 * lettering(context)
+        val left = if (battery < 0 || (isNarrow && !isLow) || w < 120) "" else "$battery%"
+        val side = if (isNarrow) 36f else 44f
+        val text = w - side - 10 - 8 - if (left.isEmpty()) 0f else 44 * lettering(context)
+        // The time goes first when there is no room for all of it.
+        val where = person.optString("line").let {
+            if (fits(context, it, 14f, text)) it else it.substringBefore(" · ")
+        }
         row.words(
             context, R.id.w_name, R.id.w_name_color, person.optString("name"), 16f, 600, text, rtl,
             R.color.w_ink,
         )
         row.words(
-            context, R.id.w_line, R.id.w_line_color, person.optString("line"), 14f, 400, text, rtl,
+            context, R.id.w_line, R.id.w_line_color, where, 14f, 400, text, rtl,
             R.color.w_muted,
         )
-        val battery = person.optInt("battery", -1)
-        val isLow = battery in 0..15
-        val left = if (battery < 0) "" else "$battery%"
         row.words(
             context, R.id.w_battery, R.id.w_battery_color, if (isLow) "" else left, 14f, 600, 52f,
             false, R.color.w_muted,
@@ -161,7 +184,7 @@ class FamilyWidget : SirbnaWidget(250, 160) {
             context, R.id.w_low, R.id.w_low_color, if (isLow) left else "", 14f, 600, 52f, false,
             R.color.w_low,
         )
-        row.setImageViewBitmap(R.id.w_face, faceOf(context, prefs, person, 44f))
+        row.setImageViewBitmap(R.id.w_face, faceOf(context, prefs, person, side))
         row.setOnClickPendingIntent(
             R.id.w_row, open(context, "member?id=" + Uri.encode(person.optString("id"))),
         )
@@ -172,7 +195,7 @@ class FamilyWidget : SirbnaWidget(250, 160) {
 /** Whether the title has room too, and for how many lines there is. */
 private fun room(h: Float, step: Float, wanted: Int): Pair<Boolean, Int> {
     val bare = ((h - 16) / step).toInt().coerceIn(1, 8)
-    val titled = ((h - 44) / step).toInt().coerceIn(0, 8)
+    val titled = ((h - 46) / step).toInt().coerceIn(0, 8)
     // A line more says more than the title does.
     return if (titled >= wanted || titled >= 3) true to titled else false to bare
 }
@@ -211,12 +234,18 @@ class BarWidget : SirbnaWidget(250, 70) {
     ): RemoteViews {
         val views = RemoteViews(context.packageName, R.layout.widget_bar)
         views.turn(rtl)
-        val wide = (w - 12) / 4 - 8
+        val wide = (w - 12) / 4 - 10
         val high = h - 20
         // Less room here than on the button of its own.
         val now = AskWidget.word.let { if (it == "w_ask") "w_ask_short" else it }
+        val words = listOf(
+            word(context, prefs, now, R.string.w_ask_short),
+            word(context, prefs, "w_way", R.string.w_way),
+            word(context, prefs, "w_meet", R.string.w_meet),
+            word(context, prefs, "w_sos_word", R.string.w_sos_word),
+        )
         fun one(view: Int, icon: Int, key: String, other: Int) = views.button(
-            context, view, icon, word(context, prefs, key, other), wide, high, rtl,
+            context, view, icon, word(context, prefs, key, other), wide, high, rtl, beside = words,
         )
         one(R.id.w_ask_text, R.drawable.w_ic_ask, now, R.string.w_ask_short)
         one(R.id.w_way_text, R.drawable.w_ic_way, "w_way", R.string.w_way)
@@ -322,6 +351,11 @@ class FineWidget : SirbnaWidget(250, 80) {
             )
             return views
         }
+        val words = listOf(
+            word(context, prefs, "w_say_fine", R.string.w_say_fine),
+            word(context, prefs, "w_say_home", R.string.w_say_home),
+            word(context, prefs, "w_say_arrived", R.string.w_say_arrived),
+        )
         for ((ids, icon, key) in listOf(
             Triple(R.id.w_say1 to R.id.w_say1_text, R.drawable.w_ic_fine, "fine" to R.string.w_say_fine),
             Triple(R.id.w_say2 to R.id.w_say2_text, R.drawable.w_ic_home, "home" to R.string.w_say_home),
@@ -332,7 +366,7 @@ class FineWidget : SirbnaWidget(250, 80) {
         )) {
             views.button(
                 context, ids.second, icon, word(context, prefs, "w_say_${key.first}", key.second),
-                (w - 12) / 3 - 12, h - 20 - (if (titled) 28 else 0), rtl,
+                (w - 12) / 3 - 14, h - 20 - (if (titled) 30 else 0), rtl, beside = words,
             )
             views.setOnClickPendingIntent(
                 ids.first,
@@ -420,7 +454,7 @@ class CallWidget : SirbnaWidget(250, 80) {
         val shown = people.take(((w - 16) / 68).toInt().coerceIn(1, 6))
         val each = (w - 16) / shown.size
         // The name keeps its line, and the face gets the rest.
-        val name = 20 * lettering(context)
+        val name = 23 * lettering(context)
         val size = minOf(h - 16 - name, each - 12, 72f).coerceAtLeast(28f)
         val spare = ((h - size - name) / 2).coerceAtLeast(6f)
         val edge = (spare * context.resources.displayMetrics.density).toInt()

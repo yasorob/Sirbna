@@ -51,7 +51,7 @@ private fun canvasOf(context: Context, width: Int, height: Int): Bitmap = Bitmap
 /** One line of words, smaller or shortened when it is wider than [room]. */
 private fun line(
     context: Context, text: String, size: Float, weight: Int, room: Float, rtl: Boolean,
-    color: Int = 0xFFFFFFFF.toInt(),
+    color: Int = 0xFFFFFFFF.toInt(), lines: Int = 1,
 ): StaticLayout {
     val paint = TextPaint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG)
     paint.typeface = font(context, weight)
@@ -59,20 +59,38 @@ private fun line(
     paint.textSize = dp(context, size * lettering(context))
     val most = maxOf(1f, dp(context, room))
     val wide = Layout.getDesiredWidth(text, paint)
-    if (wide > most) paint.textSize *= maxOf(most / wide, 0.85f)
+    if (wide > most && lines == 1) paint.textSize *= maxOf(most / wide, 0.85f)
     val width = minOf(ceil(Layout.getDesiredWidth(text, paint)) + 1, most).toInt()
     return StaticLayout.Builder.obtain(text, 0, text.length, paint, maxOf(1, width))
         .setTextDirection(if (rtl) TextDirectionHeuristics.RTL else TextDirectionHeuristics.LTR)
-        .setMaxLines(1)
+        .setMaxLines(lines)
+        .setAlignment(if (lines > 1) Layout.Alignment.ALIGN_CENTER else Layout.Alignment.ALIGN_NORMAL)
         .setEllipsize(TextUtils.TruncateAt.END)
         .setEllipsizedWidth(maxOf(1, width))
         .setIncludePad(false)
         .build()
 }
 
+/** The dots under a letter and the marks over it reach out of the line. */
+private fun above(words: StaticLayout) = ceil(words.paint.textSize * 0.1f).toInt()
+
+private fun below(words: StaticLayout) = ceil(words.paint.textSize * 0.16f).toInt()
+
+private fun tall(words: StaticLayout) = words.height + above(words) + below(words)
+
+/** Whether the words have room in full, a little smaller at most. */
+internal fun fits(context: Context, text: String, size: Float, room: Float): Boolean {
+    val paint = TextPaint()
+    paint.typeface = font(context, 400)
+    paint.textSize = dp(context, size * lettering(context) * 0.86f)
+    return Layout.getDesiredWidth(text, paint) + 2 <= dp(context, room)
+}
+
 private fun picture(context: Context, words: StaticLayout): Bitmap {
-    val out = canvasOf(context, words.width, words.height)
-    words.draw(Canvas(out))
+    val out = canvasOf(context, words.width, tall(words))
+    val canvas = Canvas(out)
+    canvas.translate(0f, above(words).toFloat())
+    words.draw(canvas)
     return out
 }
 
@@ -126,11 +144,13 @@ private fun at(context: Context, night: Boolean): Context {
 
 /**
  * An icon with its word, as large as there is room for: one over the other, or
- * side by side where it is low, or the word alone where it is very small.
+ * side by side where it is low, or the word alone where it is very small. The
+ * words of the buttons [beside] it count too, so all of them look the same.
  */
 internal fun RemoteViews.button(
     context: Context, view: Int, icon: Int, text: String, wide: Float, high: Float,
     rtl: Boolean, big: Boolean = false, sideBySide: Boolean = false,
+    beside: List<String> = emptyList(),
 ) {
     setContentDescription(view, text)
     val weight = if (big) 700 else 600
@@ -139,47 +159,60 @@ internal fun RemoteViews.button(
     } else {
         listOf(32f to 16f, 28f to 15f, 24f to 14f, 20f to 13f, 18f to 12f)
     }
-    // How wide and high each way of drawing it would be, in dp.
     val density = context.resources.displayMetrics.density
-    fun measured(size: Float): Pair<Float, Float> {
-        val one = line(context, text, size, weight, 1000f, rtl)
-        return one.width / density to one.height / density
+    val all = beside + text
+
+    /** The widest and the highest of the words at this size, in dp. */
+    fun measured(size: Float, lines: Int): Pair<Float, Float> {
+        var w = 0f
+        var h = 0f
+        for (each in all) {
+            val whole = line(context, each, size, weight, 2000f, rtl)
+            val splits = lines > 1 && whole.width / density > wide && ' ' in each
+            val parts = if (splits) each.split(' ') else listOf(each)
+            for (part in parts) {
+                w = maxOf(w, line(context, part, size, weight, 2000f, rtl).width / density)
+            }
+            val drawn = if (splits) line(context, each, size, weight, wide, rtl, lines = 2) else whole
+            // Words in three lines have no room.
+            if (splits && drawn.getEllipsisCount(drawn.lineCount - 1) > 0) w = Float.MAX_VALUE
+            h = maxOf(h, tall(drawn) / density)
+        }
+        return w to h
     }
-    var pick: Triple<Float, Float, Boolean>? = null
-    for (beside in if (sideBySide) listOf(true, false) else listOf(false, true)) {
-        for ((mark, size) in sizes) {
-            val (w, h) = measured(size)
-            val fits = if (beside) {
+    data class Look(val mark: Float, val size: Float, val isBeside: Boolean, val lines: Int)
+    val ways = if (sideBySide) listOf(true to 1, false to 1, false to 2) else listOf(false to 1, false to 2, true to 1)
+    val look = ways.firstNotNullOfOrNull { (isBeside, lines) ->
+        sizes.firstOrNull { (mark, size) ->
+            val (w, h) = measured(size, lines)
+            if (isBeside) {
                 mark + 8 + w <= wide && maxOf(mark, h) <= high
             } else {
                 w <= wide && mark + 2 + h <= high
             }
-            if (fits) {
-                pick = Triple(mark, size, beside)
-                break
-            }
-        }
-        if (pick != null) break
+        }?.let { Look(it.first, it.second, isBeside, lines) }
     }
-    val (mark, size, beside) = pick
         // No room for both in full. The word matters most.
-        ?: if (high >= 36) Triple(18f, 12f, false) else Triple(0f, 13f, false)
-    val words = line(context, text, size, weight, if (beside) wide - mark - 8 else wide, rtl)
+        ?: if (high >= 38) Look(18f, 12f, false, 1) else Look(0f, 13f, false, 1)
+    val (mark, size, isBeside) = look
+    val room = if (isBeside) wide - mark - 8 else wide
+    val isWide = line(context, text, size, weight, 2000f, rtl).width / density > room
+    val words = line(context, text, size, weight, room, rtl, lines = if (isWide) look.lines else 1)
     val side = dp(context, mark).roundToInt()
-    val gap = if (mark == 0f) 0 else dp(context, if (beside) 8f else 2f).roundToInt()
+    val gap = if (mark == 0f) 0 else dp(context, if (isBeside) 8f else 2f).roundToInt()
     val out = canvasOf(
         context,
-        if (beside) side + gap + words.width else maxOf(side, words.width),
-        if (beside) maxOf(side, words.height) else side + gap + words.height,
+        if (isBeside) side + gap + words.width else maxOf(side, words.width),
+        if (isBeside) maxOf(side, tall(words)) else side + gap + tall(words),
     )
     val canvas = Canvas(out)
     if (mark > 0) {
         val left = when {
-            !beside -> (out.width - side) / 2
+            !isBeside -> (out.width - side) / 2
             rtl -> out.width - side
             else -> 0
         }
-        val top = if (beside) (out.height - side) / 2 else 0
+        val top = if (isBeside) (out.height - side) / 2 else 0
         context.getDrawable(icon)?.mutate()?.apply {
             setBounds(left, top, left + side, top + side)
             draw(canvas)
@@ -187,12 +220,13 @@ internal fun RemoteViews.button(
     }
     canvas.translate(
         when {
-            !beside -> (out.width - words.width) / 2f
+            !isBeside -> (out.width - words.width) / 2f
             rtl -> 0f
             else -> (side + gap).toFloat()
         },
-        if (beside) (out.height - words.height) / 2f else (side + gap).toFloat(),
+        if (isBeside) (out.height - tall(words)) / 2f else (side + gap).toFloat(),
     )
+    canvas.translate(0f, above(words).toFloat())
     words.draw(canvas)
     setImageViewBitmap(view, out)
 }
@@ -235,13 +269,13 @@ internal fun face(
         paint.color = color
         canvas.drawCircle(half, half, half, paint)
         paint.color = 0xFFFFFFFF.toInt()
-        paint.textSize = side * 0.36f
+        paint.textSize = side * if (calls) 0.32f else 0.36f
         paint.typeface = font(context, 700)
         paint.textAlign = Paint.Align.CENTER
         canvas.drawText(letters, half, half - (paint.ascent() + paint.descent()) / 2, paint)
     }
     if (calls) {
-        val badge = side * 0.19f
+        val badge = side * 0.17f
         val x = if (rtl) badge else side - badge
         val y = side - badge
         paint.xfermode = PorterDuffXfermode(PorterDuff.Mode.CLEAR)

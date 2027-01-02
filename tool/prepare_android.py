@@ -29,6 +29,9 @@ if "isCoreLibraryDesugaringEnabled" not in text:
         "}\n"
         # The pictures of the widgets need the app's own font and colors.
         "\nandroid.testOptions.unitTests.isIncludeAndroidResources = true\n"
+        "tasks.withType<Test> {\n"
+        "    testLogging.exceptionFormat = "
+        "org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL\n}\n"
     )
     path.write_text(text)
 print(text)
