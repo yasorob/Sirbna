@@ -4,6 +4,7 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Rect
+import android.graphics.drawable.BitmapDrawable
 import android.view.View
 import android.view.ViewGroup
 import android.widget.FrameLayout
@@ -110,6 +111,11 @@ class WidgetPicturesTest {
             val what = "$name: ${view.contentDescription} $box"
             expect("$what has no room", box.width() > 0 && box.height() > 0)
             expect("$what is cut off", box.left >= 0 && box.top >= 0 && box.right <= wide && box.bottom <= high)
+            val words = (view.drawable as? BitmapDrawable)?.bitmap
+            if (words != null && view.contentDescription != null) {
+                val last = (0 until words.width).all { words.getPixel(it, words.height - 1) ushr 24 == 0 }
+                expect("$what loses its dots", last)
+            }
             // Drawn in full, and not much smaller than meant.
             val scale = minOf(
                 box.width().toFloat() / view.drawable.intrinsicWidth,
