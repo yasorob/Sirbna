@@ -59,7 +59,7 @@ private fun line(
     paint.textSize = dp(context, size * lettering(context))
     val most = maxOf(1f, dp(context, room))
     val wide = Layout.getDesiredWidth(text, paint)
-    if (wide > most && lines == 1) paint.textSize *= maxOf(most / wide, 0.85f)
+    if (wide > most && lines == 1) paint.textSize *= maxOf(most / wide * 0.97f, 0.84f)
     val width = minOf(ceil(Layout.getDesiredWidth(text, paint)) + 1, most).toInt()
     return StaticLayout.Builder.obtain(text, 0, text.length, paint, maxOf(1, width))
         .setTextDirection(if (rtl) TextDirectionHeuristics.RTL else TextDirectionHeuristics.LTR)
@@ -82,7 +82,7 @@ private fun tall(words: StaticLayout) = words.height + above(words) + below(word
 internal fun fits(context: Context, text: String, size: Float, room: Float): Boolean {
     val paint = TextPaint()
     paint.typeface = font(context, 400)
-    paint.textSize = dp(context, size * lettering(context) * 0.86f)
+    paint.textSize = dp(context, size * lettering(context) * 0.88f)
     return Layout.getDesiredWidth(text, paint) + 2 <= dp(context, room)
 }
 
@@ -155,9 +155,9 @@ internal fun RemoteViews.button(
     setContentDescription(view, text)
     val weight = if (big) 700 else 600
     val sizes = if (big) {
-        listOf(36f to 20f, 30f to 18f, 26f to 16f, 22f to 14f, 18f to 13f)
+        listOf(36f to 20f, 30f to 18f, 26f to 16f, 22f to 14f, 18f to 13f, 18f to 12f, 16f to 11f, 16f to 10f)
     } else {
-        listOf(32f to 16f, 28f to 15f, 24f to 14f, 20f to 13f, 18f to 12f)
+        listOf(32f to 16f, 28f to 15f, 24f to 14f, 20f to 13f, 18f to 12f, 18f to 11f, 16f to 10f, 16f to 9f)
     }
     val density = context.resources.displayMetrics.density
     val all = beside + text
