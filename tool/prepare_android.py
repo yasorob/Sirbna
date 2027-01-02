@@ -23,7 +23,12 @@ if "isCoreLibraryDesugaringEnabled" not in text:
     text += (
         "\ndependencies {\n"
         '    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.5")\n'
+        '    testImplementation("junit:junit:4.13.2")\n'
+        '    testImplementation("androidx.test:core:1.6.1")\n'
+        '    testImplementation("org.robolectric:robolectric:4.16")\n'
         "}\n"
+        # The pictures of the widgets need the app's own font and colors.
+        "\nandroid.testOptions.unitTests.isIncludeAndroidResources = true\n"
     )
     path.write_text(text)
 print(text)

@@ -8,14 +8,6 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.SharedPreferences
-import android.graphics.Bitmap
-import android.graphics.BitmapFactory
-import android.graphics.BitmapShader
-import android.graphics.Canvas
-import android.graphics.Matrix
-import android.graphics.Paint
-import android.graphics.Shader
-import android.graphics.Typeface
 import android.net.Uri
 import android.os.Bundle
 import android.view.View
@@ -43,19 +35,25 @@ private fun ask(context: Context): PendingIntent = PendingIntent.getBroadcast(
 )
 
 /** The app's own language, which can differ from the phone's. */
-private fun RemoteViews.say(prefs: SharedPreferences, view: Int, key: String) {
-    prefs.getString(key, null)?.let { setTextViewText(view, it) }
-}
+private fun isRtl(context: Context, prefs: SharedPreferences): Boolean =
+    if (prefs.contains("w_rtl")) {
+        prefs.getBoolean("w_rtl", true)
+    } else {
+        context.resources.configuration.layoutDirection == View.LAYOUT_DIRECTION_RTL
+    }
 
-private fun RemoteViews.turn(prefs: SharedPreferences) {
-    if (!prefs.contains("w_rtl")) return
-    setInt(
-        R.id.w_root, "setLayoutDirection",
-        if (prefs.getBoolean("w_rtl", true)) View.LAYOUT_DIRECTION_RTL else View.LAYOUT_DIRECTION_LTR,
-    )
-}
+private fun RemoteViews.turn(rtl: Boolean) = setInt(
+    R.id.w_root, "setLayoutDirection",
+    if (rtl) View.LAYOUT_DIRECTION_RTL else View.LAYOUT_DIRECTION_LTR,
+)
 
-class FamilyWidget : AppWidgetProvider() {
+/** Every widget is drawn for the room it has, and again when that changes. */
+abstract class SirbnaWidget(private val wide: Int, private val high: Int) : AppWidgetProvider() {
+    /** The widget for a place of this many dp. */
+    abstract fun views(
+        context: Context, prefs: SharedPreferences, rtl: Boolean, w: Float, h: Float,
+    ): RemoteViews
+
     override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) {
         for (id in ids) draw(context, manager, id)
     }
@@ -66,48 +64,104 @@ class FamilyWidget : AppWidgetProvider() {
 
     private fun draw(context: Context, manager: AppWidgetManager, id: Int) {
         val prefs = data(context)
-        val views = RemoteViews(context.packageName, R.layout.widget_family)
-        views.turn(prefs)
-        views.setOnClickPendingIntent(R.id.w_root, open(context, "map"))
-        val people = try {
-            JSONArray(prefs.getString("w_people", "[]"))
-        } catch (e: org.json.JSONException) {
-            JSONArray()
-        }
-        views.removeAllViews(R.id.w_rows)
-        views.setViewVisibility(R.id.w_empty, if (people.length() == 0) View.VISIBLE else View.GONE)
-        views.say(prefs, R.id.w_empty, "w_open")
-        views.say(prefs, R.id.w_title, "w_title")
-        val high = manager.getAppWidgetOptions(id)
-            .getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 160)
-        val room = ((high - 44) / 48).coerceIn(1, 8)
-        val shown = minOf(room, people.length())
-        for (i in 0 until shown) {
-            views.addView(R.id.w_rows, row(context, prefs, people.getJSONObject(i)))
-        }
-        val more = people.length() - shown
-        views.setTextViewText(R.id.w_more, if (more > 0) "+$more" else "")
+        val options = manager.getAppWidgetOptions(id)
+        // On an upright phone. Some home screens don't tell.
+        val w = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 0)
+        val h = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 0)
+        val views = views(
+            context, prefs, isRtl(context, prefs),
+            (if (w > 0) w else wide).toFloat(), (if (h > 0) h else high).toFloat(),
+        )
         manager.updateAppWidget(id, views)
     }
 
-    private fun row(context: Context, prefs: SharedPreferences, person: JSONObject): RemoteViews {
+    fun drawAll(context: Context) {
+        val manager = AppWidgetManager.getInstance(context)
+        val ids = manager.getAppWidgetIds(ComponentName(context, javaClass))
+        for (id in ids) draw(context, manager, id)
+    }
+}
+
+private fun word(context: Context, prefs: SharedPreferences, key: String, other: Int): String =
+    prefs.getString(key, null) ?: context.getString(other)
+
+private fun faceOf(
+    context: Context, prefs: SharedPreferences, person: JSONObject, size: Float,
+    calls: Boolean = false, rtl: Boolean = true,
+) = face(
+    context,
+    prefs.getString("w_photo_" + person.optString("id"), null),
+    person.optString("letters"),
+    person.optLong("color", 0xFF0A8F86L).toInt(),
+    size, calls, rtl,
+)
+
+class FamilyWidget : SirbnaWidget(250, 160) {
+    override fun views(
+        context: Context, prefs: SharedPreferences, rtl: Boolean, w: Float, h: Float,
+    ): RemoteViews {
+        val views = RemoteViews(context.packageName, R.layout.widget_family)
+        views.turn(rtl)
+        views.setOnClickPendingIntent(R.id.w_root, open(context, "map"))
+        // The others first: where I am I know.
+        val people = list(prefs, "w_people").sortedBy { it.optBoolean("me") }
+        views.removeAllViews(R.id.w_rows)
+        views.setViewVisibility(R.id.w_empty, if (people.isEmpty()) View.VISIBLE else View.GONE)
+        if (people.isEmpty()) {
+            views.setViewVisibility(R.id.w_head, View.GONE)
+            views.middle(
+                context, R.id.w_empty, word(context, prefs, "w_open", R.string.w_open), 16f,
+                w - 24, rtl,
+            )
+            return views
+        }
+        val step = 48 * lettering(context)
+        val rows = room(h, step, people.size)
+        val shown = minOf(rows.second, people.size)
+        views.setViewVisibility(R.id.w_head, if (rows.first) View.VISIBLE else View.GONE)
+        if (rows.first) {
+            views.words(
+                context, R.id.w_title, R.id.w_title_color,
+                word(context, prefs, "w_title", R.string.w_family), 15f, 700, w - 72, rtl,
+                R.color.w_accent,
+            )
+            views.words(
+                context, R.id.w_more, R.id.w_more_color,
+                if (people.size > shown) "+${people.size - shown}" else "", 14f, 600, 40f, false,
+                R.color.w_muted,
+            )
+        }
+        for (person in people.take(shown)) {
+            views.addView(R.id.w_rows, row(context, prefs, person, rtl, w - 28))
+        }
+        return views
+    }
+
+    private fun row(
+        context: Context, prefs: SharedPreferences, person: JSONObject, rtl: Boolean, w: Float,
+    ): RemoteViews {
         val row = RemoteViews(context.packageName, R.layout.widget_row)
-        row.setTextViewText(R.id.w_name, person.optString("name"))
-        row.setTextViewText(R.id.w_line, person.optString("line"))
+        val text = w - 44 - 12 - 8 - 44 * lettering(context)
+        row.words(
+            context, R.id.w_name, R.id.w_name_color, person.optString("name"), 16f, 600, text, rtl,
+            R.color.w_ink,
+        )
+        row.words(
+            context, R.id.w_line, R.id.w_line_color, person.optString("line"), 14f, 400, text, rtl,
+            R.color.w_muted,
+        )
         val battery = person.optInt("battery", -1)
-        row.setTextViewText(R.id.w_battery, if (battery < 0) "" else "$battery%")
-        row.setTextColor(
-            R.id.w_battery,
-            context.getColor(if (battery in 0..15) R.color.w_low else R.color.w_muted),
+        val isLow = battery in 0..15
+        val left = if (battery < 0) "" else "$battery%"
+        row.words(
+            context, R.id.w_battery, R.id.w_battery_color, if (isLow) "" else left, 14f, 600, 52f,
+            false, R.color.w_muted,
         )
-        row.setImageViewBitmap(
-            R.id.w_face,
-            face(
-                prefs.getString("w_photo_" + person.optString("id"), null),
-                person.optString("letters"),
-                person.optLong("color", 0xFF0A8F86L).toInt(),
-            ),
+        row.words(
+            context, R.id.w_low, R.id.w_low_color, if (isLow) left else "", 14f, 600, 52f, false,
+            R.color.w_low,
         )
+        row.setImageViewBitmap(R.id.w_face, faceOf(context, prefs, person, 44f))
         row.setOnClickPendingIntent(
             R.id.w_row, open(context, "member?id=" + Uri.encode(person.optString("id"))),
         )
@@ -115,72 +169,64 @@ class FamilyWidget : AppWidgetProvider() {
     }
 }
 
-/** The photo in a circle, or the letters on the person's color. */
-private fun face(path: String?, letters: String, color: Int): Bitmap {
-    val side = 114
-    val out = Bitmap.createBitmap(side, side, Bitmap.Config.ARGB_8888)
-    val canvas = Canvas(out)
-    val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
-    val half = side / 2f
-    val photo = path?.let { BitmapFactory.decodeFile(it) }
-    if (photo != null) {
-        val scale = side.toFloat() / minOf(photo.width, photo.height)
-        paint.shader = BitmapShader(photo, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP).apply {
-            setLocalMatrix(Matrix().apply { setScale(scale, scale) })
-        }
-        canvas.drawCircle(half, half, half, paint)
-    } else {
-        paint.color = color
-        canvas.drawCircle(half, half, half, paint)
-        paint.color = 0xFFFFFFFF.toInt()
-        paint.textSize = 42f
-        paint.typeface = Typeface.DEFAULT_BOLD
-        paint.textAlign = Paint.Align.CENTER
-        canvas.drawText(letters, half, half - (paint.ascent() + paint.descent()) / 2, paint)
-    }
-    return out
+/** Whether the title has room too, and for how many lines there is. */
+private fun room(h: Float, step: Float, wanted: Int): Pair<Boolean, Int> {
+    val bare = ((h - 16) / step).toInt().coerceIn(1, 8)
+    val titled = ((h - 44) / step).toInt().coerceIn(0, 8)
+    // A line more says more than the title does.
+    return if (titled >= wanted || titled >= 3) true to titled else false to bare
 }
 
-class AskWidget : AppWidgetProvider() {
-    override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) =
-        show(context, "w_ask")
+class AskWidget : SirbnaWidget(150, 70) {
+    override fun views(
+        context: Context, prefs: SharedPreferences, rtl: Boolean, w: Float, h: Float,
+    ): RemoteViews {
+        val views = RemoteViews(context.packageName, R.layout.widget_ask)
+        views.button(
+            context, R.id.w_ask_text, R.drawable.w_ic_ask,
+            word(context, prefs, word, R.string.w_ask), w - 20, h - 16, rtl,
+            big = true, sideBySide = true,
+        )
+        views.setOnClickPendingIntent(R.id.w_root, ask(context))
+        return views
+    }
 
     companion object {
+        /** What the button says now: the question, or how it went. */
+        @Volatile
+        var word = "w_ask"
+
         /** On both widgets that have the button. */
-        fun show(context: Context, word: String) {
-            val prefs = data(context)
-            val manager = AppWidgetManager.getInstance(context)
-            val button = RemoteViews(context.packageName, R.layout.widget_ask)
-            button.turn(prefs)
-            button.say(prefs, R.id.w_ask_text, word)
-            button.setOnClickPendingIntent(R.id.w_root, ask(context))
-            manager.updateAppWidget(ComponentName(context, AskWidget::class.java), button)
-            BarWidget.show(context, word)
+        fun show(context: Context, now: String) {
+            word = now
+            AskWidget().drawAll(context)
+            BarWidget().drawAll(context)
         }
     }
 }
 
-class BarWidget : AppWidgetProvider() {
-    override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) =
-        show(context, "w_ask")
-
-    companion object {
-        fun show(context: Context, word: String) {
-            val prefs = data(context)
-            val bar = RemoteViews(context.packageName, R.layout.widget_bar)
-            bar.turn(prefs)
-            // Less room here than on the button of its own.
-            bar.say(prefs, R.id.w_ask_text, if (word == "w_ask") "w_ask_short" else word)
-            bar.say(prefs, R.id.w_way_text, "w_way")
-            bar.say(prefs, R.id.w_meet_text, "w_meet")
-            bar.say(prefs, R.id.w_sos_text, "w_sos_word")
-            bar.setOnClickPendingIntent(R.id.w_ask, ask(context))
-            bar.setOnClickPendingIntent(R.id.w_way, open(context, "way"))
-            bar.setOnClickPendingIntent(R.id.w_meet, open(context, "meet"))
-            bar.setOnClickPendingIntent(R.id.w_sos, open(context, "sos"))
-            AppWidgetManager.getInstance(context)
-                .updateAppWidget(ComponentName(context, BarWidget::class.java), bar)
-        }
+class BarWidget : SirbnaWidget(250, 70) {
+    override fun views(
+        context: Context, prefs: SharedPreferences, rtl: Boolean, w: Float, h: Float,
+    ): RemoteViews {
+        val views = RemoteViews(context.packageName, R.layout.widget_bar)
+        views.turn(rtl)
+        val wide = (w - 12) / 4 - 8
+        val high = h - 20
+        // Less room here than on the button of its own.
+        val now = AskWidget.word.let { if (it == "w_ask") "w_ask_short" else it }
+        fun one(view: Int, icon: Int, key: String, other: Int) = views.button(
+            context, view, icon, word(context, prefs, key, other), wide, high, rtl,
+        )
+        one(R.id.w_ask_text, R.drawable.w_ic_ask, now, R.string.w_ask_short)
+        one(R.id.w_way_text, R.drawable.w_ic_way, "w_way", R.string.w_way)
+        one(R.id.w_meet_text, R.drawable.w_ic_meet, "w_meet", R.string.w_meet)
+        one(R.id.w_sos_text, R.drawable.w_ic_help, "w_sos_word", R.string.w_sos_word)
+        views.setOnClickPendingIntent(R.id.w_ask, ask(context))
+        views.setOnClickPendingIntent(R.id.w_way, open(context, "way"))
+        views.setOnClickPendingIntent(R.id.w_meet, open(context, "meet"))
+        views.setOnClickPendingIntent(R.id.w_sos, open(context, "sos"))
+        return views
     }
 }
 
@@ -188,12 +234,18 @@ class BarWidget : AppWidgetProvider() {
  * Opens the button in the app, where it is held for three seconds. A pocket
  * that touches the home screen must not call the whole family for help.
  */
-class SosWidget : AppWidgetProvider() {
-    override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) {
-        val button = RemoteViews(context.packageName, R.layout.widget_sos)
-        button.say(data(context), R.id.w_sos_text, "w_sos_word")
-        button.setOnClickPendingIntent(R.id.w_root, open(context, "sos"))
-        manager.updateAppWidget(ids, button)
+class SosWidget : SirbnaWidget(70, 70) {
+    override fun views(
+        context: Context, prefs: SharedPreferences, rtl: Boolean, w: Float, h: Float,
+    ): RemoteViews {
+        val views = RemoteViews(context.packageName, R.layout.widget_sos)
+        views.button(
+            context, R.id.w_sos_text, R.drawable.w_ic_help,
+            word(context, prefs, "w_sos_word", R.string.w_sos_word), w - 16, h - 16, rtl,
+            big = true,
+        )
+        views.setOnClickPendingIntent(R.id.w_root, open(context, "sos"))
+        return views
     }
 }
 
@@ -245,33 +297,63 @@ private fun post(prefs: SharedPreferences, name: String, extra: JSONObject = JSO
 }
 
 /** A ready answer with one tap: all good, at home, or I arrived. */
-class FineWidget : AppWidgetProvider() {
-    override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) =
-        show(context, "w_fine")
+class FineWidget : SirbnaWidget(250, 80) {
+    override fun views(
+        context: Context, prefs: SharedPreferences, rtl: Boolean, w: Float, h: Float,
+    ): RemoteViews {
+        val views = RemoteViews(context.packageName, R.layout.widget_fine)
+        views.turn(rtl)
+        // How it went takes the place of the buttons, so it is seen at any size.
+        val isAsking = word == "w_fine"
+        views.setViewVisibility(R.id.w_rows, if (isAsking) View.VISIBLE else View.GONE)
+        views.setViewVisibility(R.id.w_status, if (isAsking) View.GONE else View.VISIBLE)
+        val titled = isAsking && h >= 104
+        views.setViewVisibility(R.id.w_title, if (titled) View.VISIBLE else View.GONE)
+        if (titled) {
+            views.middle(
+                context, R.id.w_title, word(context, prefs, "w_fine", R.string.w_fine), 15f,
+                w - 32, rtl,
+            )
+        }
+        if (!isAsking) {
+            views.middle(
+                context, R.id.w_status, word(context, prefs, word, R.string.w_fine), 18f, w - 32,
+                rtl,
+            )
+            return views
+        }
+        for ((ids, icon, key) in listOf(
+            Triple(R.id.w_say1 to R.id.w_say1_text, R.drawable.w_ic_fine, "fine" to R.string.w_say_fine),
+            Triple(R.id.w_say2 to R.id.w_say2_text, R.drawable.w_ic_home, "home" to R.string.w_say_home),
+            Triple(
+                R.id.w_say3 to R.id.w_say3_text, R.drawable.w_ic_arrived,
+                "arrived" to R.string.w_say_arrived,
+            ),
+        )) {
+            views.button(
+                context, ids.second, icon, word(context, prefs, "w_say_${key.first}", key.second),
+                (w - 12) / 3 - 12, h - 20 - (if (titled) 28 else 0), rtl,
+            )
+            views.setOnClickPendingIntent(
+                ids.first,
+                PendingIntent.getBroadcast(
+                    context, 0,
+                    Intent(context, SayReceiver::class.java)
+                        .setData(Uri.parse("sirbna://say/${key.first}")),
+                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+                ),
+            )
+        }
+        return views
+    }
 
     companion object {
-        fun show(context: Context, title: String) {
-            val prefs = data(context)
-            val views = RemoteViews(context.packageName, R.layout.widget_fine)
-            views.turn(prefs)
-            views.say(prefs, R.id.w_title, title)
-            for ((tile, text, word) in listOf(
-                Triple(R.id.w_say1, R.id.w_say1_text, "fine"),
-                Triple(R.id.w_say2, R.id.w_say2_text, "home"),
-                Triple(R.id.w_say3, R.id.w_say3_text, "arrived"),
-            )) {
-                views.say(prefs, text, "w_say_$word")
-                views.setOnClickPendingIntent(
-                    tile,
-                    PendingIntent.getBroadcast(
-                        context, 0,
-                        Intent(context, SayReceiver::class.java).setData(Uri.parse("sirbna://say/$word")),
-                        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
-                    ),
-                )
-            }
-            AppWidgetManager.getInstance(context)
-                .updateAppWidget(ComponentName(context, FineWidget::class.java), views)
+        @Volatile
+        var word = "w_fine"
+
+        fun show(context: Context, now: String) {
+            word = now
+            FineWidget().drawAll(context)
         }
     }
 }
@@ -314,85 +396,100 @@ private fun addLine(context: Context, prefs: SharedPreferences, word: String) {
             ),
     )
     prefs.edit().putString("w_lines", lines.toString()).apply()
-    val manager = AppWidgetManager.getInstance(context)
-    val ids = manager.getAppWidgetIds(ComponentName(context, ChatWidget::class.java))
-    if (ids.isNotEmpty()) ChatWidget().onUpdate(context, manager, ids)
+    ChatWidget().drawAll(context)
 }
 
 /** The faces of the family. Tapping one calls them. */
-class CallWidget : AppWidgetProvider() {
-    override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) {
-        for (id in ids) draw(context, manager, id)
-    }
-
-    override fun onAppWidgetOptionsChanged(
-        context: Context, manager: AppWidgetManager, id: Int, options: Bundle,
-    ) = draw(context, manager, id)
-
-    private fun draw(context: Context, manager: AppWidgetManager, id: Int) {
-        val prefs = data(context)
+class CallWidget : SirbnaWidget(250, 80) {
+    override fun views(
+        context: Context, prefs: SharedPreferences, rtl: Boolean, w: Float, h: Float,
+    ): RemoteViews {
         val views = RemoteViews(context.packageName, R.layout.widget_call)
-        views.turn(prefs)
-        views.say(prefs, R.id.w_empty, "w_open")
+        views.turn(rtl)
         views.setOnClickPendingIntent(R.id.w_root, open(context, "map"))
         views.removeAllViews(R.id.w_rows)
         val people = list(prefs, "w_people").filter { !it.optBoolean("me") }
-        val wide = manager.getAppWidgetOptions(id)
-            .getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 250)
-        for (person in people.take(((wide - 12) / 62).coerceIn(1, 6))) {
+        views.setViewVisibility(R.id.w_empty, if (people.isEmpty()) View.VISIBLE else View.GONE)
+        if (people.isEmpty()) {
+            views.middle(
+                context, R.id.w_empty, word(context, prefs, "w_open", R.string.w_open), 16f,
+                w - 24, rtl,
+            )
+            return views
+        }
+        val shown = people.take(((w - 16) / 68).toInt().coerceIn(1, 6))
+        val each = (w - 16) / shown.size
+        // The name keeps its line, and the face gets the rest.
+        val name = 20 * lettering(context)
+        val size = minOf(h - 16 - name, each - 12, 72f).coerceAtLeast(28f)
+        val spare = ((h - size - name) / 2).coerceAtLeast(6f)
+        val edge = (spare * context.resources.displayMetrics.density).toInt()
+        val side = (8 * context.resources.displayMetrics.density).toInt()
+        views.setViewPadding(R.id.w_rows, side, edge, side, edge)
+        for (person in shown) {
             val one = RemoteViews(context.packageName, R.layout.widget_person)
-            one.setTextViewText(R.id.w_name, person.optString("name"))
+            one.words(
+                context, R.id.w_name, R.id.w_name_color, person.optString("name"), 14f, 600,
+                each - 8, rtl, R.color.w_ink,
+            )
             one.setImageViewBitmap(
-                R.id.w_face,
-                face(
-                    prefs.getString("w_photo_" + person.optString("id"), null),
-                    person.optString("letters"),
-                    person.optLong("color", 0xFF0A8F86L).toInt(),
-                ),
+                R.id.w_face, faceOf(context, prefs, person, size, calls = true, rtl = rtl),
             )
             one.setOnClickPendingIntent(
                 R.id.w_row, open(context, "call?id=" + Uri.encode(person.optString("id"))),
             )
             views.addView(R.id.w_rows, one)
         }
-        views.setViewVisibility(R.id.w_empty, if (people.isEmpty()) View.VISIBLE else View.GONE)
-        manager.updateAppWidget(id, views)
+        return views
     }
 }
 
 /** The last lines of the family chat. */
-class ChatWidget : AppWidgetProvider() {
-    override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) {
-        for (id in ids) draw(context, manager, id)
-    }
-
-    override fun onAppWidgetOptionsChanged(
-        context: Context, manager: AppWidgetManager, id: Int, options: Bundle,
-    ) = draw(context, manager, id)
-
-    private fun draw(context: Context, manager: AppWidgetManager, id: Int) {
-        val prefs = data(context)
+class ChatWidget : SirbnaWidget(250, 160) {
+    override fun views(
+        context: Context, prefs: SharedPreferences, rtl: Boolean, w: Float, h: Float,
+    ): RemoteViews {
         val views = RemoteViews(context.packageName, R.layout.widget_family)
-        views.turn(prefs)
+        views.turn(rtl)
         views.setOnClickPendingIntent(R.id.w_root, open(context, "chat"))
-        views.setTextViewText(
-            R.id.w_title, prefs.getString("w_chat", null) ?: context.getString(R.string.w_chat),
-        )
-        views.setTextViewText(R.id.w_more, "")
-        val lines = list(prefs, "w_lines")
-        val high = manager.getAppWidgetOptions(id)
-            .getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 160)
+        val lines = list(prefs, "w_lines").takeLast(4)
+        val (titled, most) = room(h, 44 * lettering(context), maxOf(1, lines.size))
+        views.setViewVisibility(R.id.w_head, if (titled) View.VISIBLE else View.GONE)
+        if (titled) {
+            views.words(
+                context, R.id.w_title, R.id.w_title_color,
+                word(context, prefs, "w_chat", R.string.w_chat), 15f, 700, w - 40, rtl,
+                R.color.w_accent,
+            )
+        }
+        views.setViewVisibility(R.id.w_more, View.GONE)
         views.removeAllViews(R.id.w_rows)
-        for (line in lines.takeLast(((high - 44) / 42).coerceIn(1, 4))) {
+        val text = w - 28 - 8 - 44 * lettering(context)
+        for (line in lines.takeLast(most)) {
             val row = RemoteViews(context.packageName, R.layout.widget_line)
-            row.setTextViewText(R.id.w_name, line.optString("name"))
-            row.setTextViewText(R.id.w_line, line.optString("text"))
-            row.setTextViewText(R.id.w_battery, line.optString("time"))
+            row.words(
+                context, R.id.w_name, R.id.w_name_color, line.optString("name"), 13f, 600, text,
+                rtl, R.color.w_muted,
+            )
+            row.words(
+                context, R.id.w_line, R.id.w_line_color, line.optString("text"), 15f, 400, text,
+                rtl, R.color.w_ink,
+            )
+            row.words(
+                context, R.id.w_battery, R.id.w_battery_color, line.optString("time"), 13f, 400,
+                60f, false, R.color.w_muted,
+            )
             views.addView(R.id.w_rows, row)
         }
         views.setViewVisibility(R.id.w_empty, if (lines.isEmpty()) View.VISIBLE else View.GONE)
-        views.say(prefs, R.id.w_empty, if (prefs.contains("w_key")) "w_no_lines" else "w_open")
-        manager.updateAppWidget(id, views)
+        if (lines.isEmpty()) {
+            views.middle(
+                context, R.id.w_empty,
+                word(context, prefs, if (prefs.contains("w_key")) "w_no_lines" else "w_open", R.string.w_open),
+                16f, w - 24, rtl,
+            )
+        }
+        return views
     }
 }
 

@@ -3,5 +3,5 @@
     android:minWidth="40dp" android:minHeight="40dp" android:targetCellWidth="1" android:targetCellHeight="1"
     android:minResizeWidth="40dp" android:minResizeHeight="40dp"
     android:resizeMode="horizontal|vertical" android:widgetCategory="home_screen" android:updatePeriodMillis="0"
-    android:initialLayout="@layout/widget_sos" android:previewLayout="@layout/widget_sos"
-    android:previewImage="@mipmap/ic_launcher" android:description="@string/w_sos_note"/>
+    android:initialLayout="@layout/widget_sos"
+    android:previewImage="@drawable/w_preview_sos" android:description="@string/w_sos_note"/>

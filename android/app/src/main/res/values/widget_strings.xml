@@ -11,15 +11,6 @@
     <string name="w_open">افتح سربنا</string>
     <string name="w_way">بالطريق</string>
     <string name="w_meet">نتقابل</string>
-    <string name="w_p1">أمي</string>
-    <string name="w_p1_at">البيت · 14:05</string>
-    <string name="w_p2">سارة</string>
-    <string name="w_p2_at">المدرسة · 14:02</string>
-    <string name="w_p3">أبوي</string>
-    <string name="w_p3_at">بالطريق إلى البيت · 14:04</string>
-    <string name="w_p1_letters">أم</string>
-    <string name="w_p2_letters">سا</string>
-    <string name="w_p3_letters">أب</string>
     <string name="w_ask_short">وينكم؟</string>
     <string name="w_sos_word">فزعة</string>
     <string name="w_fine">طمّنهم</string>
@@ -31,6 +22,4 @@
     <string name="w_call_note">اضغط على أي واحد وكلّمه</string>
     <string name="w_chat">آخر الرسائل</string>
     <string name="w_chat_note">آخر كلام العائلة</string>
-    <string name="w_m1">العشاء جاهز</string>
-    <string name="w_m2">بالطريق</string>
 </resources>

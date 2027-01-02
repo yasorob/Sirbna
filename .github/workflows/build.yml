@@ -47,6 +47,11 @@ jobs:
       - run: flutter test --tags screens --update-goldens
         timeout-minutes: 5
         if: ${{ !cancelled() }}
+      # Draws the home screen widgets, and checks that no word is cut off.
+      - run: ./gradlew :app:testDebugUnitTest --tests '*WidgetPicturesTest' --console=plain
+        working-directory: android
+        timeout-minutes: 15
+        if: ${{ !cancelled() }}
       - uses: actions/upload-artifact@v4
         if: ${{ !cancelled() }}
         with:
