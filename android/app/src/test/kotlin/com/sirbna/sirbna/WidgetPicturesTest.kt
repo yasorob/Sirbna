@@ -13,6 +13,7 @@ import es.antonborri.home_widget.HomeWidgetPlugin
 import java.io.File
 import org.json.JSONArray
 import org.json.JSONObject
+import org.junit.After
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -27,6 +28,16 @@ import org.robolectric.annotation.GraphicsMode
 @Config(sdk = [34], application = android.app.Application::class)
 class WidgetPicturesTest {
     private val out = File(System.getProperty("user.dir"), "../../test/screens/widgets")
+    private val wrong = mutableListOf<String>()
+
+    /** All the pictures are drawn first, and then it is said what is wrong. */
+    private fun expect(what: String, isSo: Boolean) {
+        if (!isSo) wrong += what
+    }
+
+    @After
+    fun tell() = assertTrue(wrong.joinToString("\n"), wrong.isEmpty())
+
     private val ar = listOf("أمي", "سارة", "أبوي", "عبدالرحمن", "أنا")
     private val en = listOf("Mom", "Sara", "Dad", "Abdulrahman", "Me")
 
@@ -88,7 +99,7 @@ class WidgetPicturesTest {
         out.mkdirs()
         File(out, "$name.png").outputStream().use { picture.compress(Bitmap.CompressFormat.PNG, 100, it) }
         check(parent, parent, name, wide, high)
-        if (widget is FamilyWidget) assertTrue("$name runs the wrong way", view.layoutDirection == if (rtl) 1 else 0)
+        if (widget is FamilyWidget) expect("$name runs the wrong way", view.layoutDirection == if (rtl) 1 else 0)
     }
 
     private fun check(root: ViewGroup, view: View, name: String, wide: Int, high: Int) {
@@ -97,14 +108,14 @@ class WidgetPicturesTest {
             val box = Rect(0, 0, view.width, view.height)
             root.offsetDescendantRectToMyCoords(view, box)
             val what = "$name: ${view.contentDescription} $box"
-            assertTrue("$what has no room", box.width() > 0 && box.height() > 0)
-            assertTrue("$what is cut off", box.left >= 0 && box.top >= 0 && box.right <= wide && box.bottom <= high)
+            expect("$what has no room", box.width() > 0 && box.height() > 0)
+            expect("$what is cut off", box.left >= 0 && box.top >= 0 && box.right <= wide && box.bottom <= high)
             // Drawn in full, and not much smaller than meant.
             val scale = minOf(
                 box.width().toFloat() / view.drawable.intrinsicWidth,
                 box.height().toFloat() / view.drawable.intrinsicHeight,
             )
-            assertTrue("$what is only $scale of its size", scale > 0.9f)
+            expect("$what is only $scale of its size", scale > 0.9f)
         }
         if (view is ViewGroup) for (i in 0 until view.childCount) check(root, view.getChildAt(i), name, wide, high)
     }

@@ -451,20 +451,27 @@ class CallWidget : SirbnaWidget(250, 80) {
             )
             return views
         }
-        val shown = people.take(((w - 16) / 68).toInt().coerceIn(1, 6))
+        // So low that the name has no room under the face: then beside it.
+        val isLow = h - 16 - 24 * lettering(context) < 34
+        val least = if (isLow) 92 * lettering(context) else 68f
+        val shown = people.take(((w - 16) / least).toInt().coerceIn(1, 6))
         val each = (w - 16) / shown.size
         // The name keeps its line, and the face gets the rest.
-        val name = 23 * lettering(context)
-        val size = minOf(h - 16 - name, each - 12, 72f).coerceAtLeast(28f)
-        val spare = ((h - size - name) / 2).coerceAtLeast(6f)
+        val name = 24 * lettering(context)
+        val size = minOf(h - 16 - name, each - 12, 72f)
+            .let { if (isLow) minOf(h - 16, 40f) else it }
+        val spare = ((h - size - (if (isLow) 0f else name)) / 2).coerceAtLeast(6f)
         val edge = (spare * context.resources.displayMetrics.density).toInt()
         val side = (8 * context.resources.displayMetrics.density).toInt()
         views.setViewPadding(R.id.w_rows, side, edge, side, edge)
         for (person in shown) {
-            val one = RemoteViews(context.packageName, R.layout.widget_person)
+            val one = RemoteViews(
+                context.packageName,
+                if (isLow) R.layout.widget_person_low else R.layout.widget_person,
+            )
             one.words(
                 context, R.id.w_name, R.id.w_name_color, person.optString("name"), 14f, 600,
-                each - 8, rtl, R.color.w_ink,
+                if (isLow) each - size - 14 else each - 8, rtl, R.color.w_ink,
             )
             one.setImageViewBitmap(
                 R.id.w_face, faceOf(context, prefs, person, size, calls = true, rtl = rtl),
@@ -487,7 +494,7 @@ class ChatWidget : SirbnaWidget(250, 160) {
         views.turn(rtl)
         views.setOnClickPendingIntent(R.id.w_root, open(context, "chat"))
         val lines = list(prefs, "w_lines").takeLast(4)
-        val (titled, most) = room(h, 44 * lettering(context), maxOf(1, lines.size))
+        val (titled, most) = room(h, 46 * lettering(context), maxOf(1, lines.size))
         views.setViewVisibility(R.id.w_head, if (titled) View.VISIBLE else View.GONE)
         if (titled) {
             views.words(

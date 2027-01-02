@@ -72,9 +72,9 @@ private fun line(
 }
 
 /** The dots under a letter and the marks over it reach out of the line. */
-private fun above(words: StaticLayout) = ceil(words.paint.textSize * 0.1f).toInt()
+private fun above(words: StaticLayout) = ceil(words.paint.textSize * 0.06f).toInt()
 
-private fun below(words: StaticLayout) = ceil(words.paint.textSize * 0.16f).toInt()
+private fun below(words: StaticLayout) = ceil(words.paint.textSize * 0.3f).toInt()
 
 private fun tall(words: StaticLayout) = words.height + above(words) + below(words)
 
