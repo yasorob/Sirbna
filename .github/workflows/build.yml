@@ -47,11 +47,19 @@ jobs:
       - run: flutter test --tags screens --update-goldens
         timeout-minutes: 5
         if: ${{ !cancelled() }}
+      # Kept between builds, because the library site limits how much is fetched.
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches/modules-2
+            ~/.m2/repository
+          key: widget-pictures-${{ hashFiles('tool/prepare_android.py') }}
       # Draws the home screen widgets, and checks that no word is cut off.
       - run: ./gradlew :app:testDebugUnitTest --tests '*WidgetPicturesTest' --console=plain
         working-directory: android
         timeout-minutes: 15
-        if: ${{ !cancelled() }}
+        # What is published was already drawn and checked on next.
+        if: ${{ !cancelled() && github.ref != 'refs/heads/app-foundation' }}
       - uses: actions/upload-artifact@v4
         if: ${{ !cancelled() }}
         with:
