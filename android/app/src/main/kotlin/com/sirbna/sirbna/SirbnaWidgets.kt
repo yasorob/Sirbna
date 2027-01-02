@@ -161,7 +161,7 @@ class FamilyWidget : SirbnaWidget(250, 160) {
         val isLow = battery in 0..15
         // In a narrow place only a battery that is nearly empty is worth it.
         val isNarrow = w < 190 * lettering(context)
-        val left = if (battery < 0 || (isNarrow && !isLow) || w < 120) "" else "$battery%"
+        val left = if (battery < 0 || (isNarrow && !isLow) || w < 120 * lettering(context)) "" else "$battery%"
         val side = if (isNarrow) 36f else 44f
         val text = w - side - 10 - 8 - if (left.isEmpty()) 0f else 44 * lettering(context)
         // The time goes first when there is no room for all of it.
